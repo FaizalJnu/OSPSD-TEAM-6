@@ -38,6 +38,7 @@ from meeting_prep.api.sign_in import AuthError, SessionAuth, agent_principal, va
 from meeting_prep.config import require
 from meeting_prep.db import create_engine_for
 from meeting_prep.db.agent_store import AgentStore
+from meeting_prep.db.control_store import ControlStore
 from meeting_prep.db.identity_store import IdentityStore
 
 STATUS = {
@@ -53,6 +54,7 @@ STATUS = {
     "proposal_not_pending": 409,
     "approval_required": 409,
     "execution_failed": 502,
+    "writes_paused": 503,
 }
 
 
@@ -97,7 +99,10 @@ def create_live_app() -> FastAPI:
         return principal.token if principal is not None and principal.user.id == user else None
 
     service = AgentService(
-        AgentStore(engine), GroqModel.from_env(), HttpApiClient(api_url, session_for)
+        AgentStore(engine),
+        GroqModel.from_env(),
+        HttpApiClient(api_url, session_for),
+        writes_paused=ControlStore(engine).writes_paused,
     )
     return create_app(service, auth=auth)
 

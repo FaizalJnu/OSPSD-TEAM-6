@@ -1,4 +1,9 @@
-"""Authenticated API for the agent's reads and approved writes."""
+"""Authenticated API for the agent's reads and approved writes.
+
+The kill switch (``writes_paused``, read on every request) refuses an execution with
+503 ``writes_paused`` before any provider call. Reads, sign-in and sign-out, and the
+stored outcomes of a proposal that already ran keep working.
+"""
 
 import os
 from collections.abc import Callable
@@ -30,6 +35,7 @@ from meeting_prep.config import require
 from meeting_prep.db import create_engine_for
 from meeting_prep.db.agent_store import AgentStore
 from meeting_prep.db.connection_store import ConnectionStore
+from meeting_prep.db.control_store import ControlStore
 from meeting_prep.db.identity_store import IdentityStore
 from meeting_prep.orchestrator import InProcessRunLocks, Orchestrator, ReviewMeetingError
 from meeting_prep.token_cipher import TokenCipher
@@ -81,6 +87,7 @@ def create_user_app() -> FastAPI:
         AgentStore(engine),
         build_user_providers(os.environ, connections),
         release=os.environ.get("RELEASE", "unknown"),
+        writes_paused=ControlStore(engine).writes_paused,
     )
 
 
@@ -91,6 +98,7 @@ def build_user_app(
     providers_for: Callable[[str], UserProviders],
     *,
     release: str = "unknown",
+    writes_paused: Callable[[], bool] = lambda: False,
 ) -> FastAPI:
     app = FastAPI(title="Meeting prep user API")
     app.add_middleware(BodyLimit, limit=16 * 1024)
@@ -167,6 +175,8 @@ def build_user_app(
                 return _error(409, "approval_required", "Approve the current proposal first.")
             if proposal.status == "executed":
                 return _outcomes(proposals.outcomes(user_id, proposal_id))
+            if writes_paused():
+                return writes_paused_error()
             if len(proposal.actions) != 1 or proposal.actions[0].kind != REVIEW_MEETING:
                 return _error(400, "invalid_request", "This proposal has an unsupported action.")
 
@@ -248,6 +258,17 @@ def authentication_error(error: AuthError) -> JSONResponse:
         response.headers["WWW-Authenticate"] = "Bearer"
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
+
+
+WRITES_PAUSED_MESSAGE = (
+    "Changes are paused by the operators. Reads and existing results are still "
+    "available; try again later."
+)
+
+
+def writes_paused_error() -> JSONResponse:
+    """503 for a write refused by the kill switch. Nothing was sent to a provider."""
+    return _error(503, "writes_paused", WRITES_PAUSED_MESSAGE)
 
 
 def _outcomes(outcomes: list[ActionOutcome]) -> JSONResponse:

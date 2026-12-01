@@ -107,24 +107,29 @@ class GoogleIdentity:
             raw = tokens.get("id_token") if isinstance(tokens, dict) else None
             if not isinstance(raw, str):
                 raise AuthError()
-            request = partial(GoogleRequest(), timeout=10)
-            claims = verify_oauth2_token(  # type: ignore[no-untyped-call]
-                raw, request, audience=self.client_id
-            )
         except ValueError, google_errors.GoogleAuthError, httpx2.HTTPError:
             raise AuthError() from None
-        nonce, subject, email = claims.get("nonce"), claims.get("sub"), claims.get("email")
-        if (
-            not isinstance(nonce, str)
-            or not hmac.compare_digest(nonce.encode(), challenge.nonce.encode())
-            or not isinstance(subject, str)
-            or not 1 <= len(subject) <= 255
-            or not isinstance(email, str)
-            or not 1 <= len(email) <= 320
-            or claims.get("email_verified") is not True
-        ):
-            raise AuthError()
-        return subject, email
+        return verified_google_identity(raw, self.client_id, challenge.nonce)
+
+
+def verified_google_identity(raw: str, client_id: str, expected_nonce: str) -> tuple[str, str]:
+    try:
+        request = partial(GoogleRequest(), timeout=10)
+        claims = verify_oauth2_token(raw, request, audience=client_id)  # type: ignore[no-untyped-call]
+    except ValueError, google_errors.GoogleAuthError:
+        raise AuthError() from None
+    nonce, subject, email = claims.get("nonce"), claims.get("sub"), claims.get("email")
+    if (
+        not isinstance(nonce, str)
+        or not hmac.compare_digest(nonce.encode(), expected_nonce.encode())
+        or not isinstance(subject, str)
+        or not 1 <= len(subject) <= 255
+        or not isinstance(email, str)
+        or not 1 <= len(email) <= 320
+        or claims.get("email_verified") is not True
+    ):
+        raise AuthError()
+    return subject, email
 
 
 class SessionAuth:

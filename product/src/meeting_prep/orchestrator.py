@@ -3,11 +3,18 @@
 Design §1.3 traces one run, §2.2 and §2.3 give the lease and the resume rules, and
 §3.1 lists what each failure leaves behind. In order:
 
-0. ``validate`` the body, with no provider call. The run ID and every path and
+0. ``normalize`` the body, with no provider call. The run ID and every path and
    title follow from it.
 1. claim_run: create the run record. If it exists, read it and resume: a completed
    run is replayed, a live lease is ``run_in_progress``, and an unknown calendar
    outcome is ``outcome_unknown``.
+
+The start-time rule (``check_start``: within the next 365 days) applies to new work
+only (#138). A request whose start is outside it never creates a record: it reads
+the saved run instead. A completed run is replayed, and a run that needs no calendar
+create resumes; with no saved run, or one that would still have to book the event,
+it is ``invalid_request``. Structural errors still reach no provider; a start-time
+error costs one storage read and no write.
 2. create_issue: if an earlier attempt may have made the card, look for it first:
    by the request's token with the tagged pair, or else by the title marker.
 3. create_event: never retried once its outcome is unknown.
@@ -62,6 +69,9 @@ AGENDA_ITEMS = 20
 AGENDA_ITEM_LENGTH = 200
 LONGEST_MEETING = timedelta(hours=8)
 FURTHEST_START = timedelta(days=365)
+_START_RULE = "start must be within the next 365 days"
+# A saved run past its start may continue only if it needs no calendar create.
+_EVENT_NOT_BOOKED = ("pending", "not_applied")
 # The marker fallback looks at the newest open cards only; the test list is
 # dedicated to this service.
 ISSUE_SEARCH_LIMIT = 100
@@ -179,12 +189,35 @@ def utc_now() -> datetime:
 
 
 def validate(body: Mapping[str, object], now: datetime) -> MeetingRequest:
-    """Step 0: check the whole body and normalize it. Raises invalid_request.
+    """A new run's full check: ``normalize``, then ``check_start``. Raises invalid_request."""
+    request = normalize(body)
+    check_start(request, now)
+    return request
+
+
+def check_start(request: MeetingRequest, now: datetime) -> None:
+    """The rule for new work: start within the next 365 days. Raises invalid_request.
+
+    It depends on the clock, so it is not part of the request's identity: a run saved
+    before its start can still replay or finish after it (#138).
+    """
+    if not start_in_window(request, now):
+        raise _invalid(_START_RULE)
+
+
+def start_in_window(request: MeetingRequest, now: datetime) -> bool:
+    start = datetime.fromisoformat(request.start)
+    return now <= start <= now + FURTHEST_START
+
+
+def normalize(body: Mapping[str, object]) -> MeetingRequest:
+    """Step 0: check the body's structure and normalize it. Raises invalid_request.
 
     The strictest rule from each contract, plus ours: a trimmed title of 1 to 120
     characters; start and end in RFC 3339 with an offset and whole seconds, end after
-    start and at most 8 hours later, start within the next 365 days; 0 to 20 agenda
-    items of 1 to 200 characters. Messages name the field, never its value.
+    start and at most 8 hours later; 0 to 20 agenda items of 1 to 200 characters.
+    Messages name the field, never its value. It reads no clock: the start-time rule
+    is ``check_start``.
     """
     unknown = sorted(set(body) - set(_FIELDS))
     if unknown:
@@ -201,8 +234,6 @@ def validate(body: Mapping[str, object], now: datetime) -> MeetingRequest:
         raise _invalid("end must be after start")
     if end - start > LONGEST_MEETING:
         raise _invalid("the meeting must be at most 8 hours long")
-    if not now <= start <= now + FURTHEST_START:
-        raise _invalid("start must be within the next 365 days")
 
     agenda = body["agenda"]
     if not isinstance(agenda, list) or len(agenda) > AGENDA_ITEMS:
@@ -238,11 +269,14 @@ class Orchestrator:
 
     def run(self, body: Mapping[str, object]) -> RunResult:
         """Run or resume the request's run. Raises ReviewMeetingError."""
-        request = validate(body, self.clock())
+        request = normalize(body)
         token = request_token(request, user_id=self.user_id)
         run_id = token[:RUN_ID_LENGTH]
         with self.locks.hold(run_id):
-            return _Attempt(self, request, run_id, token).execute()
+            attempt = _Attempt(self, request, run_id, token)
+            if start_in_window(request, self.clock()):
+                return attempt.execute()
+            return attempt.execute_saved()
 
 
 class _Attempt:
@@ -270,6 +304,27 @@ class _Attempt:
         self._write_agenda_and_finish()
         return RunResult(replayed=False, run=self._view())
 
+    def execute_saved(self) -> RunResult:
+        """Outside the start window: continue a saved run, never start a new one (#138)."""
+        record = self._saved()
+        if record is None:
+            raise _invalid(_START_RULE)
+        if record.state != "completed" and record.step("create_event").state in _EVENT_NOT_BOOKED:
+            self.record = record
+            raise ReviewMeetingError(
+                "invalid_request",
+                f"{_START_RULE}. This run has not booked its event, so it cannot continue; "
+                "the run shows what already exists.",
+                run=self._view(),
+            )
+        replay = self._resume(record)
+        if replay is not None:
+            return replay
+        self._create_issue()
+        self._create_event()
+        self._write_agenda_and_finish()
+        return RunResult(replayed=False, run=self._view())
+
     # --- Step 1 ---
 
     def _claim(self) -> RunResult | None:
@@ -283,7 +338,11 @@ class _Attempt:
             self.record, self.leased, self.leased_at = fresh, "create_issue", now
             return None
 
-        self.record = self._load()
+        return self._resume(self._load())
+
+    def _resume(self, record: RunRecord) -> RunResult | None:
+        """Continue a saved run: replay it, or refuse while another request holds it."""
+        self.record = record
         if self.record.state == "completed":
             return RunResult(replayed=True, run=self._view())
         now = self.deps.clock()
@@ -305,11 +364,24 @@ class _Attempt:
             raise self._outcome_unknown()
         return None
 
+    def _saved(self) -> RunRecord | None:
+        """The saved run, or None if there is none. Reads, never writes."""
+        try:
+            data = self.deps.storage.download("claim_run", self.path)
+        except StepError as error:
+            if error.code == "run_record_invalid":  # the adapter's code for a missing file
+                return None
+            raise self._failure(error, claim_failed=True) from None
+        return self._parse(data)
+
     def _load(self) -> RunRecord:
         try:
             data = self.deps.storage.download("claim_run", self.path)
         except StepError as error:
             raise self._failure(error, claim_failed=True) from None
+        return self._parse(data)
+
+    def _parse(self, data: bytes) -> RunRecord:
         try:
             record = from_bytes(data, self.run_id)
         except InvalidRecord:

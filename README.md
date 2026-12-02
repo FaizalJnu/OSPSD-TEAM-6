@@ -266,6 +266,14 @@ up, the test layout and fixtures, and what each operation's tests check.
   return them.
 * Backups and redundancy are handled by the storage provider.
 
+## Meeting Prep product
+
+Our HW3 product combines document storage, Trello and Google Calendar to prepare
+a review meeting after the user approves the proposed changes. Start with the
+[user guide](interface/GETTING_STARTED.md) or the [product setup](product/README.md).
+The [readiness record](product/docs/READINESS.md) lists the measured results and
+the remaining launch checks.
+
 ## Contributing
 
 - Open an issue using the [bug report](.github/ISSUE_TEMPLATE/bug_report.md) or [feature request](.github/ISSUE_TEMPLATE/feature_request.md) template.

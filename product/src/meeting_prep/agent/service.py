@@ -7,6 +7,11 @@ Execution goes only through ``ApiClient.execute``, and only with a stored approv
 that matches the proposal's ID, hash and user (``approval_matches``), checked again
 right before every execute call, retries included. An executed proposal is never
 executed again: approving it again returns the stored outcomes.
+
+The kill switch (``writes_paused``, read on every call) refuses a new message and an
+approval or execution with ``writes_paused``. Conversations, proposals and their
+outcomes stay readable, a proposal can still be rejected, and approving a proposal
+that already ran still returns its stored outcomes.
 """
 
 import asyncio
@@ -100,8 +105,10 @@ class AgentService:
         clock: Callable[[], float] = time.monotonic,
         message_limits: MessageLimits | None = None,
         budget: TokenBudget | None = None,
+        writes_paused: Callable[[], bool] = lambda: False,
     ) -> None:
         self.store = store
+        self.writes_paused = writes_paused
         self.model = model
         self.message_limits = message_limits or MessageLimits()
         self.budget = budget or TokenBudget(BudgetLimits(tokens_per_run=limits.max_total_tokens))
@@ -133,6 +140,7 @@ class AgentService:
     async def send_message(self, user: str, conversation_id: str, text: str) -> Reply:
         """Run the loop on the conversation plus ``text``, and save both and the run."""
         conversation = self._conversation(user, conversation_id)
+        self._refuse_if_paused()
         run_id = new_id()
         await self._admit(user, run_id)
         try:
@@ -226,6 +234,7 @@ class AgentService:
                 raise AgentError("proposal_rejected", "this proposal was rejected")
             if proposal.status == "executed":
                 return proposal, self.store.outcomes(user, proposal_id)
+            self._refuse_if_paused()
             self.store.approve(user, proposal, self.now())
             outcomes = await self._execute(user, proposal_id)
             return self._proposal(user, proposal_id), outcomes
@@ -236,6 +245,7 @@ class AgentService:
             proposal = self._proposal(user, proposal_id)
             if proposal.status == "executed":
                 return self.store.outcomes(user, proposal_id)
+            self._refuse_if_paused()
             return await self._execute(user, proposal_id)
 
     def reject(self, user: str, proposal_id: str) -> Proposal:
@@ -268,6 +278,15 @@ class AgentService:
         outcomes = _one_per_action(proposal, outcomes)
         self.store.record_outcomes(user, proposal_id, outcomes, self.now())
         return outcomes
+
+    def _refuse_if_paused(self) -> None:
+        """The kill switch: no new run and no write while an operator has paused them."""
+        if self.writes_paused():
+            raise AgentError(
+                "writes_paused",
+                "New requests and changes are paused by the operators. Your conversations "
+                "and proposals are still available; try again later.",
+            )
 
     def _conversation(self, user: str, conversation_id: str) -> ConversationRecord:
         record = self.store.get_conversation(user, conversation_id)

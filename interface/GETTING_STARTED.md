@@ -19,7 +19,24 @@ address you use with Google to the team and ask to be added.
 Your sign-in lasts 8 hours. If the page shows **Sign in with Google** again, your
 session ended: sign in again. Nothing you prepared is lost.
 
-## 2. Ask the agent
+## 2. Connect your calendar and Trello
+
+Meeting Prep creates the event in **your** Google Calendar and the card on **your** Trello
+board, so connect both once. Your documents are stored by Meeting Prep, so storage needs
+no connection.
+
+1. Select **Connections** at the top.
+2. Under **Google Calendar**, select **Connect**. Choose your Google account and allow
+   access to calendar events. You come back to the Connections page, which shows
+   **Connected as** your account.
+3. Under **Trello**, select **Connect** and allow access. Then select **Choose a list**,
+   pick the board and the list where review cards should go, and select **Use this list**.
+
+Google's testing mode applies here too: your Google account must be on the team's
+test-user list, and the Calendar connection expires after 7 days. Trello access lasts
+30 days. When a connection expires, its card says **Needs attention**: select **Reconnect**.
+
+## 3. Ask the agent
 
 1. Select **Ask the agent**.
 2. Check the **Time zone** box. Times you mention are read in that zone.
@@ -31,7 +48,7 @@ While it works, the page says **Working**. This can take up to a minute.
 
 If the agent needs something, such as which day you mean, it asks. Answer in the same box.
 
-## 3. Check the proposal, then approve or reject it
+## 4. Check the proposal, then approve or reject it
 
 When the agent is ready, it shows a **Proposed changes** card with:
 
@@ -48,7 +65,7 @@ Read it. Then:
 * To change something, don't approve. Tell the agent what to change; it shows a new
   card, and the old one can no longer be approved.
 
-## 4. See what happened
+## 5. See what happened
 
 After you approve, the card shows each change:
 
@@ -58,7 +75,7 @@ After you approve, the card shows each change:
 | **Failed** | It was not created. |
 | **Not sure** | It may have been created. Check your tracker and calendar before asking again. |
 
-## 5. If something goes wrong
+## 6. If something goes wrong
 
 The page always says what happened and what to do next. The common cases:
 
@@ -70,6 +87,9 @@ The page always says what happened and what to do next. The common cases:
 | The agent is busy, or you sent several messages quickly | Wait the time it shows, then send again. |
 | The agent stopped without an answer | Send the request again, or ask for less at once. |
 | Your session has ended | Sign in with Google and send it again. |
+| New requests are paused by the team | The team paused changes for now. Your conversations and proposals are still there; try again later. |
+| A connection card says **Needs attention** | Access expired or was revoked. Select **Reconnect** on the Connections page. |
+| Access was not granted | On the provider's page, allow access, or select **Connect** again. |
 
 ## Prepare a meeting by hand
 
@@ -79,6 +99,12 @@ start and end time, time zone and agenda items (one per line), then select
 book the calendar event, save the agenda, finish. Sending the same form again never
 creates a second issue or event: it finishes whatever did not finish, or says the
 meeting was already prepared.
+
+## Disconnect a provider
+
+On **Connections**, select **Disconnect** under Google Calendar or Trello. Meeting Prep
+removes its access at the provider and stops using that account. Events and cards it
+already created stay where they are. Connect again at any time.
 
 ## Sign out
 

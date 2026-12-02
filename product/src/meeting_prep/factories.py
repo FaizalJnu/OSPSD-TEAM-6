@@ -20,6 +20,7 @@ from pathlib import Path
 
 from calendar_contract import CalendarService
 from cloud_storage_api import DocumentStorage
+from google.oauth2.credentials import Credentials
 from issue_tracker_contract import IssueProvider
 from storage_service.config import ConfigError as StorageConfigError
 from storage_service.wiring import document_storage_from_env
@@ -90,6 +91,12 @@ def _team5_google(env: Mapping[str, str]) -> CalendarService:
     if not token_file.is_file():
         raise ConfigError("CALENDAR_TOKEN_FILE does not name a file")
     return create_calendar_service(token_file=token_file)
+
+
+def build_user_calendar(access_token: str, scopes: tuple[str, ...]) -> CalendarService:
+    """Use the current access token. The connection store owns refresh and rotation."""
+    credentials = Credentials(token=access_token, scopes=scopes)  # type: ignore[no-untyped-call]
+    return create_calendar_service(credentials=credentials)
 
 
 STORAGE_BUILDERS: dict[str, Builder[DocumentStorage]] = {

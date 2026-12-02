@@ -1,11 +1,13 @@
 """Exercise the fixed workflow through HTTP, using the configured adapter boundary."""
 
 import json
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from calendar_contract import CalendarError
 from calendar_contract import ErrorCode as CalendarCode
+from cloud_storage_api import FileInfo, ProviderUnavailableError
 from fastapi.testclient import TestClient
 from issue_tracker_contract import ErrorCode, Issue, ServiceError
 
@@ -53,15 +55,20 @@ class TaggedTracker(FakeTracker):
         return self.tokens.get(creation_token)
 
 
-def _app(tracker: FakeTracker | None = None, calendar: FakeCalendar | None = None):
+def _app(
+    tracker: FakeTracker | None = None,
+    calendar: FakeCalendar | None = None,
+    storage: FakeStorage | None = None,
+    clock: Callable[[], datetime] = lambda: datetime(2026, 11, 24, tzinfo=UTC),
+):
     tracker = tracker if tracker is not None else FakeTracker()
     calendar = calendar if calendar is not None else FakeCalendar()
-    storage = FakeStorage()
+    storage = storage if storage is not None else FakeStorage()
     workflow = Orchestrator(
         DocumentStorageAdapter(storage),
         IssueTrackerAdapter(tracker),
         EventCalendarAdapter(calendar),
-        clock=lambda: datetime(2026, 11, 24, tzinfo=UTC),
+        clock=clock,
     )
     app = build_app(
         workflow,
@@ -191,3 +198,52 @@ def test_lost_calendar_response_is_never_replayed():
     assert retry.status_code == 409
     assert retry.json()["error"]["code"] == "outcome_unknown"
     assert calendar.operations_called() == ["create"]
+
+
+class AgendaFailsOnce(FakeStorage):
+    """The first agenda write fails as if storage were unreachable; the record writes work."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_agenda = True
+
+    def create(self, path: str, content: bytes) -> FileInfo:
+        if path.startswith("/reviews/") and self.fail_agenda:
+            self.fail_agenda = False
+            raise ProviderUnavailableError("controlled agenda failure")
+        return super().create(path, content)
+
+
+@pytest.mark.parametrize("partial", [False, True], ids=["completed", "agenda failed"])
+def test_a_saved_run_replays_or_finishes_after_the_start_time(partial):
+    """#138, as Team 2 reproduced it: 10 s before the start, then 1 s after it."""
+    now = [datetime(2026, 11, 25, 17, 59, 50, tzinfo=UTC)]  # _REQUEST starts at 18:00:00Z
+    storage = AgendaFailsOnce() if partial else FakeStorage()
+    client, storage, tracker, calendar = _app(storage=storage, clock=lambda: now[0])
+    first = _post(client)
+    assert first.status_code == (503 if partial else 201)
+    now[0] += timedelta(seconds=11)
+
+    retry = _post(client)
+
+    assert retry.status_code == (201 if partial else 200), retry.text
+    assert retry.json()["status"] == "completed"
+    assert retry.json()["replayed"] is (not partial)
+    assert len(tracker.issues) == len(calendar.events) == 1
+    assert sum(path.startswith("/reviews/") for path in storage.files) == 1
+
+
+def test_a_new_meeting_after_its_start_is_still_refused():
+    later = datetime(2026, 11, 25, 18, 0, 1, tzinfo=UTC)
+    client, storage, tracker, calendar = _app(clock=lambda: later)
+
+    response = _post(client)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert response.json()["run"] is None
+    assert not storage.files and not tracker.calls and not calendar.calls
+
+
+def _post(client: TestClient):
+    return client.post("/v1/review-meetings", headers=_HEADERS, json=_REQUEST)

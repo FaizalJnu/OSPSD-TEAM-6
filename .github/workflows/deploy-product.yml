@@ -1,0 +1,169 @@
+name: Deploy product
+
+# A push to dev deploys staging (https://dsm-staging.packapunch.xyz); a push to main
+# deploys production (https://dsm.packapunch.xyz). Each run tests both projects,
+# builds the product and interface images once, points that environment's Portainer
+# stack on nyc at them, waits for the new release, then runs the smoke check.
+# A pull request only tests, builds and validates the stack file. It never receives
+# deployment credentials.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    paths:
+      - "product/**"
+      - "interface/**"
+      - "src/**"
+      - "pyproject.toml"
+      - "deploy/product-stack.yml"
+      - ".github/workflows/deploy-product.yml"
+
+# Staging and production deploys run one at a time, so the smoke checks never overlap.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'deploy-product' || format('check-product-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/faizaljnu/ospsd-team-6
+  PUBLIC_URL: ${{ github.ref_name == 'main' && 'https://dsm.packapunch.xyz' || 'https://dsm-staging.packapunch.xyz' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [product, interface]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - name: Fast tests (fakes, no credentials)
+        run: uv run pytest
+
+  build:
+    needs: test
+    # nyc is ARM64, so build natively on GitHub's ARM runner.
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      # One image failing should not cancel the other, so each failure shows its own cause.
+      fail-fast: false
+      matrix:
+        include:
+          - image: product
+            dockerfile: product/Dockerfile
+          - image: web
+            dockerfile: interface/Dockerfile
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate the stack file
+        if: matrix.image == 'product'
+        run: |
+          ENV_NAME=x PUBLIC_HOST=x DATABASE_URL=x CONNECTION_TOKEN_KEY=x \
+          PRODUCT_API_KEY=x GROQ_API_KEY=x \
+            docker compose -f deploy/product-stack.yml config --quiet
+
+      - uses: docker/setup-buildx-action@v3
+
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.image }}:sha-${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.event_name == 'push' && github.ref_name || 'pr' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Each environment holds its own secrets: PORTAINER_STACK_ID, PRODUCT_API_KEY and
+    # the smoke check's provider settings (see deploy/PRODUCT.md).
+    environment:
+      name: product-${{ github.ref_name }}
+      url: ${{ github.ref_name == 'main' && 'https://dsm.packapunch.xyz' || 'https://dsm-staging.packapunch.xyz' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Point the stack at the new images
+        env:
+          PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+          PORTAINER_TOKEN: ${{ secrets.PORTAINER_TOKEN }}
+          ENDPOINT_ID: ${{ secrets.PORTAINER_NYC_ENDPOINT_ID }}
+          STACK_ID: ${{ secrets.PORTAINER_STACK_ID }}
+        run: |
+          set -euo pipefail
+          api() { curl -fsS --retry 2 -H "X-API-Key: $PORTAINER_TOKEN" "$@"; }
+          stack=$(api "$PORTAINER_URL/api/stacks/$STACK_ID")
+          file=$(api "$PORTAINER_URL/api/stacks/$STACK_ID/file" | jq -r .StackFileContent)
+
+          # Send back the stack file and every variable as Portainer has them, changing
+          # only IMAGE_TAG and RELEASE. The new tag is not on the server yet, so Compose
+          # pulls it and recreates the containers; migrate runs before the others start.
+          jq -n --arg file "$file" --arg tag "sha-$GITHUB_SHA" --arg rel "$GITHUB_SHA" --argjson stack "$stack" '{
+              stackFileContent: $file,
+              env: ([$stack.Env[]? | select(.name != "IMAGE_TAG" and .name != "RELEASE")]
+                    + [{name: "IMAGE_TAG", value: $tag}, {name: "RELEASE", value: $rel}]),
+              prune: false,
+              pullImage: false
+            }' |
+            api -X PUT -H "Content-Type: application/json" --data @- \
+              "$PORTAINER_URL/api/stacks/$STACK_ID?endpointId=$ENDPOINT_ID" > /dev/null
+          echo "IMAGE_TAG=sha-$GITHUB_SHA deployed for $PUBLIC_URL"
+
+      - name: Wait until the new release is serving
+        run: |
+          set -uo pipefail
+          for i in $(seq 1 48); do
+            commit=$(curl -fsS --max-time 5 "$PUBLIC_URL/health" | jq -r .commit 2>/dev/null || true)
+            if [ "$commit" = "$GITHUB_SHA" ]; then echo "Serving $commit after about $((i * 5))s"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::$PUBLIC_URL/health did not report $GITHUB_SHA within 4 minutes"
+          exit 1
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Smoke check against the real providers
+        working-directory: product
+        env:
+          PRODUCT_API_KEY: ${{ secrets.PRODUCT_API_KEY }}
+          STORAGE_PROVIDER: ${{ secrets.STORAGE_PROVIDER }}
+          TRACKER_PROVIDER: ${{ secrets.TRACKER_PROVIDER }}
+          CALENDAR_PROVIDER: ${{ secrets.CALENDAR_PROVIDER }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
+          TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}
+          TRELLO_LIST_ID: ${{ secrets.TRELLO_LIST_ID }}
+          CALENDAR_TOKEN_JSON: ${{ secrets.CALENDAR_TOKEN_JSON }}
+        run: |
+          set -euo pipefail
+          export CALENDAR_TOKEN_FILE="$RUNNER_TEMP/calendar-token.json"
+          printf '%s' "$CALENDAR_TOKEN_JSON" > "$CALENDAR_TOKEN_FILE"
+          uv sync --locked --no-dev
+          uv run --no-sync python scripts/smoke_check.py "$PUBLIC_URL" --commit "$GITHUB_SHA"

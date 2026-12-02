@@ -6,7 +6,7 @@ from dataclasses import asdict
 from datetime import timedelta
 from typing import Annotated, TypedDict
 
-from fastapi import Depends, FastAPI, Path, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,7 +17,13 @@ from meeting_prep.adapters.storage import DocumentReadError
 from meeting_prep.agent.api_client import ActionOutcome, Document, OutcomeStatus
 from meeting_prep.agent.app import BodyLimit
 from meeting_prep.agent.proposals import REVIEW_MEETING, approval_matches
+from meeting_prep.api.connections import (
+    GOOGLE_CALENDAR_CALLBACK,
+    GoogleCalendarOAuth,
+    connections_router,
+)
 from meeting_prep.api.main import log_failure
+from meeting_prep.api.provider_tokens import GoogleRefresher
 from meeting_prep.api.providers import UserProviders, build_user_providers, user_providers_mode
 from meeting_prep.api.sign_in import (
     AuthError,
@@ -65,22 +71,32 @@ DOCUMENT_STATUS = {
 def create_user_app() -> FastAPI:
     engine = create_engine_for(require(os.environ, "DATABASE_URL"))
     auth = SessionAuth(IdentityStore(engine), require(os.environ, "PUBLIC_ORIGIN"))
-    google = GoogleIdentity(
-        require(os.environ, "GOOGLE_SIGNIN_CLIENT_ID"),
-        require(os.environ, "GOOGLE_SIGNIN_CLIENT_SECRET"),
-        auth.origin + "/v1/auth/callback",
-    )
+    client_id = require(os.environ, "GOOGLE_SIGNIN_CLIENT_ID")
+    client_secret = require(os.environ, "GOOGLE_SIGNIN_CLIENT_SECRET")
+    google = GoogleIdentity(client_id, client_secret, auth.origin + "/v1/auth/callback")
     connections = (
         ConnectionStore(engine, TokenCipher.from_env(os.environ))
         if user_providers_mode(os.environ) == "connections"
         else None
     )
+    routes = (
+        None
+        if connections is None
+        else connections_router(
+            auth,
+            connections,
+            GoogleCalendarOAuth(client_id, client_secret, auth.origin + GOOGLE_CALENDAR_CALLBACK),
+        )
+    )
     return build_user_app(
         auth,
         google,
         AgentStore(engine),
-        build_user_providers(os.environ, connections),
+        build_user_providers(
+            os.environ, connections, renew_google=GoogleRefresher(client_id, client_secret)
+        ),
         release=os.environ.get("RELEASE", "unknown"),
+        provider_routes=routes,
     )
 
 
@@ -91,10 +107,13 @@ def build_user_app(
     providers_for: Callable[[str], UserProviders],
     *,
     release: str = "unknown",
+    provider_routes: APIRouter | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Meeting prep user API")
     app.add_middleware(BodyLimit, limit=16 * 1024)
     app.include_router(auth.router(identity))
+    if provider_routes is not None:
+        app.include_router(provider_routes)
     proposal_locks = InProcessRunLocks()
     workflow_locks = InProcessRunLocks()
 

@@ -43,9 +43,9 @@ module-name = "meeting_prep"
 # change under ../src is picked up without a reinstall. A container image
 # installs it with `uv sync --locked --no-editable`.
 storage-service = { path = "..", editable = true }
-# Every partner package is pinned to an immutable release tag. Never pin a branch.
+# Use a released tag or an immutable commit until the next tag is available.
 team-4-issue-tracker-trello = { git = "https://github.com/Tyler-Arciniaga/OSPSD-Team-4.git", tag = "team-4-issue-tracker-trello-v1.1.0", subdirectory = "team-4-trello-impl" }
-team5-calendar = { git = "https://github.com/juno-junhyuk-lee/OSPSD-Team-5.git", tag = "team5-calendar-v0.1.0", subdirectory = "packages/team5-calendar" }
+team5-calendar = { git = "https://github.com/OSPSD-Team-5/OSPSD-Team-5.git", rev = "cd9d509d870a08e74cce1a259c8a9a9f58a471d5", subdirectory = "packages/team5-calendar" }
 
 [dependency-groups]
 dev = [

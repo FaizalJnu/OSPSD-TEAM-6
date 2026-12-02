@@ -513,16 +513,19 @@ def test_a_revoked_calendar_is_not_used(setup):
     assert resolve.for_user(setup.alice.id).calendar is None
 
 
-def test_an_unreachable_google_keeps_the_stored_token_for_this_request(setup):
-    connect_google(setup.store, setup.alice.id, NOW)
+@pytest.mark.parametrize("is_expired", [False, True])
+def test_an_unreachable_google_uses_only_a_still_valid_token(setup, is_expired):
+    expires = NOW if is_expired else NOW + timedelta(minutes=2)
+    connect_google(setup.store, setup.alice.id, expires)
 
     def unavailable(_connection: Connection) -> Tokens:
         raise ProviderTokenError()
 
     resolve, built = resolver(setup, unavailable)
 
-    assert resolve.for_user(setup.alice.id).calendar is not None
-    assert built.calendars == ["google-access"]
+    assert (resolve.for_user(setup.alice.id).calendar is None) == is_expired
+    assert built.calendars == ([] if is_expired else ["google-access"])
+    assert setup.store.get(setup.alice.id, "google_calendar").access_token == "google-access"
 
 
 def test_unreadable_tokens_count_as_not_connected_and_are_not_marked(setup):

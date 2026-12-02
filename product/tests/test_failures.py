@@ -11,6 +11,7 @@ import importlib.util
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -555,6 +556,92 @@ def test_agenda_fails_then_resume(world, agenda_landed):
     assert_completed_once(world, result)
     assert world.tracker.calls == [] and world.calendar.calls == []
     assert [p for p in world.storage.files if p.startswith("/reviews/")] == [AGENDA]
+
+
+# --- After the meeting's start time (#138) ---
+
+# REQUEST starts at 2026-11-20T20:00:00Z; this is one second later.
+AFTER_START = datetime(2026, 11, 20, 20, 0, 1, tzinfo=UTC)
+
+
+def clear_calls(world: World) -> None:
+    for fake in (world.storage, world.tracker, world.calendar):
+        fake.calls.clear()
+
+
+def test_a_partial_run_finishes_its_agenda_after_the_start_time(world):
+    """#138 (a): the issue and event exist and the agenda failed. Resent after the start,
+    the run writes the agenda and finishes, with no second issue or event."""
+    arm = lambda: world.storage.failures.fail_next("create", UNAVAILABLE)  # noqa: E731
+    world.storage_steps.at("create", 2, arm)
+    error = world.fails()
+    assert (error.step, error.retryable) == ("write_agenda", True)
+    world.clock.now = AFTER_START
+    clear_calls(world)
+
+    result = world.run()
+
+    assert_completed_once(world, result)
+    assert world.tracker.calls == [] and world.calendar.calls == []
+
+
+def test_a_completed_run_replays_after_the_start_time(world):
+    """#138 (b): a completed run resent after the start returns its saved result."""
+    first = world.run()
+    world.clock.now = AFTER_START
+    clear_calls(world)
+
+    again = world.run()
+
+    assert again.replayed is True and again.run == first.run
+    assert world.storage.operations_called() == ["download"]  # one read, no write
+    assert world.tracker.calls == [] and world.calendar.calls == []
+
+
+def test_a_new_request_after_the_start_time_is_refused_and_writes_nothing(world):
+    world.clock.now = AFTER_START
+
+    error = world.fails()
+
+    assert (error.code, error.step, error.run) == ("invalid_request", None, None)
+    assert "365 days" in error.message
+    assert world.storage.files == {}
+    assert world.storage.operations_called() == ["download"]
+    assert world.tracker.calls == [] and world.calendar.calls == []
+
+
+def test_a_partial_run_without_its_event_is_refused_after_the_start_time(world):
+    """The event would be booked in the past, so the run stops and says what exists."""
+    denied = CalendarError(CalendarCode.ACCESS_DENIED, "no", retryable=False)
+    world.calendar.failures.fail_next("create", denied)
+    world.fails()
+    world.clock.now = AFTER_START
+    before = world.storage.files[RECORD].content
+    clear_calls(world)
+
+    error = world.fails()
+
+    assert (error.code, error.retryable) == ("invalid_request", False)
+    assert error.run is not None and error.run["status"] == "partial"
+    (issue_id,) = world.tracker.issues
+    assert error.run["issue"] == {"id": issue_id} and error.run["event"] is None
+    assert world.storage.operations_called() == ["download"]
+    assert world.storage.files[RECORD].content == before
+    assert world.tracker.calls == [] and world.calendar.calls == []
+
+
+def test_a_run_stopped_at_an_unknown_event_still_reports_it_after_the_start_time(world):
+    """No calendar create is needed to report outcome_unknown, so the time rule does not apply."""
+    lost = CalendarError(CalendarCode.PROVIDER_ERROR, "no response", retryable=False)
+    world.calendar.failures.fail_next("create", lost, applied=True)
+    world.fails()
+    world.clock.now = AFTER_START
+    clear_calls(world)
+
+    error = world.fails()
+
+    assert error.code == "outcome_unknown"
+    assert world.calendar.calls == []
 
 
 def test_finish_fails_then_resume(world):

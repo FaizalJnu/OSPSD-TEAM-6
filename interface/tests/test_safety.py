@@ -68,3 +68,12 @@ def test_model_reply_and_proposal_text_are_escaped(client, fake_agent):
     assert "<script>alert(1)" not in page
     assert 'href="javascript:' not in page
     assert page.count("&lt;script&gt;") >= 3
+
+
+def test_referrer_policy_lets_forms_send_their_origin(client):
+    # With "no-referrer", browsers send "Origin: null" on form POSTs, so the Origin
+    # check on Connect, Disconnect and Sign out refused every real click.
+    # "same-origin" keeps the Origin on our own forms and sends nothing to other sites.
+    policy = client.get("/").headers["referrer-policy"]
+
+    assert policy == "same-origin"

@@ -43,7 +43,9 @@ SECURITY_HEADERS = {
         "form-action 'self' https://accounts.google.com https://trello.com"
     ),
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # Not "no-referrer": with it, browsers send "Origin: null" on form POSTs, which our
+    # Origin checks refuse. "same-origin" sends nothing to other sites.
+    "Referrer-Policy": "same-origin",
 }
 
 

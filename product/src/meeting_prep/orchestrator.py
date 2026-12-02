@@ -397,7 +397,7 @@ class _Attempt:
         if record.step("create_issue").state == "done":
             return
         search = self.leased != "create_issue" and issue_needs_search(record)
-        self._take_lease("create_issue")
+        self._take_lease("create_issue", earlier_may_exist=search)
         issue_id = self._find_issue() if search else None
         if issue_id is None:
             tracker = self.deps.tracker
@@ -451,8 +451,13 @@ class _Attempt:
             raise self._failure(error) from None
         self._finish_partner_step("create_event", event_id, then="write_agenda")
 
-    def _take_lease(self, step: RecordedStep) -> None:
-        """Write attempting, unless this request already did, then apply the 20 s guard."""
+    def _take_lease(self, step: RecordedStep, *, earlier_may_exist: bool = False) -> None:
+        """Write attempting, unless this request already did, then apply the 20 s guard.
+
+        ``earlier_may_exist``: an earlier attempt's write may have landed. A guard
+        timeout then keeps the step unknown, so the next retry looks it up before
+        creating (#148). Otherwise nothing was sent, and the step is not_applied.
+        """
         if self.leased != step:
             now = self.deps.clock()
             before = self._current()
@@ -460,10 +465,16 @@ class _Attempt:
             self.leased, self.leased_at = step, now
         if self.deps.clock() - self.leased_at >= GUARD:
             # The record write took too long for the lease to cover the partner call.
-            skipped = self._current().with_step(step, "not_applied", self.deps.clock())
+            state: StepState = "unknown" if earlier_may_exist else "not_applied"
+            skipped = self._current().with_step(step, state, self.deps.clock())
             self._save_once(step, skipped)
             raise self._failure(
-                StepError(step, "provider_unavailable", retryable=True, may_have_applied=False)
+                StepError(
+                    step,
+                    "provider_unavailable",
+                    retryable=True,
+                    may_have_applied=earlier_may_exist,
+                )
             )
 
     def _record_partner_failure(self, step: RecordedStep, error: StepError) -> None:

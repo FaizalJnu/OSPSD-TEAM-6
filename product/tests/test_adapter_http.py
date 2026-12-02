@@ -182,6 +182,58 @@ def test_lost_tracker_response_adopts_card_even_if_absent_from_open_list():
     assert tracker.attempts == 1
 
 
+class _SlowStorage(FakeStorage):
+    """The next record replace succeeds but moves the clock forward (#148)."""
+
+    def __init__(self, advance: Callable[[int], None]) -> None:
+        super().__init__()
+        self.advance = advance
+        self.delay = 0
+
+    def replace(self, path: str, content: bytes) -> FileInfo:
+        result = super().replace(path, content)
+        if self.delay:
+            self.advance(self.delay)
+            self.delay = 0
+        return result
+
+
+@pytest.mark.parametrize("delay", [0, 25], ids=["control", "slow_recovery_lease"])
+def test_slow_recovery_lease_keeps_an_unknown_card_unknown(delay):
+    """#148: a slow lease write after a lost tracker response must not lead to a second card."""
+    now = [datetime(2026, 11, 24, tzinfo=UTC)]
+
+    def advance(seconds: int) -> None:
+        now[0] += timedelta(seconds=seconds)
+
+    storage, tracker = _SlowStorage(advance), TaggedTracker()
+    client, _, _, calendar = _app(tracker, storage=storage, clock=lambda: now[0])
+
+    def post() -> tuple[int, dict[str, object], str]:
+        response = client.post("/v1/review-meetings", headers=_HEADERS, json=_REQUEST)
+        data = response.json()
+        run = data.get("run", data)
+        record = json.loads(storage.files[run["record"]["path"]].content)
+        return response.status_code, run, record["steps"]["create_issue"]["state"]
+
+    tracker.lose_response = True
+    status, first, state = post()
+    assert (status, state, len(tracker.issues)) == (502, "unknown", 1)
+    tracker.lose_response = False
+    storage.delay = delay
+    if delay:
+        status, retry, state = post()
+        assert (status, retry["run_id"]) == (503, first["run_id"])
+        assert state == "unknown"  # the earlier create may have landed
+        assert tracker.attempts == 1
+    status, final, state = post()
+    assert (status, final["run_id"], state) == (201, first["run_id"], "done")
+    assert final["status"] == "completed" and len(calendar.events) == 1
+    assert sum(path.startswith("/reviews/") for path in storage.files) == 1
+    assert len(tracker.issues) == 1, "one meeting should create only one card"
+    assert tracker.attempts == 1 and len(tracker.queries) == 1
+
+
 def test_lost_calendar_response_is_never_replayed():
     calendar = FakeCalendar()
     calendar.failures.fail_next(

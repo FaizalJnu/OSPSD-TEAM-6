@@ -124,20 +124,22 @@ substitution must be included in the staging result table.
 
 ## OCI storage verification
 
-Two real-provider checks passed on December 2 against the configured OCI endpoint:
-metadata/list/download agreement and a tagged-interface streaming round trip. The
-latter exercises a 9 MiB multipart upload, chunked download, replace, metadata,
-list, move, health and delete. Caller-owned upload streams remain open.
+The full real-provider suite passed on December 2 against the configured OCI
+endpoint: **29 passed**, with the 357 fast cases excluded by the provider marker.
+This includes metadata/list/download agreement and a tagged-interface streaming
+round trip. The latter exercises a 9 MiB multipart upload, chunked download,
+replace, metadata, list, move, health and delete. Caller-owned upload streams
+remain open.
 
-Both checks used generated api-tests/<uuid>/ prefixes and completed their cleanup
-fixtures without an error. They do not verify isolation through the public storage
+The checks used generated api-tests/<uuid>/ and contract-tests/<uuid>/ prefixes and
+completed their cleanup fixtures without an error. They do not verify isolation through the public storage
 host or real Google/Trello consent. The storage release-preparation branch also
 passed 357 fast tests, lint, formatting and mypy.
 
 From the repository root:
 
 ```sh
-env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE .venv/bin/pytest -q -m provider tests/test_shared_storage.py tests/test_metadata.py
+env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE .venv/bin/pytest -q -m provider
 ```
 
 [Streaming check](../../tests/test_shared_storage.py) and

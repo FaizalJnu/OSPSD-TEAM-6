@@ -101,12 +101,14 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       PUBLIC_ORIGIN: https://${PUBLIC_HOST}
-      # Must be HTTPS; Traefik's alias for PUBLIC_HOST on the proxy network keeps
-      # this call inside the server.
       MEETING_API_URL: https://${PUBLIC_HOST}
       GROQ_API_KEY: ${GROQ_API_KEY}
       AGENT_MODEL: ${AGENT_MODEL:-openai/gpt-oss-120b}
       RELEASE: ${RELEASE:-unknown}
+    # The agent must call the API over HTTPS. This sends PUBLIC_HOST to Traefik on
+    # this host, so the call stays on the server and the wildcard cert still matches.
+    extra_hosts:
+      - "${PUBLIC_HOST}:host-gateway"
     networks: [default, proxy]
     labels: [traefik.enable=false]
 
@@ -119,6 +121,9 @@ services:
       API_BASE_URL: https://${PUBLIC_HOST}
       AGENT_BASE_URL: http://dsm-${ENV_NAME}-agent:8001
       PRODUCT_API_KEY: ${PRODUCT_API_KEY}
+    # Sign-in and Milestone 1 requests share one base URL, so they go through Traefik.
+    extra_hosts:
+      - "${PUBLIC_HOST}:host-gateway"
     networks: [default, proxy]
     labels:
       - traefik.enable=true

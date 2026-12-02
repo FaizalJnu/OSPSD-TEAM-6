@@ -36,32 +36,27 @@ deployment credentials.
 
 The interface and the agent call the API through `https://<PUBLIC_HOST>`: the
 agent requires HTTPS, and the interface sends sign-in and Milestone 1 requests to
-one base URL. Traefik's network alias for both hosts keeps those calls inside nyc.
+one base URL. An `extra_hosts` entry maps `PUBLIC_HOST` to the Docker host, so those
+calls reach Traefik's published port 443 without leaving nyc, and the Traefik stack
+needs no changes.
 
 ## One-time setup
 
 Done once by hand. Everything after this is automatic.
 
 1. **DNS (Cloudflare):** A records `dsm` and `dsm-staging` -> nyc's public IP.
-2. **Traefik alias:** in the `traefik` stack on nyc, give the Traefik service these
-   aliases on the `proxy` network, then update the stack:
-   ```yaml
-   networks:
-     proxy:
-       aliases: [dsm.packapunch.xyz, dsm-staging.packapunch.xyz]
-   ```
-3. **Neon:** one branch per environment; copy each connection string.
-4. **Calendar token folder** for the Milestone 1 test account, on nyc:
+2. **Neon:** one branch per environment; copy each connection string.
+3. **Calendar token folder** for the Milestone 1 test account, on nyc:
    ```bash
    sudo mkdir -p /opt/meeting-prep/staging /opt/meeting-prep/prod
    # copy the authorized token file into each as calendar-token.json
    sudo chown -R 10001:10001 /opt/meeting-prep
    ```
-5. **Images:** after the first push builds them, set the `product` and `interface`
+4. **Images:** after the first push builds them, set the `product` and `interface`
    packages on GitHub to public, or add `ghcr.io` to Portainer with a read-only token.
-6. **Portainer stacks** on environment `nyc`: paste `deploy/product-stack.yml` into
+5. **Portainer stacks** on environment `nyc`: paste `deploy/product-stack.yml` into
    Editor for each stack and set its variables (below).
-7. **GitHub:** repository secret `PORTAINER_NYC_ENDPOINT_ID`, and the environment
+6. **GitHub:** repository secret `PORTAINER_NYC_ENDPOINT_ID`, and the environment
    secrets below in `product-dev` and `product-main`. Then re-run the failed deploy.
 
 ### Portainer stack variables

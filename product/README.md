@@ -122,6 +122,32 @@ message "Choose a Trello list for new cards in Connections, then try again." A
 connection that needs attention gives "Reconnect Trello in Connections, then try
 again."
 
+## Kill switch
+
+One setting stops new agent runs and every provider write. It is a row in the
+`service_controls` table (migration `0006`) of the shared database, and every
+service reads it on each request, so turning it on or off needs no restart and
+survives one.
+
+```bash
+uv run --env-file .env python -m meeting_prep.kill_switch status
+uv run --env-file .env python -m meeting_prep.kill_switch on --reason "why" --by "who"
+uv run --env-file .env python -m meeting_prep.kill_switch off --reason "why" --by "who"
+```
+
+While it is on, these return `503` with the code `writes_paused`, before any model
+or provider call:
+
+* `POST /v1/conversations/{id}/messages` and `POST /v1/proposals/{id}/approve` (agent)
+* `POST /v1/proposals/{id}/execute` (user API)
+* `POST /v1/review-meetings` (the Milestone 1 service, which reads it only when
+  `DATABASE_URL` is set)
+
+Everything else keeps working: every `GET`, creating a conversation, rejecting a
+proposal, sign-in and sign-out, and approving or executing a proposal that already
+ran, which returns its saved outcomes. The post-deploy smoke check fails while the
+switch is on, because its request is refused.
+
 ## Code map
 
 | Path | What it does | Owner |
@@ -130,11 +156,13 @@ again."
 | `src/meeting_prep/factories.py` | The implementation registry: builds the storage, tracker and calendar that `*_PROVIDER` name. The only module that imports an implementation package | Faizal |
 | `src/meeting_prep/fakes/` | In-memory storage, tracker and calendar that follow their contracts, record calls and fail on request | Faizal |
 | `src/meeting_prep/db/` | Database engine, the table base, Alembic migrations. The only package that imports SQLAlchemy | Faizal (setup); each table's owner |
+| `src/meeting_prep/kill_switch.py`, `db/control_store.py` | The kill switch: its CLI, and the row every service reads on each request | Vikram |
 | `src/meeting_prep/orchestrator.py` | `POST /v1/review-meetings` without the web: step 0 validation, claim, the lease and the 20 s guard, the steps in order, resume, and the response built from the run record. Raises `ReviewMeetingError` with the operation's codes | Vikram |
 | `src/meeting_prep/run_record.py` | Pure: the request's run ID, the run record's JSON (design §1.6), the step states, and the lease and resume rules | Vikram |
 | `src/meeting_prep/agenda.py` | Pure: the agenda's path and Markdown bytes. The same inputs always give the same bytes | Vikram |
 | `src/meeting_prep/adapters/base.py` | `StepError` and the storage, tracker and calendar protocols the orchestrator calls. The adapters implement them | Vikram (interface); Darsh (adapters) |
 | `scripts/resolve_run.py` | Records an operator's answer for a run stopped at `outcome_unknown`: `--event-id <id>` or `--no-event` | Vikram |
+| `scripts/evaluate_agent.py` | The agent evaluation (`docs/EVALUATION.md`): real-model runs of each case on a fresh database and seeded fakes, resumable, paced and capped at 140,000 tokens; `--dry-run` uses the scripted model. Not run in CI | Vikram |
 | `src/meeting_prep/agent/` | The agent: `model.py` (`ModelClient`, `GroqModel` from `GROQ_API_KEY` and `AGENT_MODEL`, and `ScriptedModel` for tests), `tools.py` (tool registry with validated pydantic arguments), `loop.py` (the loop, its limits and stop reasons). Never imports the registry, adapters, orchestrator or fakes; the model, tools and loop import no web framework | Vikram |
 | `src/meeting_prep/agent/app.py`, `service.py`, `tools_meeting.py`, `proposals.py`, `api_client.py` | The agent service: its HTTP API, conversations, the meeting tools, proposals and approvals, and the `ApiClient` it reads and executes through. See `docs/agent.md` | Vikram |
 | `src/meeting_prep/db/tables/agent.py`, `db/agent_store.py` | The agent's tables (migration `0002`) and their user-scoped queries | Vikram |

@@ -7,6 +7,11 @@ Execution goes only through ``ApiClient.execute``, and only with a stored approv
 that matches the proposal's ID, hash and user (``approval_matches``), checked again
 right before every execute call, retries included. An executed proposal is never
 executed again: approving it again returns the stored outcomes.
+
+The kill switch (``writes_paused``, read on every call) refuses a new message and an
+approval or execution with ``writes_paused``. Conversations, proposals and their
+outcomes stay readable, a proposal can still be rejected, and approving a proposal
+that already ran still returns its stored outcomes.
 """
 
 import asyncio
@@ -37,6 +42,10 @@ from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
 
 DEFAULT_LIMITS = Limits(max_steps=8, max_seconds=60, max_total_tokens=6_000)
 PROMPT_VERSION = "system_v2"
+# The prompts the service can run. system_v1 predates the date line, so it runs
+# without it; that pairing is what the measured date change compares (EVALUATION.md).
+PROMPT_VERSIONS = ("system_v1", "system_v2")
+_WITHOUT_DATE_LINE = frozenset({"system_v1"})
 MESSAGE_CHARACTERS = 4_000
 # The model sees at most this many conversation messages, the new one included.
 HISTORY_MESSAGES = 20
@@ -100,8 +109,14 @@ class AgentService:
         clock: Callable[[], float] = time.monotonic,
         message_limits: MessageLimits | None = None,
         budget: TokenBudget | None = None,
+        prompt_version: str = PROMPT_VERSION,
+        writes_paused: Callable[[], bool] = lambda: False,
     ) -> None:
+        if prompt_version not in PROMPT_VERSIONS:
+            raise ValueError(f"prompt_version must be one of: {', '.join(PROMPT_VERSIONS)}")
         self.store = store
+        self.prompt_version = prompt_version
+        self.writes_paused = writes_paused
         self.model = model
         self.message_limits = message_limits or MessageLimits()
         self.budget = budget or TokenBudget(BudgetLimits(tokens_per_run=limits.max_total_tokens))
@@ -112,7 +127,7 @@ class AgentService:
         self.limits = limits
         self.now = now
         self.clock = clock
-        self.prompt = system_prompt()
+        self.prompt = system_prompt(prompt_version)
         # One request at a time per conversation and per proposal, in this process.
         # A lock disappears once nothing holds or waits for it.
         self._locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
@@ -133,6 +148,7 @@ class AgentService:
     async def send_message(self, user: str, conversation_id: str, text: str) -> Reply:
         """Run the loop on the conversation plus ``text``, and save both and the run."""
         conversation = self._conversation(user, conversation_id)
+        self._refuse_if_paused()
         run_id = new_id()
         await self._admit(user, run_id)
         try:
@@ -177,8 +193,10 @@ class AgentService:
                 made.append(proposal)
                 return proposal
 
-            today = current_date_line(self.now(), time_zone)
-            prompt = [Message("system", self.prompt), Message("system", today), *history, said]
+            prompt = [Message("system", self.prompt)]
+            if self.prompt_version not in _WITHOUT_DATE_LINE:
+                prompt.append(Message("system", current_date_line(self.now(), time_zone)))
+            prompt += [*history, said]
             registry = meeting_tools(self.api, user, propose, self.now)
             result = await run(prompt, self.model, registry, self.limits, clock=self.clock)
 
@@ -188,7 +206,16 @@ class AgentService:
             added = _answer_open_tool_calls(list(result.messages[len(prompt) :]))
             self.store.append_messages(user, conversation_id, [said, *added], self.now())
             self.store.save_run(
-                user, _run_row(run_id, conversation_id, started_at, self.now(), result, made)
+                user,
+                _run_row(
+                    run_id,
+                    conversation_id,
+                    started_at,
+                    self.now(),
+                    result,
+                    made,
+                    self.prompt_version,
+                ),
             )
             return Reply(
                 result.final_text,
@@ -226,6 +253,7 @@ class AgentService:
                 raise AgentError("proposal_rejected", "this proposal was rejected")
             if proposal.status == "executed":
                 return proposal, self.store.outcomes(user, proposal_id)
+            self._refuse_if_paused()
             self.store.approve(user, proposal, self.now())
             outcomes = await self._execute(user, proposal_id)
             return self._proposal(user, proposal_id), outcomes
@@ -236,6 +264,7 @@ class AgentService:
             proposal = self._proposal(user, proposal_id)
             if proposal.status == "executed":
                 return self.store.outcomes(user, proposal_id)
+            self._refuse_if_paused()
             return await self._execute(user, proposal_id)
 
     def reject(self, user: str, proposal_id: str) -> Proposal:
@@ -268,6 +297,15 @@ class AgentService:
         outcomes = _one_per_action(proposal, outcomes)
         self.store.record_outcomes(user, proposal_id, outcomes, self.now())
         return outcomes
+
+    def _refuse_if_paused(self) -> None:
+        """The kill switch: no new run and no write while an operator has paused them."""
+        if self.writes_paused():
+            raise AgentError(
+                "writes_paused",
+                "New requests and changes are paused by the operators. Your conversations "
+                "and proposals are still available; try again later.",
+            )
 
     def _conversation(self, user: str, conversation_id: str) -> ConversationRecord:
         record = self.store.get_conversation(user, conversation_id)
@@ -334,6 +372,7 @@ def _run_row(
     ended_at: datetime,
     result: AgentResult,
     proposals: Sequence[Proposal],
+    prompt_version: str = PROMPT_VERSION,
 ) -> dict[str, Any]:
     """The execution record: every step, every policy decision, the stop and the totals."""
     return {
@@ -344,7 +383,7 @@ def _run_row(
         "stop_reason": result.stop_reason,
         "error": result.error,
         "model": result.model,
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": prompt_version,
         "prompt_tokens": result.prompt_tokens,
         "completion_tokens": result.completion_tokens,
         "model_calls": result.model_calls,

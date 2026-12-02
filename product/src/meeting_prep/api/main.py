@@ -1,4 +1,9 @@
-"""Serve the Milestone 1 workflow using its single, dedicated test account."""
+"""Serve the Milestone 1 workflow using its single, dedicated test account.
+
+With DATABASE_URL set, ``POST /v1/review-meetings`` reads the kill switch on every
+request and answers 503 ``writes_paused`` while it is on, before any provider call.
+Without DATABASE_URL this service cannot see the switch, so deploy it with one.
+"""
 
 import hmac
 import json
@@ -17,6 +22,8 @@ from meeting_prep.adapters.calendar import EventCalendarAdapter
 from meeting_prep.adapters.storage import DocumentStorageAdapter
 from meeting_prep.adapters.tracker import IssueTrackerAdapter
 from meeting_prep.config import load_settings, require
+from meeting_prep.db import create_engine_for
+from meeting_prep.db.control_store import ControlStore
 from meeting_prep.factories import build_implementations
 from meeting_prep.orchestrator import (
     AGENDA_ITEM_LENGTH,
@@ -38,12 +45,14 @@ _STATUS = {
     "provider_error": 502,
     "provider_unavailable": 503,
     "internal_error": 500,
+    "writes_paused": 503,
 }
 
 
 def create_app() -> FastAPI:
     """ASGI factory, intended for the fixed workflow with a dedicated test account."""
     key = require(os.environ, "PRODUCT_API_KEY")
+    database = os.environ.get("DATABASE_URL", "").strip()
     implementations = build_implementations(load_settings())
     storage = DocumentStorageAdapter(implementations.storage)
     tracker = IssueTrackerAdapter(implementations.tracker)
@@ -54,7 +63,14 @@ def create_app() -> FastAPI:
         commit=os.environ.get("RELEASE", "unknown"),
         storage_health=storage.check_health,
         tracker_health=lambda: tracker.list_issues(1),
+        writes_paused=(
+            ControlStore(create_engine_for(database)).writes_paused if database else _never
+        ),
     )
+
+
+def _never() -> bool:
+    return False
 
 
 def build_app(
@@ -64,6 +80,7 @@ def build_app(
     commit: str,
     storage_health: Callable[[], object],
     tracker_health: Callable[[], object],
+    writes_paused: Callable[[], bool] = _never,
 ) -> FastAPI:
     if not api_key.strip():
         raise ValueError("PRODUCT_API_KEY must be set")
@@ -107,7 +124,7 @@ def build_app(
             409: {"description": "Run in progress, invalid run record, or unknown outcome"},
             500: {"description": "Internal error"},
             502: {"description": "Provider error"},
-            503: {"description": "Provider unavailable"},
+            503: {"description": "Provider unavailable, or writes paused by the kill switch"},
         },
         openapi_extra={
             "requestBody": {
@@ -146,6 +163,15 @@ def build_app(
     ) -> JSONResponse:
         if not has_key:
             return _unauthorized()
+        if await run_in_threadpool(writes_paused):
+            return _fail(
+                ReviewMeetingError(
+                    "writes_paused",
+                    "New meetings are paused by the operators. Send the same request "
+                    "again after they are resumed.",
+                    retryable=True,
+                )
+            )
         try:
             body = await _body(request)
             result = await run_in_threadpool(workflow.run, body)

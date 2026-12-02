@@ -207,6 +207,25 @@ def test_each_run_tells_the_model_the_date_from_the_clock_in_the_conversations_z
     assert PROMPT_VERSION == "system_v2"
 
 
+def test_system_v1_is_chosen_by_the_constructor_and_runs_without_the_date_line(db_url, api):
+    agent = Agent(db_url, [answer("ok")], api)
+    agent.service = AgentService(
+        agent.store, agent.model, api, now=lambda: NOW, prompt_version="system_v1"
+    )
+    agent.app = create_app(agent.service)
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "When is next Tuesday?")
+
+    (sent,) = agent.model.calls
+    assert sent.messages[0].content == system_prompt("system_v1")
+    assert [m.role for m in sent.messages] == ["system", "user"]  # no date line
+    run = agent.store.get_run("user-a", reply["run_id"])
+    assert run is not None and run["prompt_version"] == "system_v1"
+    with pytest.raises(ValueError, match="prompt_version"):
+        AgentService(agent.store, agent.model, api, prompt_version="system_v9")
+
+
 def test_the_date_line_moves_with_the_clock_and_is_not_saved(db_url, api):
     clock = [NOW]
     agent = Agent(db_url, [answer("one"), answer("two")], api)

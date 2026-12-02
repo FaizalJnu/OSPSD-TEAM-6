@@ -120,6 +120,29 @@ jobs:
             api -X PUT -H "Content-Type: application/json" --data @- \
               "$PORTAINER_URL/api/stacks/$STACK_ID?endpointId=$ENDPOINT_ID" > /dev/null
           echo "$var=$TAG ($IMAGE:$TAG) deployed for $PUBLIC_URL"
+      
+
+      - name: Wait until the new container is serving
+        env:
+          PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+          PORTAINER_TOKEN: ${{ secrets.PORTAINER_TOKEN }}
+          ENDPOINT_ID: ${{ secrets.PORTAINER_ENDPOINT_ID }}
+        run: |
+          set -euo pipefail
+          api() { curl -fsS -H "X-API-Key: $PORTAINER_TOKEN" "$@"; }
+          service=$([ "$GITHUB_REF_NAME" = main ] && echo storage-api || echo "storage-$GITHUB_REF_NAME")
+          # A container inherits its image's labels, so this matches only the container
+          # built from this commit, for this branch, once Docker reports it healthy.
+          filters=$(jq -cn --arg sha "$GITHUB_SHA" --arg svc "$service" \
+            '{label: ["org.opencontainers.image.revision=\($sha)", "com.docker.compose.service=\($svc)"], health: ["healthy"]}')
+          for i in $(seq 1 36); do
+            n=$(api -G "$PORTAINER_URL/api/endpoints/$ENDPOINT_ID/docker/containers/json" \
+                  --data-urlencode "filters=$filters" | jq length)
+            if [ "$n" -gt 0 ]; then echo "Healthy after about $((i * 5))s"; sleep 5; exit 0; fi
+            sleep 5
+          done
+          echo "::error::No healthy $service container from $GITHUB_SHA after 3 minutes"
+          exit 1
 
       - name: Smoke check against the real provider
         run: bash deploy/smoke-check.sh "$PUBLIC_URL"

@@ -33,7 +33,7 @@ Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teamma
   - [calendar-contract v0.1.0](https://github.com/Airbus-A330/OSPSD-Calendar/tree/v0.1.0) (Teams 2, 5 and 7)
 - Implementations consumed:
   - Storage: our own S3-compatible implementation, storage_service.shared_storage.SharedDocumentStorage, against OCI Object Storage
-  - Issue Tracker: Team 4's Trello package, tag team-4-issue-tracker-trello-v1.0.0. Our PR #136 moves the pin to team-4-issue-tracker-trello-v1.1.0
+  - Issue Tracker: Team 4's Trello package, tag team-4-issue-tracker-trello-v1.1.0 (pinned by our PR #136)
   - Calendar: Team 5's Google Calendar package, tag team5-calendar-v0.1.0
 
 ## Milestone 1 status
@@ -73,14 +73,14 @@ The steps are fixed. There is no language model, product brief or user interface
 
 | Component | Responsibility |
 |---|---|
-| HTTP layer (main.py, routes.py) | Request schema, one operation route plus health routes, API key check, error body, one log line per failed request. The only code that imports FastAPI |
+| HTTP layer (api/main.py) | Request schema, one operation route plus health routes, API key check, error body, one log line per failed request. The signed-in routes are in api/user_api.py, api/sign_in.py and api/providers.py. Only meeting_prep.api and meeting_prep.agent import FastAPI |
 | Orchestrator (orchestrator.py) | Validates input, derives the run ID and paths, reads or claims the run record, runs the remaining steps in order, builds the response from the record |
 | Run record (run_record.py) | Pure: the record's JSON shape, the step state machine, and the rules for resuming a run |
 | Agenda document (agenda.py) | Pure: renders the Markdown from the validated request and the recorded IDs. The same inputs always give the same bytes |
 | Adapters (adapters/storage.py, tracker.py, calendar.py) | The only code that sees a contract's exceptions. Each turns contract results and errors into our StepError (step, code, retryable, may_have_applied) |
 | Implementation registry (factories.py) | One named builder per supported implementation (for example team6-s3, team4-trello, team5-google, fake, fake-failing). Each builder reads its own settings and calls that implementation's constructor. A builder checks every setting its implementation needs, including those the implementation itself reads only on first use. The only code that names an implementation package |
 | Configuration (config.py) | Reads the environment once at startup. STORAGE_PROVIDER, TRACKER_PROVIDER and CALENDAR_PROVIDER each name a registry entry. A missing, unknown or malformed value stops startup and names the variable, never its value |
-| Fakes (fakes.py) | In-memory storage, tracker and calendar, plus a failing variant per vertical. Chosen through the same three variables as the real implementations |
+| Fakes (fakes/) | In-memory storage, tracker and calendar, plus a failing variant per vertical. Chosen through the same three variables as the real implementations |
 
 **Why a separate service, not a new route on the storage service.** AGENTS.md keeps the storage service to one vertical: routes, then service, then StorageClient. Calendar and tracker clients do not belong in it. Team 5's package also requires Python 3.14 (Reported), while the storage service is on 3.13. The operation is its own uv project in product/, with its own lockfile, image and process. It depends on the storage service's package by path, so one commit builds both.
 
@@ -95,7 +95,7 @@ Traefik, TLS — meetings.packapunch.xyz (Proposed)            OCI Ampere VM, Am
   │
   ▼
 team6-review-meetings container ──────────────────────────────────────────────────────
-  main.py / routes.py    schema, API key check, error body, failure log line
+  api/main.py            schema, API key check, error body, failure log line
   orchestrator.run       0 validate (no I/O) → 1 claim_run → 2 create_issue
                          → 3 create_event → 4 write_agenda → 5 finish_run
   adapters               StorageAdapter        TrackerAdapter          CalendarAdapter
@@ -104,7 +104,7 @@ team6-review-meetings container ────────────────
                          0.3.1                 v1.1.0                  v0.1.0
   implementation         Team 6                Team 4 Trello           Team 5 Google Calendar
   (registry entry        SharedDocumentStorage team-4-issue-tracker-   team5-calendar-v0.1.0
-   named by env)         → S3Storage           trello-v1.0.0
+   named by env)         → S3Storage           trello-v1.1.0
   test-account           S3_* env vars         TRELLO_* env vars       CALENDAR_TOKEN_FILE
   credentials                                                          (read-only mount)
 ─────────────┬────────────────────┬───────────────────────┬───────────────────────────
@@ -151,7 +151,7 @@ Content-Type: application/json
 
 **1. claim_run.** DocumentStorage.create("/review-runs/3f9a1c0d7b2e.json", record), with every step pending and create_issue marked attempting. On S3 this is HeadObject (404), HeadBucket (our check that a 404 means a missing key, not a missing bucket), PutObject, then a HeadObject readback. It succeeds and returns the shared FileInfo (path, size, etag, modified_at; id is null on S3). This request now owns a new run.
 
-**2. create_issue.** IssueProvider.create_issue("Review: Storage v0.2.0 release review [3f9a1c0d7b2e]"). The run ID in brackets is a marker that the recovery in 2.3 searches for. Trello returns a card, for example id 6b01c2.... The record is replaced with create_issue: done, id 6b01c2... and create_event: attempting.
+**2. create_issue.** Team 4's package has the tagged pair, so the adapter calls create_tagged_issue("Review: Storage v0.2.0 release review [3f9a1c0d7b2e]", token), where token is the full 64-character SHA-256 whose first 12 characters are the run ID (2.3). An implementation without the pair gets IssueProvider.create_issue(title). The run ID in brackets is a marker in the title either way; the fallback recovery in 2.3 searches for it. Trello returns a card, for example id 6b01c2.... The record is replaced with create_issue: done, id 6b01c2... and create_event: attempting.
 
 **3. create_event.** CalendarService.create(CreateEvent(title="Review: Storage v0.2.0 release review [3f9a1c0d7b2e]", start=..., end=...)). Google returns an event ID. The record is replaced with create_event: done, id ... and write_agenda: attempting.
 
@@ -290,8 +290,8 @@ Staging uses meetings-staging.packapunch.xyz. Course staff receive the API key p
 | Calendar has no list or search, no client-chosen ID and no idempotency key | Calendar contract (Teams 2, 5, 7) | A lost create response cannot be found again | Calendar is the last risky write; an unknown outcome stops for an operator (2.3) | To file, owner Faizal |
 | Calendar has no health operation | Calendar contract | Readiness cannot check the calendar | Reported as unchecked; the smoke check makes a real create (2.4, 4.3) | To file, owner Faizal |
 | IssueProvider has no idempotent create. Team 4's package adds create_tagged_issue and find_tagged_issue outside the interface | Tracker contract (Team 4) | An implementation without the tagged pair can only be searched by title | The adapter uses the tagged pair when present; otherwise the title marker and list_issues (2.3) | To raise in the per-user credentials issue to Team 4, owner Faizal |
-| Team 4's Trello provider read one key, token and list from the environment, so it could not act for more than one user | Team 4 | Milestone 2 needs each user's own Trello account and list | None needed: Team 4 added key, token and list constructor arguments in their PR #92 (merged November 25) and tagged team-4-issue-tracker-trello-v1.1.0. Our PR #136 moves the pin to it | Fixed by Team 4 (PR #92) |
-| Team 5's package builds a client only from a token file | Team 5 | Milestone 2 needs each user's own Google token | Our PR #65 to Team 5 adds a credentials argument and list_upcoming. Until Team 5 releases it, we pin the PR's commit (Planned) | Filed: Team 5 issue #64 and PR #65, open since November 25 and not yet reviewed |
+| Team 4's Trello provider read one key, token and list from the environment, so it could not act for more than one user | Team 4 | Milestone 2 needs each user's own Trello account and list | None needed: Team 4 added key, token and list constructor arguments in their PR #92 (merged November 25) and tagged team-4-issue-tracker-trello-v1.1.0. Our PR #136 moved the pin to it | Fixed by Team 4 (PR #92) |
+| Team 5's package builds a client only from a token file | Team 5 | Milestone 2 needs each user's own Google token | Our PR #65 to Team 5 adds a credentials argument and list_upcoming. No tag includes it yet, so we pin its merge commit cd9d509 (Planned) | Fixed by Team 5: PR #65 merged November 29 (merge commit cd9d509), issue #64 closed |
 | Team 5's Calendar call has no timeout: it uses the Google client's default HTTP settings (only token refresh times out, after 10 s) | Team 5 | A hung create could outlive the 120-second lease (2.2) | socket.setdefaulttimeout(30) at startup; a calendar timeout is an unknown outcome (2.2) | Raised by Team 5 in review (6.2, T5-2) |
 | Our S3 create is check-then-put, not atomic | Team 6 (our implementation) | Two identical requests within one round trip could both claim a run | One worker process with a per-run lock (2.2) | Open question 4 |
 
@@ -401,7 +401,7 @@ A request that finds the lease expired can therefore assume the first request's 
 | Boundary | Rule |
 |---|---|
 | Caller → our API | The API key is checked before anything else. Step 0 validates the whole body before the first provider call. It applies the strictest rule from each contract plus our own: whole seconds (a calendar server may drop sub-seconds), at most 8 hours, within 365 days. It also builds every path and title. A contract rejecting our input later is reported as internal_error, since it means step 0 is wrong. Our limits are tighter than any single provider's; that is intended for a fixed-step operation |
-| Orchestrator → contracts | The orchestrator calls only the adapters. Only adapters import contract interfaces and exceptions; only factories.py names implementation packages; only main.py and routes.py import FastAPI. test_import_boundary.py enforces this |
+| Orchestrator → contracts | The orchestrator calls only the adapters. Only adapters import contract interfaces and exceptions; only factories.py names implementation packages; only meeting_prep.api and meeting_prep.agent import FastAPI. test_import_boundary.py enforces this |
 | Contracts → implementations | Chosen at startup by registry name (2.1). No request can change the implementation, and nothing falls back silently to another implementation or a fake |
 | Credentials | Values come from the environment: .env locally, never committed, and Portainer stack variables in deployment (4.4). The repository, the image, responses and logs never hold them. .env.example lists the names without values. A startup error names the missing variable, never its value |
 | Errors | Every vertical's errors are translated into the one code set in 1.4, with the step named. A client then needs one table to read one operation. Detail from the other verticals is reduced to our codes; the failure log keeps the original code for diagnosis. The alternative, passing each vertical's code through, would make a client handle three code tables |
@@ -437,7 +437,7 @@ A request that finds the lease expired can therefore assume the first request's 
 | Calendar refuses (ACCESS_DENIED) | 403, not retryable, partial | Issue exists. No event | Operator fixes the calendar permission, then same request. Only the event and later steps run | C: test_calendar_refuses |
 | Calendar authorization expired | 503 provider_unavailable, not retryable, partial | Issue exists. No event | Operator re-authorizes and replaces the token secret (4.4), then same request | C: test_calendar_auth_expired; L: manual, before each grading window |
 | Calendar temporarily unavailable (retryable) | 503, retryable: true, partial | Issue exists. No event | Same request later | C: test_calendar_unavailable_then_resume; L: deployed fake-failing calendar (3.3) |
-| Calendar outcome unknown (socket timeout after 30 s, lost response) | 502 provider_error, may_have_applied: true, not retryable, partial | Issue exists. The event may exist with no known ID | Operator checks the test calendar for the marker title and runs resolve_run.py. Until then, same request returns 409 outcome_unknown | C: test_calendar_unknown_blocks_until_resolved, test_calendar_timeout_is_unknown; test_config.py checks the socket timeout is set and the 90 s bound stays under the lease |
+| Calendar outcome unknown (socket timeout after 30 s, lost response) | 502 provider_error, may_have_applied: true, not retryable, partial | Issue exists. The event may exist with no known ID | Operator checks the test calendar for the marker title and runs resolve_run.py. Until then, same request returns 409 outcome_unknown | C: test_calendar_unknown_blocks_until_resolved, test_calendar_timeout_is_unknown; test_factories.py::test_startup_bounds_sockets_that_have_no_timeout checks the 30 s socket timeout is set |
 | The process stops during a partner call (crash, redeploy) | The first caller gets no response or a connection error | Record says attempting for that step | Same request after the lease: tracker recovery searches for the marker; calendar becomes outcome_unknown, never a second create | C: test_expired_attempting_calendar_is_unknown |
 | Record write fails between steps | The storage code, partial, step named | The previous step's write exists, but the record may still say attempting | Same request: tracker recovery adopts the card. For the calendar, the unknown row above | C: test_record_write_fails_after_issue, ..._after_event |
 | Agenda write fails | Storage code, retryable: true, partial | Issue and event exist. No agenda, or possibly the agenda | Same request: only the agenda and finish run (walkthrough A in 3.2) | C: test_agenda_fails_then_resume; L: test_live.py |
@@ -624,7 +624,7 @@ Milestone 1's work and its status on November 28. Milestone 2's work is tracked 
 | Work | Owner | Why this owner | Done when | Status |
 |---|---|---|---|---|
 | This design, its review, and the comment record | Faizal | Wrote the HW2 consolidated design; cross-team contact | Section 6 filled in, substantive comments answered | In progress: moved into the repository. Dayana's review is still requested |
-| Partner coordination and test accounts: Trello test user and list, Google Cloud project, test account and token; contract gaps filed with reproductions (1.5) | Faizal | Cross-team communication | Each provider's live test passes once; each gap has an issue link | Live tests passed on November 25 (4.3). Team 5's gap is filed (issue #64, PR #65); Team 4 fixed theirs (PR #92). The two calendar-contract gaps and the tracker-interface gap are not filed yet |
+| Partner coordination and test accounts: Trello test user and list, Google Cloud project, test account and token; contract gaps filed with reproductions (1.5) | Faizal | Cross-team communication | Each provider's live test passes once; each gap has an issue link | Live tests passed on November 25 (4.3). Team 5 fixed theirs (PR #65, merged November 29, cd9d509); Team 4 fixed theirs (PR #92). The two calendar-contract gaps and the tracker-interface gap are not filed yet |
 | product/ project, config, implementation registry, fakes | Faizal | Path mapping and service wiring in HW2 | uv sync --locked on 3.14; boundary and config tests pass | Done: #108 |
 | Alternate calendar implementation installed and registered (open question 11) | Faizal | Cross-team contact | test_config.py builds it; one live run against it | Not started |
 | Orchestrator, run record, agenda, resolve_run.py | Vikram | Built Move, HW2's other partial, non-atomic write | Section 3.1 tests pass on fakes | Done: #112 (Nov 24) |
@@ -738,7 +738,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 - Model: openai/gpt-oss-120b on Groq's free tier, set by AGENT_MODEL with no code change. Groq lists it as a Production model with tool calling. It makes one tool call per step.
 - Limits (our Groq limits page, Observed): 30 requests per minute, 1,000 per day, 8,000 tokens per minute and 200,000 per day, per Groq organization. Everything that uses our key shares them.
 - Assumption test (Observed, 5 real runs): a scenario-1 run that reaches a proposal uses 4,212 to 4,486 tokens, so one run fits in a minute and two do not. Launch capacity is planned at one scenario-1 run per minute.
-- Failures: a Groq 429 becomes 429 rate_limited or busy with Retry-After. Any other model failure names only the error type and status, never the provider's message. The key and the prompts are never logged.
+- Failures: a Groq 429 ends the run with 200 and stop_reason rate_limited (reply null), and pauses new runs for everyone: later messages get 429 busy with Retry-After until Groq's retry time. 429 rate_limited is our own per-user message limit. Any other model failure names only the error type and status, never the provider's message. The key and the prompts are never logged.
 - Tests and CI use ScriptedModel, so no fast test needs the network or the quota. One live test, marked provider, calls Groq once.
 
 ## 8.4 Loop and limits

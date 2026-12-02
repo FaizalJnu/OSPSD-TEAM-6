@@ -14,7 +14,7 @@ after the course ends; see [Teardown](#teardown).
 push to dev or main
   -> .github/workflows/deploy-product.yml
        test:   pytest in product/ and interface/ (fakes, no credentials)
-       build:  product/Dockerfile and interface/Dockerfile -> ghcr.io/.../{product,interface}:sha-<commit>
+       build:  product/Dockerfile and interface/Dockerfile -> ghcr.io/.../{product,web}:sha-<commit>
        deploy: Portainer API sets IMAGE_TAG=sha-<commit> and RELEASE=<commit> on the stack
                migrate runs `python -m meeting_prep.db upgrade`, then api, m1, agent and web start
        wait:   GET /health until it reports the new commit
@@ -32,7 +32,7 @@ deployment credentials.
 | `api` | product, the signed-in user API | `/v1/auth`, `/v1/connections`, `/v1/documents`, `/v1/calendar`, `/v1/issues`, `/v1/proposals/{id}/execute` |
 | `m1` | product, the Milestone 1 API | `/health`, `/health/providers`, `/v1/review-meetings` |
 | `agent` | product, the agent service | internal only: `http://dsm-<env>-agent:8001` |
-| `web` | interface | every other path |
+| `web` | web (built from `interface/`) | every other path |
 
 The interface and the agent call the API through `https://<PUBLIC_HOST>`: the
 agent requires HTTPS, and the interface sends sign-in and Milestone 1 requests to
@@ -52,8 +52,10 @@ Done once by hand. Everything after this is automatic.
    # copy the authorized token file into each as calendar-token.json
    sudo chown -R 10001:10001 /opt/meeting-prep
    ```
-4. **Images:** after the first push builds them, set the `product` and `interface`
-   packages on GitHub to public, or add `ghcr.io` to Portainer with a read-only token.
+4. **Images:** after the first push builds them, either set the `product` and `web`
+   packages on GitHub to public (package owner only), or add `ghcr.io` as a registry
+   in Portainer with a personal access token that has only `read:packages`, and give
+   the nyc environment access to it.
 5. **Portainer stacks** on environment `nyc`: paste `deploy/product-stack.yml` into
    Editor for each stack and set its variables (below).
 6. **GitHub:** repository secret `PORTAINER_NYC_ENDPOINT_ID`, and the environment
@@ -69,7 +71,7 @@ Done once by hand. Everything after this is automatic.
 | `CONNECTION_TOKEN_KEY` | no | Encrypts provider tokens. Make once per environment; changing it forces every user to reconnect |
 | `PRODUCT_API_KEY` | no | Key for the Milestone 1 API, shared by m1, web and the smoke check |
 | `GOOGLE_SIGNIN_CLIENT_ID`, `GOOGLE_SIGNIN_CLIENT_SECRET` | yes | Google Web OAuth client (Darsh) |
-| `TRELLO_APP_KEY` | yes | Our Trello app (Vikram) |
+| `TRELLO_APP_KEY`, `TRELLO_APP_SECRET` | yes | Our Trello app (Vikram). The user API won't start without the secret |
 | `GROQ_API_KEY` | yes | The agent's model |
 | `USER_STORAGE_PROVIDER` | yes | `team6-s3` once the product bucket exists, else empty |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | yes | The product bucket |
@@ -106,4 +108,4 @@ off before re-running a deploy.
 ## Teardown
 
 Delete both Portainer stacks, the `dsm` and `dsm-staging` DNS records, the Neon
-branches, the GHCR packages, and `/opt/meeting-prep` on nyc.
+branches, the GHCR packages (`product`, `web`), and `/opt/meeting-prep` on nyc.

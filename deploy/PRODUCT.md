@@ -51,7 +51,11 @@ Done once by hand. Everything after this is automatic.
    sudo mkdir -p /opt/meeting-prep/staging /opt/meeting-prep/prod
    # copy the authorized token file into each as calendar-token.json
    sudo chown -R 10001:10001 /opt/meeting-prep
+   sudo chmod 600 /opt/meeting-prep/*/calendar-token.json
    ```
+   The token lasts 7 days while the Google app is in Testing
+   mode: re-run `python -m team5_calendar.authorize`, replace both copies and
+   `CALENDAR_TOKEN_JSON`, then update the stacks.
 4. **Images:** after the first push builds them, either set the `product` and `web`
    packages on GitHub to public (package owner only), or add `ghcr.io` as a registry
    in Portainer with a personal access token that has only `read:packages`, and give
@@ -68,7 +72,7 @@ Done once by hand. Everything after this is automatic.
 | `ENV_NAME` | no: `staging` / `prod` | Names containers and Traefik routers |
 | `PUBLIC_HOST` | no | `dsm-staging.packapunch.xyz` / `dsm.packapunch.xyz` |
 | `DATABASE_URL` | no | That environment's Neon branch |
-| `CONNECTION_TOKEN_KEY` | no | Encrypts provider tokens. Make once per environment; changing it forces every user to reconnect |
+| `CONNECTION_TOKEN_KEY` | no | Encrypts provider tokens. One per environment. To rotate, put the new key first and the old one after a comma; dropping the old key forces every user to reconnect |
 | `PRODUCT_API_KEY` | no | Key for the Milestone 1 API, shared by m1, web and the smoke check |
 | `GOOGLE_SIGNIN_CLIENT_ID`, `GOOGLE_SIGNIN_CLIENT_SECRET` | yes | Google Web OAuth client (Darsh) |
 | `TRELLO_APP_KEY`, `TRELLO_APP_SECRET` | yes | Our Trello app (Vikram). The user API won't start without the secret |
@@ -80,12 +84,23 @@ Done once by hand. Everything after this is automatic.
 
 `IMAGE_TAG` and `RELEASE` are set by the workflow.
 
-### GitHub environment secrets (`product-dev`, `product-main`)
+### GitHub secrets
 
-`PORTAINER_STACK_ID`, `PRODUCT_API_KEY` (same value as the stack's), and the
-smoke check's provider settings, matching the stack: `STORAGE_PROVIDER`,
-`TRACKER_PROVIDER`, `CALENDAR_PROVIDER`, `S3_*`, `TRELLO_API_KEY`, `TRELLO_TOKEN`,
-`TRELLO_LIST_ID`, and `CALENDAR_TOKEN_JSON` (the token file's contents).
+The deploy job reads GitHub secrets, never the Portainer stack's.
+
+| Where | Secrets |
+|---|---|
+| Repository secrets (shared) | `PORTAINER_URL`, `PORTAINER_TOKEN`, `PORTAINER_NYC_ENDPOINT_ID`, and the smoke check's provider settings, matching the stacks: `STORAGE_PROVIDER`, `TRACKER_PROVIDER`, `CALENDAR_PROVIDER`, `S3_*`, `TRELLO_API_KEY`, `TRELLO_TOKEN`, `TRELLO_LIST_ID`, `CALENDAR_TOKEN_JSON` (the token file's contents) |
+| Environment `product-dev` | `PORTAINER_STACK_ID` (the staging stack), `PRODUCT_API_KEY` (staging's) |
+| Environment `product-main` | `PORTAINER_STACK_ID` (the prod stack), `PRODUCT_API_KEY` (prod's) |
+
+An environment secret overrides a repository secret with the same name. Keep
+`PORTAINER_STACK_ID` and `PRODUCT_API_KEY` out of the repository level, so a deploy
+whose environment is missing them fails instead of updating the wrong stack.
+Creating environments needs the repository owner.
+
+To redeploy a branch without a new commit: Actions → **Deploy product** → **Run
+workflow** → pick `dev` or `main`.
 
 ## Which commit is running?
 

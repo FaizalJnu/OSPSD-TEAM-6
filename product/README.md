@@ -42,13 +42,17 @@ run returns `201`; sending the same request again returns `200` with
 Both services use the same `DATABASE_URL` and `PUBLIC_ORIGIN`. Register
 `PUBLIC_ORIGIN/v1/auth/callback` and `PUBLIC_ORIGIN/v1/connections/google_calendar/callback`
 in the Google Web OAuth client and set
-`GOOGLE_SIGNIN_CLIENT_ID` and `GOOGLE_SIGNIN_CLIENT_SECRET` on the API. Set
+`GOOGLE_SIGNIN_CLIENT_ID` and `GOOGLE_SIGNIN_CLIENT_SECRET` on the API. For
+Trello, set `TRELLO_APP_KEY` and `TRELLO_APP_SECRET` from the Meeting Prep Trello
+app, and add the scheme, host and port of `PUBLIC_ORIGIN` to the app's Allowed
+Origins. Set
 `MEETING_API_URL` and the Groq settings on the agent. Apply migrations before
 starting either service. Run each service with one worker. Route browser
 requests to both services under `PUBLIC_ORIGIN` so the browser can send the
-host-only session cookie. Route `/v1/auth/*` and the exact Calendar callback path
-to the user API on that origin. The interface uses the other connection routes
-over the internal network. Keep callback query strings out of proxy access logs.
+host-only session cookie. Route `/v1/auth/*` and the exact Calendar and Trello
+callback paths to the user API on that origin. The interface uses the other
+connection routes over the internal network. Keep callback query strings out of
+proxy access logs: they carry the Calendar code and the Trello verifier.
 
 ```bash
 uv run --env-file .env python -m meeting_prep.db upgrade
@@ -81,10 +85,42 @@ connected, or that needs reconnecting, returns `503`.
 | `POST /v1/connections/google_calendar/start` | Returns `authorization_url` for the interface to open in the browser. |
 | `GET /v1/connections/google_calendar/callback` | Checks the one-use state, connects Calendar and redirects to `/connections`. |
 | `DELETE /v1/connections/google_calendar` | Revokes the Calendar grant and removes the connection, returning `204`. |
+| `POST /v1/connections/trello/start` | Returns `authorization_url` for the interface to open in the browser. It asks Trello for `read,write` access for `30days`. |
+| `GET /v1/connections/trello/callback` | Checks the one-use request token, connects Trello and redirects to `/connections`. The list is not chosen yet. |
+| `GET /v1/connections/trello/boards` | Returns `boards`, each with `id` and `name`, read with the user's own token. |
+| `GET /v1/connections/trello/boards/{board_id}/lists` | Returns `lists`, each with `id` and `name`. |
+| `PUT /v1/connections/trello/list` | Send `board_id` and `list_id`. Saves the list for new cards and returns `connection`, shaped like an entry of `GET /v1/connections`, with `settings` holding `board_id`, `list_id` and `list_name`. |
+| `DELETE /v1/connections/trello` | Deletes the token at Trello and removes the connection, returning `204`. A token Trello already refuses is removed too. |
 | `GET /v1/issues/open?limit=10` | Returns `issues` containing `id` and `title`. |
 | `GET /v1/calendar/upcoming?days=14` | Returns `events` containing `id`, `title`, `start`, and `end`. |
 | `GET /v1/documents?path=/reviews/agenda.md` | Returns the logical `path` and UTF-8 `content`, capped at 32 KiB. |
 | `POST /v1/proposals/{id}/execute` | Send `approval_id` and `proposal_hash`. Returns `outcomes` with the action index, kind, status, and detail. Terminal outcomes are saved for replay. A resumable provider failure leaves the proposal approved for retry. |
+
+Each entry of `connections` has `provider` (`google_calendar` or `trello`),
+`account` (the Google email or Trello username), `scopes`, `status`
+(`connected` or `needs_attention`), `settings`, `connected_at` and `expires_at`.
+`needs_attention` means the grant was revoked or expired: Google refused a
+refresh, Trello answered `401`, or the Trello token passed its 30 days. Starting
+the same provider's flow again replaces it, and reconnecting the same Trello
+account keeps the chosen list.
+
+Connection errors use the usual `{"error": {"code", "message"}}` body:
+
+| Status and code | When |
+| --- | --- |
+| `400 invalid_connection_state` | The callback's state (Calendar) or request token (Trello) is unknown, expired, already used, or from another user or session. Start again |
+| `400 connection_rejected` | The user declined, or the grant lacks the access we asked for |
+| `400 invalid_request` | A malformed field, such as a Trello ID that is not 24 hex characters |
+| `404 not_connected` | A Trello list picker route before Trello is connected |
+| `404 not_found` | The board or list is not visible to this Trello account |
+| `409 reconnect_required` | Trello refused the token; the connection is now `needs_attention` |
+| `503 provider_unavailable` | The provider could not be reached. A failed disconnect keeps the connection; retry it |
+
+Until the user chooses a list, `GET /v1/issues/open` and
+`POST /v1/proposals/{id}/execute` return `503 provider_unavailable` with the
+message "Choose a Trello list for new cards in Connections, then try again." A
+connection that needs attention gives "Reconnect Trello in Connections, then try
+again."
 
 ## Code map
 
@@ -105,6 +141,7 @@ connected, or that needs reconnecting, returns `503`.
 | `src/meeting_prep/db/tables/connections.py`, `db/connection_store.py` | Provider connections and their one-use authorization challenges (migration `0005`): tokens sealed before writing, queries scoped to one user, refresh one at a time | Faizal |
 | `src/meeting_prep/token_cipher.py` | Encrypts provider tokens with `CONNECTION_TOKEN_KEY`; a token copied to another user's row does not open | Faizal |
 | `src/meeting_prep/api/providers.py`, `api/provider_tokens.py` | Builds each signed-in user's providers from their own connections, and renews Google access tokens | Faizal |
+| `src/meeting_prep/api/connections.py`, `api/trello_oauth.py` | The `/v1/connections` routes: Calendar's OAuth 2.0 flow, and Trello's OAuth 1.0a flow (signed by `oauthlib`) with its list picker | Darsh (Calendar); Vikram (Trello) |
 | `tests/test_import_boundary.py` | Who may import what. Read it before adding a package | |
 
 Packages the import rules already expect:
@@ -220,7 +257,8 @@ run it with the direct connection string, not the pooled one.
 |---|---|
 | `uv run pytest` | Fast suite: fakes, registry, import rules, migrations on SQLite. No network, no credentials |
 | `TEST_DATABASE_URL=... uv run pytest -m postgres` | The migration tests on Postgres. Each test creates its own schema and drops it |
-| `uv run --env-file .env pytest -m provider` | Tests against the real providers (none yet) |
+| `uv run --env-file .env pytest -m provider` | Tests against the real providers |
+| `uv run --env-file .env pytest -m provider tests/test_trello_live.py -s` | Connects a real Trello account by hand and checks the token's scope and expiry. Needs `TRELLO_APP_KEY`, `TRELLO_APP_SECRET` and `PUBLIC_ORIGIN=http://127.0.0.1:8080` (skipped without it), with nothing listening on that port |
 
 A disposable Postgres for the second command:
 

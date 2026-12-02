@@ -32,6 +32,7 @@ from meeting_prep.api.sign_in import (
     Principal,
     SessionAuth,
 )
+from meeting_prep.api.trello_oauth import TRELLO_CALLBACK, TrelloOAuth
 from meeting_prep.config import require
 from meeting_prep.db import create_engine_for
 from meeting_prep.db.agent_store import AgentStore
@@ -86,6 +87,11 @@ def create_user_app() -> FastAPI:
             auth,
             connections,
             GoogleCalendarOAuth(client_id, client_secret, auth.origin + GOOGLE_CALENDAR_CALLBACK),
+            TrelloOAuth(
+                require(os.environ, "TRELLO_APP_KEY"),
+                require(os.environ, "TRELLO_APP_SECRET"),
+                auth.origin + TRELLO_CALLBACK,
+            ),
         )
     )
     return build_user_app(
@@ -126,9 +132,14 @@ def build_user_app(
         principal: Annotated[Principal, Depends(auth.require)],
         limit: Annotated[int, Query(ge=1, le=25)] = 10,
     ) -> JSONResponse:
-        tracker = providers_for(principal.user.id).tracker
+        owned = providers_for(principal.user.id)
+        tracker = owned.tracker
         if tracker is None:
-            return _error(503, "provider_unavailable", "Connect your issue tracker first.")
+            return _error(
+                503,
+                "provider_unavailable",
+                owned.tracker_hint or "Connect your issue tracker first.",
+            )
         return _reply({"issues": [asdict(issue) for issue in tracker.list_issues(limit)]})
 
     @app.get("/v1/calendar/upcoming", response_model=UpcomingEvents)
@@ -191,9 +202,10 @@ def build_user_app(
 
             owned = providers_for(user_id)
             if owned.storage is None or owned.tracker is None or owned.calendar is None:
-                return _error(
-                    503, "provider_unavailable", "The required providers are unavailable."
+                message = (owned.tracker is None and owned.tracker_hint) or (
+                    "The required providers are unavailable."
                 )
+                return _error(503, "provider_unavailable", message)
             workflow = Orchestrator(
                 owned.storage.for_user(user_id),
                 owned.tracker,

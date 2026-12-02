@@ -41,11 +41,17 @@ MODES = ("connections", "disconnected", "fake")
 REFRESH_MARGIN = timedelta(minutes=5)
 
 
+RECONNECT_TRELLO = "Reconnect Trello in Connections, then try again."
+CHOOSE_TRELLO_LIST = "Choose a Trello list for new cards in Connections, then try again."
+
+
 @dataclass(frozen=True)
 class UserProviders:
     storage: DocumentStorageAdapter | None = None
     tracker: IssueTrackerAdapter | None = None
     calendar: EventCalendarAdapter | None = None
+    # When tracker is None although the user connected Trello: what to do next.
+    tracker_hint: str | None = None
 
 
 def user_providers_mode(env: Mapping[str, str] = os.environ) -> str:
@@ -107,24 +113,36 @@ class ConnectionResolver:
 
     def for_user(self, user_id: str) -> UserProviders:
         now = self._clock()
+        tracker, hint = self._tracker(user_id, now)
         return UserProviders(
             storage=self._storage,
-            tracker=self._tracker(user_id, now),
+            tracker=tracker,
             calendar=self._calendar(user_id, now),
+            tracker_hint=hint,
         )
 
-    def _tracker(self, user_id: str, now: datetime) -> IssueTrackerAdapter | None:
+    def _tracker(
+        self, user_id: str, now: datetime
+    ) -> tuple[IssueTrackerAdapter | None, str | None]:
         trello = self._read(user_id, "trello")
-        if trello is None or trello.status != "connected":
-            return None
+        if trello is None:
+            return None, None
+        if trello.status != "connected":
+            return None, RECONNECT_TRELLO
         if trello.expired(now):
             # Trello tokens do not renew: the user authorizes again.
             self._connections.mark_needs_attention(user_id, "trello", now)
-            return None
+            return None, RECONNECT_TRELLO
         list_id = trello.settings.get("list_id")
         if not list_id:
-            return None
-        return self._tracker_for(self._trello_app_key, trello.access_token, list_id)
+            return None, CHOOSE_TRELLO_LIST
+        tracker = self._tracker_for(self._trello_app_key, trello.access_token, list_id)
+
+        def revoked() -> None:
+            # Trello answered 401: the token was revoked or has expired.
+            self._connections.mark_needs_attention(user_id, "trello", self._clock())
+
+        return tracker.reporting_unauthorized(revoked), None
 
     def _calendar(self, user_id: str, now: datetime) -> EventCalendarAdapter | None:
         if self._calendar_for is None:

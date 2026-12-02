@@ -85,10 +85,21 @@ class ConnectionStore:
     # Challenges: the state sent through the provider, bound to who started it.
 
     def start_challenge(
-        self, user_id: str, session_token: str, provider: Provider, secret: str, now: datetime
+        self,
+        user_id: str,
+        session_token: str,
+        provider: Provider,
+        secret: str,
+        now: datetime,
+        *,
+        state: str | None = None,
     ) -> str:
-        """Record a started authorization and return its state. ``secret`` is sealed."""
-        state = token_urlsafe(32)
+        """Record a started authorization and return its state. ``secret`` is sealed.
+
+        ``state`` is ours unless given. OAuth 1.0a passes the provider's request
+        token, which Trello returns to the callback in place of a state.
+        """
+        state = state or token_urlsafe(32)
         digest = _digest(state)
         with Session(self.engine) as db, db.begin():
             db.execute(

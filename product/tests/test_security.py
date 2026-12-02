@@ -10,6 +10,7 @@ import json
 import logging
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
+from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx2
@@ -24,13 +25,21 @@ from meeting_prep.agent.http_api import HttpApiClient
 from meeting_prep.agent.model import ScriptedModel, ScriptStep
 from meeting_prep.agent.proposals import REVIEW_MEETING, Action
 from meeting_prep.agent.service import AgentService
+from meeting_prep.api.connections import (
+    GOOGLE_CALENDAR_CALLBACK,
+    GoogleCalendarOAuth,
+    connections_router,
+)
 from meeting_prep.api.providers import build_user_providers
 from meeting_prep.api.sign_in import AuthError, SessionAuth, agent_principal
+from meeting_prep.api.trello_oauth import TRELLO_CALLBACK, TrelloOAuth
 from meeting_prep.api.user_api import build_user_app
 from meeting_prep.db import create_engine_for, upgrade
 from meeting_prep.db.agent_store import AgentStore
+from meeting_prep.db.connection_store import ConnectionStore, Tokens
 from meeting_prep.db.identity_store import IdentityStore, SignIn
 from meeting_prep.db.tables.identity import SessionRow
+from meeting_prep.token_cipher import TokenCipher
 from tests.test_user_api import MEETING, NOW, ORIGIN, FakeIdentity, bearer, signed_in_token
 
 answer, call = ScriptedModel.answer, ScriptedModel.call
@@ -263,6 +272,146 @@ def test_sessions_survive_a_restart_of_both_services(url, clock):
     assert fetched.status_code == 200
     assert after.api().get("/v1/auth/session", headers=bearer(token)).json()["id"] == alice
     assert statuses(after, bearer(revoked)) == (401, 401)  # control: revocation persists
+
+
+def connected_api(world: World, key: str) -> tuple[TestClient, ConnectionStore]:
+    store = ConnectionStore(world.engine, TokenCipher([key]))
+
+    def unexpected_provider(request: httpx2.Request) -> httpx2.Response:
+        pytest.fail("A refused connection request reached the provider")
+
+    trello = TrelloOAuth(
+        "test-app-key",
+        "test-app-secret",
+        ORIGIN + TRELLO_CALLBACK,
+        http=httpx2.Client(transport=httpx2.MockTransport(unexpected_provider)),
+    )
+    routes = connections_router(
+        world.auth,
+        store,
+        GoogleCalendarOAuth("test-client", "test-secret", ORIGIN + GOOGLE_CALENDAR_CALLBACK),
+        trello,
+    )
+    app = build_user_app(
+        world.auth, world.identity, world.proposals, world.providers, provider_routes=routes
+    )
+    return TestClient(app, base_url=ORIGIN, follow_redirects=False), store
+
+
+@pytest.mark.parametrize("credential", ["missing", "malformed", "expired", "revoked"])
+def test_connection_routes_refuse_invalid_sessions_before_provider_calls(world, clock, credential):
+    client, connections = connected_api(world, TokenCipher.new_key())
+    token, alice = signed_in_token(world.store, "alice")
+    headers = bearer(token)
+    if credential == "missing":
+        headers = {}
+    elif credential == "malformed":
+        headers = bearer("not-a-session")
+    elif credential == "expired":
+        clock.now += timedelta(hours=9)
+    else:
+        world.store.revoke(token)
+
+    root = "/v1/connections"
+    requests = [
+        ("GET", root),
+        ("POST", root + "/google_calendar/start"),
+        ("GET", GOOGLE_CALENDAR_CALLBACK + "?state=" + "a" * 43 + "&code=test"),
+        ("DELETE", root + "/google_calendar"),
+        ("POST", root + "/trello/start"),
+        ("GET", TRELLO_CALLBACK + "?oauth_token=test&oauth_verifier=test"),
+        ("GET", root + "/trello/boards"),
+        ("GET", root + "/trello/boards/" + "a" * 24 + "/lists"),
+        ("PUT", root + "/trello/list"),
+        ("DELETE", root + "/trello"),
+    ]
+    for method, path in requests:
+        if method == "PUT":
+            response = client.put(
+                path, headers=headers, json={"board_id": "a" * 24, "list_id": "b" * 24}
+            )
+        else:
+            response = client.request(method, path, headers=headers)
+        assert response.status_code == 401, (credential, method, path, response.text)
+
+    control = world.store.issue("bob", "bob@example.org", clock.now)
+    assert client.get(root, headers=bearer(control)).json() == {"connections": []}
+    assert connections.summaries(alice) == []
+
+
+def test_connected_accounts_and_oauth_state_survive_restart_without_cross_user_access(
+    url, clock, monkeypatch
+):
+    key = TokenCipher.new_key()
+    before = World(url, clock)
+    alice_token, alice = signed_in_token(before.store, "alice")
+    bob_token, bob = signed_in_token(before.store, "bob")
+    revoked, _ = signed_in_token(before.store, "carol")
+    before.store.revoke(revoked)
+    client, stored = connected_api(before, key)
+    accounts: list[tuple[str, Literal["google_calendar", "trello"], str]] = [
+        (alice, "google_calendar", "alice-calendar-access"),
+        (bob, "trello", "bob-trello-access"),
+    ]
+    for user, provider, token in accounts:
+        stored.save(
+            user,
+            provider,
+            account=f"{user}@example.org",
+            scopes=("read",),
+            tokens=Tokens(token, NOW + timedelta(hours=1), "test-refresh"),
+            now=NOW,
+        )
+    started = client.post("/v1/connections/google_calendar/start", headers=bearer(alice_token))
+    query = parse_qs(urlsplit(started.json()["authorization_url"]).query)
+    before.engine.dispose()
+
+    after = World(url, clock)  # fresh engines, stores and both services on the same database
+    client, stored = connected_api(after, key)
+    for token, user, provider in (
+        (alice_token, alice, "google_calendar"),
+        (bob_token, bob, "trello"),
+    ):
+        listing = client.get("/v1/connections", headers=bearer(token))
+        assert listing.status_code == 200
+        assert [item["provider"] for item in listing.json()["connections"]] == [provider]
+        assert client.get("/v1/auth/session", headers=bearer(token)).json()["id"] == user
+        assert agent_ok(after, bearer(token))
+        assert (
+            "alice-calendar-access" not in listing.text and "bob-trello-access" not in listing.text
+        )
+    assert client.get("/v1/connections", headers=bearer(revoked)).status_code == 401
+    assert statuses(after, bearer(revoked)) == (401, 401)
+
+    exchanges = []
+
+    def exchange(self, code, verifier, nonce):
+        exchanges.append(code)
+        assert nonce == query["nonce"][0]
+        return "alice@example.org", Tokens("new-alice-access", NOW + timedelta(hours=1), "refresh")
+
+    monkeypatch.setattr(GoogleCalendarOAuth, "exchange", exchange)
+    callback = GOOGLE_CALENDAR_CALLBACK + "?state=" + query["state"][0] + "&code=one-use-code"
+    assert client.get(callback, headers=bearer(bob_token)).status_code == 400
+    assert exchanges == []
+    assert client.get(callback, headers=bearer(alice_token)).status_code == 303
+    assert client.get(callback, headers=bearer(alice_token)).status_code == 400
+    assert exchanges == ["one-use-code"]
+    alice_connection = stored.get(alice, "google_calendar")
+    bob_connection = stored.get(bob, "trello")
+    assert alice_connection is not None and alice_connection.access_token == "new-alice-access"
+    assert bob_connection is not None and bob_connection.access_token == "bob-trello-access"
+
+    assert client.post("/v1/auth/sign-out", headers=bearer(alice_token)).status_code == 204
+    assert client.get("/v1/connections", headers=bearer(alice_token)).status_code == 401
+    assert (
+        after.agent()
+        .post("/v1/conversations", headers=bearer(alice_token), json={"time_zone": "UTC"})
+        .status_code
+        == 401
+    )
+    assert client.get("/v1/connections", headers=bearer(bob_token)).status_code == 200
+    assert stored.get(alice, "google_calendar") is not None  # sign-out keeps the connection
 
 
 # --- Secrets in logs and prompts ------------------------------------------------------

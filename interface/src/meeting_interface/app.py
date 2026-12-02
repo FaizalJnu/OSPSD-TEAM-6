@@ -43,7 +43,7 @@ SECURITY_HEADERS = {
         "form-action 'self' https://accounts.google.com https://trello.com"
     ),
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
 }
 
 

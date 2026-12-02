@@ -21,8 +21,16 @@ _OUTCOMES = TypeAdapter(list[ActionOutcome])
 
 
 class HttpApiClient:
-    def __init__(self, base_url: str, session_for: Callable[[str], str | None]) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        session_for: Callable[[str], str | None],
+        *,
+        transport: httpx2.AsyncBaseTransport | None = None,
+    ) -> None:
+        """``transport`` replaces the network, for running the user API in-process."""
         self.base_url, self.session_for = base_url, session_for
+        self.transport = transport
 
     async def list_open_issues(self, user: str, limit: int) -> list[OpenIssue]:
         payload = await self._request(user, "GET", "/v1/issues/open", params={"limit": limit})
@@ -47,6 +55,21 @@ class HttpApiClient:
         )
         return _parse(_OUTCOMES, payload.get("outcomes"), write=True)
 
+    def _client(self, token: str) -> httpx2.AsyncClient:
+        headers = {"Authorization": f"Bearer {token}"}
+        timeout = httpx2.Timeout(180, connect=5)
+        if self.transport is None:
+            return httpx2.AsyncClient(
+                base_url=self.base_url, headers=headers, follow_redirects=False, timeout=timeout
+            )
+        return httpx2.AsyncClient(
+            base_url=self.base_url,
+            headers=headers,
+            follow_redirects=False,
+            timeout=timeout,
+            transport=self.transport,
+        )
+
     async def _request(
         self,
         user: str,
@@ -61,12 +84,7 @@ class HttpApiClient:
             raise ApiError("unauthorized", "A verified session is required.")
         write = method == "POST"
         try:
-            async with httpx2.AsyncClient(
-                base_url=self.base_url,
-                headers={"Authorization": f"Bearer {token}"},
-                follow_redirects=False,
-                timeout=httpx2.Timeout(180, connect=5),
-            ) as client:
+            async with self._client(token) as client:
                 response = await client.request(method, path, params=params, json=body)
         except httpx2.HTTPError:
             raise ApiError(

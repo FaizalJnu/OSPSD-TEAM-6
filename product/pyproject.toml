@@ -29,6 +29,9 @@ dependencies = [
     "google-auth>=2.59.1",
     "httpx2>=2.13.1",
     "cryptography>=46",
+    # Signs the Trello connection's OAuth 1.0a requests. Already installed through
+    # Team 5's google-auth-oauthlib; declared because we import it ourselves.
+    "oauthlib>=3.2",
 ]
 
 [build-system]
@@ -52,6 +55,7 @@ dev = [
     "mypy>=2.4.0",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
+    "types-oauthlib>=4.0.0.20261122",
 ]
 
 [tool.pytest.ini_options]

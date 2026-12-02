@@ -1,6 +1,7 @@
 """Issue tracker translation and recovery through the configured contract."""
 
 import re
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 from issue_tracker_contract import ErrorCode, Issue, IssueProvider, ServiceError
@@ -8,6 +9,7 @@ from issue_tracker_contract import ErrorCode, Issue, IssueProvider, ServiceError
 from meeting_prep.adapters.base import IssueSummary, Step, StepError
 
 _PROVIDER_STATUS = re.compile(r"provider_status=[1-5][0-9]{2}")
+_UNAUTHORIZED = "provider_status=401"
 
 
 @runtime_checkable
@@ -18,9 +20,16 @@ class _TaggedTracker(Protocol):
 
 
 class IssueTrackerAdapter:
-    def __init__(self, tracker: IssueProvider) -> None:
+    def __init__(
+        self, tracker: IssueProvider, *, on_unauthorized: Callable[[], None] | None = None
+    ) -> None:
         self._tracker = tracker
         self._tagged = tracker if isinstance(tracker, _TaggedTracker) else None
+        self._on_unauthorized = on_unauthorized
+
+    def reporting_unauthorized(self, hook: Callable[[], None]) -> IssueTrackerAdapter:
+        """The same tracker, calling ``hook`` when the provider answers 401 (bad token)."""
+        return IssueTrackerAdapter(self._tracker, on_unauthorized=hook)
 
     @property
     def tagged(self) -> bool:
@@ -31,7 +40,7 @@ class IssueTrackerAdapter:
         try:
             return self._tagged.create_tagged_issue(title, token).id
         except Exception as error:
-            raise _translate(step, error, write=True) from None
+            raise self._fail(step, error, write=True) from None
 
     def find_tagged_issue(self, step: Step, token: str) -> str | None:
         assert self._tagged is not None
@@ -39,19 +48,29 @@ class IssueTrackerAdapter:
             issue = self._tagged.find_tagged_issue(token)
             return issue.id if issue is not None else None
         except Exception as error:
-            raise _translate(step, error, write=False) from None
+            raise self._fail(step, error, write=False) from None
 
     def create_issue(self, title: str) -> str:
         try:
             return self._tracker.create_issue(title).id
         except Exception as error:
-            raise _translate("create_issue", error, write=True) from None
+            raise self._fail("create_issue", error, write=True) from None
 
     def list_issues(self, limit: int) -> list[IssueSummary]:
         try:
             return [IssueSummary(i.id, i.title) for i in self._tracker.list_issues(limit=limit)]
         except Exception as error:
-            raise _translate("create_issue", error, write=False) from None
+            raise self._fail("create_issue", error, write=False) from None
+
+    def _fail(self, step: Step, error: Exception, *, write: bool) -> StepError:
+        if (
+            self._on_unauthorized is not None
+            and isinstance(error, ServiceError)
+            and error.code == ErrorCode.ACCESS_DENIED
+            and error.cause == _UNAUTHORIZED
+        ):
+            self._on_unauthorized()
+        return _translate(step, error, write=write)
 
 
 def _translate(step: Step, error: Exception, *, write: bool) -> StepError:

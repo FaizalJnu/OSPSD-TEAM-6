@@ -1,0 +1,131 @@
+# The HW3 meeting prep product on nyc. One Portainer stack per environment, both
+# from this file:
+#   meeting-prep-staging  ENV_NAME=staging  PUBLIC_HOST=dsm-staging.packapunch.xyz  (dev)
+#   meeting-prep-prod     ENV_NAME=prod     PUBLIC_HOST=dsm.packapunch.xyz          (main)
+# GitHub Actions sets IMAGE_TAG and RELEASE on every deploy. Every other variable is
+# set once in Portainer; deploy/PRODUCT.md lists them.
+
+x-backend-env: &backend-env
+  DATABASE_URL: ${DATABASE_URL}
+  PUBLIC_ORIGIN: https://${PUBLIC_HOST}
+  RELEASE: ${RELEASE:-unknown}
+  GOOGLE_SIGNIN_CLIENT_ID: ${GOOGLE_SIGNIN_CLIENT_ID:-}
+  GOOGLE_SIGNIN_CLIENT_SECRET: ${GOOGLE_SIGNIN_CLIENT_SECRET:-}
+  USER_PROVIDERS: ${USER_PROVIDERS:-connections}
+  CONNECTION_TOKEN_KEY: ${CONNECTION_TOKEN_KEY}
+  TRELLO_APP_KEY: ${TRELLO_APP_KEY:-}
+  USER_STORAGE_PROVIDER: ${USER_STORAGE_PROVIDER:-}
+  PRODUCT_API_KEY: ${PRODUCT_API_KEY}
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:-fake}
+  TRACKER_PROVIDER: ${TRACKER_PROVIDER:-fake}
+  CALENDAR_PROVIDER: ${CALENDAR_PROVIDER:-fake}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_REGION: ${S3_REGION:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+  TRELLO_API_KEY: ${TRELLO_API_KEY:-}
+  TRELLO_TOKEN: ${TRELLO_TOKEN:-}
+  TRELLO_LIST_ID: ${TRELLO_LIST_ID:-}
+  CALENDAR_TOKEN_FILE: /run/meeting-prep/calendar-token.json
+
+x-health: &health
+  interval: 30s
+  timeout: 5s
+  start_period: 15s
+  retries: 3
+
+services:
+  migrate:
+    image: ghcr.io/faizaljnu/ospsd-team-6/product:${IMAGE_TAG:-dev}
+    container_name: dsm-${ENV_NAME}-migrate
+    command: ["python", "-m", "meeting_prep.db", "upgrade"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    restart: "no"
+    labels: [traefik.enable=false]
+
+  api:
+    image: ghcr.io/faizaljnu/ospsd-team-6/product:${IMAGE_TAG:-dev}
+    container_name: dsm-${ENV_NAME}-api
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *backend-env
+    networks: [default, proxy]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+    labels:
+      - traefik.enable=true
+      # Sign-in, provider callbacks and the agent's reads and approved writes.
+      - traefik.http.routers.dsm-${ENV_NAME}-api.rule=Host(`${PUBLIC_HOST}`) && (PathPrefix(`/v1/auth`) || PathPrefix(`/v1/connections`) || PathPrefix(`/v1/documents`) || PathPrefix(`/v1/calendar`) || PathPrefix(`/v1/issues`) || PathRegexp(`^/v1/proposals/[^/]+/execute$$`))
+      - traefik.http.routers.dsm-${ENV_NAME}-api.entrypoints=websecure
+      # OAuth callback URLs carry one-time codes, so Traefik must not log them.
+      - traefik.http.routers.dsm-${ENV_NAME}-api.observability.accessLogs=false
+      - traefik.http.services.dsm-${ENV_NAME}-api.loadbalancer.server.port=8000
+
+  m1:
+    image: ghcr.io/faizaljnu/ospsd-team-6/product:${IMAGE_TAG:-dev}
+    container_name: dsm-${ENV_NAME}-m1
+    restart: unless-stopped
+    command: ["uvicorn", "meeting_prep.api.main:create_app", "--factory",
+              "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips=*", "--no-access-log"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment: *backend-env
+    volumes:
+      - /opt/meeting-prep/${ENV_NAME}:/run/meeting-prep
+    networks: [default, proxy]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dsm-${ENV_NAME}-m1.rule=Host(`${PUBLIC_HOST}`) && (Path(`/health`) || Path(`/health/providers`) || PathPrefix(`/v1/review-meetings`))
+      - traefik.http.routers.dsm-${ENV_NAME}-m1.entrypoints=websecure
+      - traefik.http.services.dsm-${ENV_NAME}-m1.loadbalancer.server.port=8000
+
+  agent:
+    image: ghcr.io/faizaljnu/ospsd-team-6/product:${IMAGE_TAG:-dev}
+    container_name: dsm-${ENV_NAME}-agent
+    restart: unless-stopped
+    command: ["uvicorn", "meeting_prep.agent.app:create_live_app", "--factory",
+              "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PUBLIC_ORIGIN: https://${PUBLIC_HOST}
+      # Must be HTTPS; Traefik's alias for PUBLIC_HOST on the proxy network keeps
+      # this call inside the server.
+      MEETING_API_URL: https://${PUBLIC_HOST}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      AGENT_MODEL: ${AGENT_MODEL:-openai/gpt-oss-120b}
+      RELEASE: ${RELEASE:-unknown}
+    networks: [default, proxy]
+    labels: [traefik.enable=false]
+
+  web:
+    image: ghcr.io/faizaljnu/ospsd-team-6/interface:${IMAGE_TAG:-dev}
+    container_name: dsm-${ENV_NAME}-web
+    restart: unless-stopped
+    environment:
+      PUBLIC_ORIGIN: https://${PUBLIC_HOST}
+      API_BASE_URL: https://${PUBLIC_HOST}
+      AGENT_BASE_URL: http://dsm-${ENV_NAME}-agent:8001
+      PRODUCT_API_KEY: ${PRODUCT_API_KEY}
+    networks: [default, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.dsm-${ENV_NAME}-web.rule=Host(`${PUBLIC_HOST}`)
+      - traefik.http.routers.dsm-${ENV_NAME}-web.entrypoints=websecure
+      - traefik.http.services.dsm-${ENV_NAME}-web.loadbalancer.server.port=8080
+
+networks:
+  proxy:
+    external: true

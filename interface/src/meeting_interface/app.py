@@ -20,9 +20,12 @@ from meeting_interface.api_client import ApiClient, ApiError, HttpApiClient
 from meeting_interface.auth_client import AuthClient, HttpAuthClient
 from meeting_interface.chat import add_chat_routes
 from meeting_interface.config import load_settings
+from meeting_interface.connections import add_connection_routes
+from meeting_interface.connections_client import ConnectionsClient, HttpConnectionsClient
 from meeting_interface.fake_agent import FakeAgentClient
 from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
+from meeting_interface.fake_connections import FakeConnectionsClient
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES, FormProblem, MeetingForm
 from meeting_interface.messages import error_help, status_label, step_label
 from meeting_interface.models import Step, StepStatus
@@ -35,7 +38,9 @@ HERE = Path(__file__).parent
 SECURITY_HEADERS = {
     # Only our own scripts and styles run; links from providers cannot load anything.
     "Content-Security-Policy": (
-        "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; "
+        # Connect forms redirect to the provider's consent page, which form-action checks.
+        "form-action 'self' https://accounts.google.com https://trello.com"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -43,7 +48,11 @@ SECURITY_HEADERS = {
 
 
 def create_app(
-    api: ApiClient, agent: AgentClient, auth: AuthClient, web: WebSettings | None = None
+    api: ApiClient,
+    agent: AgentClient,
+    auth: AuthClient,
+    web: WebSettings | None = None,
+    connections: ConnectionsClient | None = None,
 ) -> FastAPI:
     web = web or WebSettings()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -63,6 +72,8 @@ def create_app(
 
     add_session(app, auth, web)
     add_chat_routes(app, templates, agent)
+    if connections is not None:
+        add_connection_routes(app, templates, connections, web)
 
     @app.get("/", response_class=HTMLResponse)
     def start(request: Request) -> HTMLResponse:
@@ -140,6 +151,7 @@ def app_from_env() -> FastAPI:
             FakeAgentClient(),
             FakeAuthClient({DEMO_TOKEN: "demo@example.com"}),
             web,
+            FakeConnectionsClient(),
         )
 
         @app.get("/dev/sign-in")
@@ -158,4 +170,5 @@ def app_from_env() -> FastAPI:
         HttpAgentClient.for_url(settings.agent_base_url, settings.api_timeout_seconds),
         HttpAuthClient.for_url(settings.api_base_url),
         web,
+        HttpConnectionsClient.for_url(settings.api_base_url),
     )

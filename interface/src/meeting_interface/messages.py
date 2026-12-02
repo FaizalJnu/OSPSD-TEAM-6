@@ -36,6 +36,10 @@ class ErrorHelp:
 # One entry per code in design §1.4, plus the two the interface raises itself.
 # tests/test_errors.py fails if a code is missing.
 ERROR_HELP = {
+    "writes_paused": ErrorHelp(
+        "New requests are paused by the team.",
+        "Your conversations and proposals are still here. Try again later.",
+    ),
     "invalid_request": ErrorHelp(
         "Something in the form is not valid.",
         "Fix the field named below and send it again.",
@@ -123,6 +127,10 @@ UNKNOWN_STOP = "The agent stopped without an answer. Send it again."
 # The agent service's error codes. Approving and rejecting are decided there,
 # never here: these only say what happened and what to do next.
 AGENT_HELP = {
+    "writes_paused": ErrorHelp(
+        "New requests are paused by the team.",
+        "Your conversations and proposals are still here. Try again later.",
+    ),
     "stale_proposal": ErrorHelp(
         "This proposal changed since you saw it.",
         "Review the newest proposal in the chat and approve that one.",
@@ -176,3 +184,36 @@ def stop_reason_text(reason: str) -> str:
 
 def agent_help(code: str) -> ErrorHelp:
     return AGENT_HELP.get(code) or ERROR_HELP.get(code, UNKNOWN_ERROR)
+
+
+# The API's connection errors (/v1/connections), and what to do next.
+CONNECTION_HELP = {
+    "connection_rejected": ErrorHelp(
+        "Access was not granted.",
+        "Select Connect again and allow access on the provider's page.",
+    ),
+    "invalid_connection_state": ErrorHelp(
+        "That connection attempt expired or was started in another tab.",
+        "Select Connect again and finish it in this tab within a few minutes.",
+    ),
+    "provider_unavailable": ErrorHelp(
+        "The provider could not be reached.",
+        "Try again in a minute.",
+    ),
+    "not_found": ErrorHelp(
+        "That account or list was not found.",
+        "Reload this page and choose again.",
+    ),
+    "unauthorized": ErrorHelp(
+        "You are not signed in.",
+        "Sign in, then come back to this page.",
+    ),
+    "invalid_request": ErrorHelp(
+        "That choice could not be read.",
+        "Reload this page and choose again.",
+    ),
+}
+
+
+def connection_help(code: str) -> ErrorHelp:
+    return CONNECTION_HELP.get(code) or ERROR_HELP.get(code, UNKNOWN_ERROR)

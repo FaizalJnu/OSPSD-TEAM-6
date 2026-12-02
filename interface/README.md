@@ -114,6 +114,17 @@ A signed-out person sees no message box, and nothing is sent to the agent. The
 token never appears in a page or a log line. With `FAKE_API=1`, Sign in goes to
 `/dev/sign-in`, which signs in as `demo@example.com` without Google.
 
+## Connections
+
+`/connections` shows Google Calendar and Trello: connected as which account, needs
+attention (Reconnect), or not connected (Connect), plus Disconnect. Trello also needs a
+list for new cards (board, then list). It calls the API's `/v1/connections` routes with the
+session as a Bearer token. Connect sends the browser to the provider's consent page; the
+provider returns to the API's callback, which redirects back to `/connections`, or to
+`/connections?error=<code>` to show a reason. Every form checks the Origin, and the
+Content-Security-Policy's `form-action` allows Google's and Trello's consent pages.
+Storage needs no connection.
+
 ## Layout
 
 ```
@@ -125,6 +136,8 @@ src/meeting_interface/
   messages.py    Step names, next-step text for each error code, and stop reasons
   chat.py        Chat, approve and reject routes; meeting_time formatting
   session.py     Who is signed in (middleware), sign-out, WebSettings
+  connections.py Connections page: connect, reconnect, disconnect, Trello list picker
+  connections_client.py, fake_connections.py   The API's /v1/connections routes, and a fake
   auth_client.py, fake_auth.py   The API's /v1/auth routes, and a fake
   agent_client.py, agent_models.py, fake_agent.py   The agent service's client, shapes and fake
   fake_api.py    Scripted API for tests and FAKE_API=1

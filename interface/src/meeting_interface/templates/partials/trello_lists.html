@@ -1,0 +1,14 @@
+{% if help %}<p class="error" role="alert">{{ help.title }} {{ help.next_step }}</p>{% endif %}
+{% if lists %}
+<form action="/connections/trello/list" method="post">
+  <input type="hidden" name="board_id" value="{{ board_id }}">
+  <label>List
+    <select name="list_id">
+      {% for item in lists %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Use this list</button>
+</form>
+{% elif board_id and not help %}
+<p>This board has no open lists. Add a list in Trello, then try again.</p>
+{% endif %}

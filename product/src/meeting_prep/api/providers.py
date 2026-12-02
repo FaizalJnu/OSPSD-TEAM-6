@@ -25,7 +25,12 @@ from meeting_prep.adapters.tracker import IssueTrackerAdapter
 from meeting_prep.api.provider_tokens import ProviderTokenError
 from meeting_prep.config import ConfigError, Settings, require
 from meeting_prep.db.connection_store import Connection, ConnectionStore, Provider, Tokens
-from meeting_prep.factories import build_implementations, build_user_storage, build_user_tracker
+from meeting_prep.factories import (
+    build_implementations,
+    build_user_calendar,
+    build_user_storage,
+    build_user_tracker,
+)
 from meeting_prep.token_cipher import TokenUnreadable
 
 logger = logging.getLogger(__name__)
@@ -53,6 +58,8 @@ def user_providers_mode(env: Mapping[str, str] = os.environ) -> str:
 def build_user_providers(
     env: Mapping[str, str] = os.environ,
     connections: ConnectionStore | None = None,
+    *,
+    renew_google: Callable[[Connection], Tokens] | None = None,
 ) -> Callable[[str], UserProviders]:
     mode = user_providers_mode(env)
     if mode == "fake":
@@ -66,6 +73,8 @@ def build_user_providers(
         connections,
         user_storage,
         trello_app_key=require(env, "TRELLO_APP_KEY"),
+        calendar_for=_google_calendar if renew_google is not None else None,
+        renew_google=renew_google,
     ).for_user
 
 
@@ -92,8 +101,6 @@ class ConnectionResolver:
         self._storage = storage
         self._trello_app_key = trello_app_key
         self._tracker_for = tracker_for or _trello_tracker
-        # Calendar connections need Team 5's credentials argument; until that
-        # package is pinned, the calendar stays unavailable.
         self._calendar_for = calendar_for
         self._renew_google = renew_google
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -131,9 +138,9 @@ class ConnectionResolver:
                     user_id, "google_calendar", now, self._renew_google, margin=REFRESH_MARGIN
                 )
             except ProviderTokenError:
-                # Google is unreachable. Keep the stored token: the provider call
-                # fails with provider_unavailable, and the next request retries.
-                renewed = google
+                # A still-valid access token can serve this operation. Retry
+                # refresh on the next request without exposing an expired token.
+                renewed = None if google.expired(now) else google
             if renewed is None or renewed.status != "connected":
                 return None
             google = renewed
@@ -151,6 +158,10 @@ class ConnectionResolver:
 
 def _trello_tracker(api_key: str, token: str, list_id: str) -> IssueTrackerAdapter:
     return IssueTrackerAdapter(build_user_tracker(api_key, token, list_id))
+
+
+def _google_calendar(connection: Connection) -> EventCalendarAdapter:
+    return EventCalendarAdapter(build_user_calendar(connection.access_token, connection.scopes))
 
 
 def _user_storage(env: Mapping[str, str]) -> DocumentStorageAdapter | None:

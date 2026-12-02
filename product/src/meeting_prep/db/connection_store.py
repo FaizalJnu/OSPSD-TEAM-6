@@ -146,8 +146,8 @@ class ConnectionStore:
         settings: Mapping[str, str] | None = None,
     ) -> None:
         """Store a new or renewed connection as connected, replacing any earlier tokens."""
-        with Session(self.engine) as db, db.begin():
-            row = db.get(ProviderConnectionRow, (user_id, provider))
+        with self._refresh_lock(user_id, provider), Session(self.engine) as db, db.begin():
+            row = db.get(ProviderConnectionRow, (user_id, provider), with_for_update=True)
             if row is None:
                 row = ProviderConnectionRow(user_id=user_id, provider=provider, connected_at=now)
                 db.add(row)
@@ -200,19 +200,28 @@ class ConnectionStore:
                 row.status = "needs_attention"
                 row.updated_at = now
 
-    def remove(self, user_id: str, provider: Provider) -> Connection | None:
-        """Delete a connection and return it, so the caller can revoke it at the provider.
+    def remove(
+        self,
+        user_id: str,
+        provider: Provider,
+        *,
+        revoke: Callable[[Connection], None] | None = None,
+    ) -> Connection | None:
+        """Remove a connection, optionally revoking it first.
 
-        If its tokens cannot be opened, the row is still deleted and None is returned.
+        A failed revocation keeps the row for a retry. An unreadable connection
+        can still be removed locally.
         """
-        with Session(self.engine) as db, db.begin():
-            row = db.get(ProviderConnectionRow, (user_id, provider))
+        with self._refresh_lock(user_id, provider), Session(self.engine) as db, db.begin():
+            row = db.get(ProviderConnectionRow, (user_id, provider), with_for_update=True)
             if row is None:
                 return None
             try:
                 connection: Connection | None = self._connection(row)
             except TokenUnreadable:
                 connection = None
+            if revoke is not None and connection is not None:
+                revoke(connection)
             db.delete(row)
             return connection
 

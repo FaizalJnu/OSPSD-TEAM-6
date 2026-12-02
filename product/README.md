@@ -40,12 +40,15 @@ run returns `201`; sending the same request again returns `200` with
 ## Signed-in API and agent
 
 Both services use the same `DATABASE_URL` and `PUBLIC_ORIGIN`. Register
-`PUBLIC_ORIGIN/v1/auth/callback` in the Google Web OAuth client and set
+`PUBLIC_ORIGIN/v1/auth/callback` and `PUBLIC_ORIGIN/v1/connections/google_calendar/callback`
+in the Google Web OAuth client and set
 `GOOGLE_SIGNIN_CLIENT_ID` and `GOOGLE_SIGNIN_CLIENT_SECRET` on the API. Set
 `MEETING_API_URL` and the Groq settings on the agent. Apply migrations before
 starting either service. Run each service with one worker. Route browser
 requests to both services under `PUBLIC_ORIGIN` so the browser can send the
-host-only session cookie. Keep callback query strings out of proxy access logs.
+host-only session cookie. Route `/v1/auth/*` and the exact Calendar callback path
+to the user API on that origin. The interface uses the other connection routes
+over the internal network. Keep callback query strings out of proxy access logs.
 
 ```bash
 uv run --env-file .env python -m meeting_prep.db upgrade
@@ -58,10 +61,10 @@ uv run --env-file .env uvicorn meeting_prep.agent.app:create_live_app --factory 
 * `connections`: from the user's own provider connections, stored in the
   `provider_connections` table (migration `0005`). Tokens are encrypted with
   `CONNECTION_TOKEN_KEY`, which stays out of the database. Trello is built from
-  `TRELLO_APP_KEY` and the user's own token and chosen list. Calendar stays
-  unavailable until Team 5's package takes credentials (it also lacks an
-  upcoming-events read). A Google access token is renewed shortly before it
-  expires, and the replacement is saved first.
+  `TRELLO_APP_KEY` and the user's own token and chosen list. Team 5's pinned
+  Calendar package receives the user's current access token in memory. The API
+  renews the token shortly before it expires and persists any replacement refresh
+  token. A revoked grant requires the user to connect again.
 * `disconnected` (default): documents only.
 * `fake`: in-memory providers for tests, separate for each user.
 
@@ -74,10 +77,40 @@ connected, or that needs reconnecting, returns `503`.
 | --- | --- |
 | `GET /v1/auth/sign-in`, `GET /v1/auth/callback` | Google redirect and one-use code exchange. The callback sets the session cookie. |
 | `GET /v1/auth/session`, `POST /v1/auth/sign-out` | Read the current identity or revoke the session and return `204`. |
+| `GET /v1/connections` | Returns `connections` for the current user with provider, account, status and expiry. |
+| `POST /v1/connections/google_calendar/start` | Returns `authorization_url` for the interface to open in the browser. |
+| `GET /v1/connections/google_calendar/callback` | Checks the one-use state, connects Calendar and redirects to `/connections`. |
+| `DELETE /v1/connections/google_calendar` | Revokes the Calendar grant and removes the connection, returning `204`. |
 | `GET /v1/issues/open?limit=10` | Returns `issues` containing `id` and `title`. |
 | `GET /v1/calendar/upcoming?days=14` | Returns `events` containing `id`, `title`, `start`, and `end`. |
 | `GET /v1/documents?path=/reviews/agenda.md` | Returns the logical `path` and UTF-8 `content`, capped at 32 KiB. |
 | `POST /v1/proposals/{id}/execute` | Send `approval_id` and `proposal_hash`. Returns `outcomes` with the action index, kind, status, and detail. Terminal outcomes are saved for replay. A resumable provider failure leaves the proposal approved for retry. |
+
+## Kill switch
+
+One setting stops new agent runs and every provider write. It is a row in the
+`service_controls` table (migration `0006`) of the shared database, and every
+service reads it on each request, so turning it on or off needs no restart and
+survives one.
+
+```bash
+uv run --env-file .env python -m meeting_prep.kill_switch status
+uv run --env-file .env python -m meeting_prep.kill_switch on --reason "why" --by "who"
+uv run --env-file .env python -m meeting_prep.kill_switch off --reason "why" --by "who"
+```
+
+While it is on, these return `503` with the code `writes_paused`, before any model
+or provider call:
+
+* `POST /v1/conversations/{id}/messages` and `POST /v1/proposals/{id}/approve` (agent)
+* `POST /v1/proposals/{id}/execute` (user API)
+* `POST /v1/review-meetings` (the Milestone 1 service, which reads it only when
+  `DATABASE_URL` is set)
+
+Everything else keeps working: every `GET`, creating a conversation, rejecting a
+proposal, sign-in and sign-out, and approving or executing a proposal that already
+ran, which returns its saved outcomes. The post-deploy smoke check fails while the
+switch is on, because its request is refused.
 
 ## Code map
 
@@ -87,6 +120,7 @@ connected, or that needs reconnecting, returns `503`.
 | `src/meeting_prep/factories.py` | The implementation registry: builds the storage, tracker and calendar that `*_PROVIDER` name. The only module that imports an implementation package | Faizal |
 | `src/meeting_prep/fakes/` | In-memory storage, tracker and calendar that follow their contracts, record calls and fail on request | Faizal |
 | `src/meeting_prep/db/` | Database engine, the table base, Alembic migrations. The only package that imports SQLAlchemy | Faizal (setup); each table's owner |
+| `src/meeting_prep/kill_switch.py`, `db/control_store.py` | The kill switch: its CLI, and the row every service reads on each request | Vikram |
 | `src/meeting_prep/orchestrator.py` | `POST /v1/review-meetings` without the web: step 0 validation, claim, the lease and the 20 s guard, the steps in order, resume, and the response built from the run record. Raises `ReviewMeetingError` with the operation's codes | Vikram |
 | `src/meeting_prep/run_record.py` | Pure: the request's run ID, the run record's JSON (design §1.6), the step states, and the lease and resume rules | Vikram |
 | `src/meeting_prep/agenda.py` | Pure: the agenda's path and Markdown bytes. The same inputs always give the same bytes | Vikram |

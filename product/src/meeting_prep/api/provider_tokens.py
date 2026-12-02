@@ -21,7 +21,7 @@ _REVOKED = {"invalid_grant", "unauthorized_client"}
 
 
 class ProviderTokenError(Exception):
-    """The provider could not renew the token now. The stored tokens are unchanged."""
+    """The provider could not complete a token operation. Stored tokens are unchanged."""
 
 
 @dataclass(frozen=True)

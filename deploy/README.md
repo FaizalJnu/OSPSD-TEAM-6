@@ -1,5 +1,7 @@
 # Deploying the storage service
 
+> This covers the storage service (HW1/HW2) at ds and ds-dev. For the HW3 product at dsm and dsm-staging, see [PRODUCT.md](PRODUCT.md).
+
 Owner: Debasmith. Tear down after the course ends (Dec 9, 2026); see
 [Teardown](#teardown).
 

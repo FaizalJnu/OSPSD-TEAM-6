@@ -33,7 +33,15 @@
     <li data-outcome="{{ outcome.status.value }}">
       <span class="status">{% if outcome.status.value == "succeeded" %}Done{% elif outcome.status.value == "failed" %}Failed{% else %}Not sure{% endif %}</span>
       {% if outcome.status.value == "uncertain" %}<span class="detail">It may have happened. Check the tracker and calendar before asking again.</span>{% endif %}
-      {% if outcome.detail.run_id %}<span class="detail">Run {{ outcome.detail.run_id }}</span>{% endif %}
+      {% set run = run_of(outcome.detail) %}
+      {% if run %}
+      <dl class="ids">
+        <dt>Run</dt><dd>{{ run.run_id }}</dd>
+        {% if run.issue_id %}<dt>Trello card</dt><dd>{% if card_url(run.issue_id) %}<a href="{{ card_url(run.issue_id) }}" target="_blank" rel="noopener">Open the card</a>{% else %}{{ run.issue_id }}{% endif %}</dd>{% endif %}
+        {% if run.event_id %}<dt>Calendar event</dt><dd>{% if calendar_day_url(run.event_start) %}<a href="{{ calendar_day_url(run.event_start) }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% else %}{{ run.event_id }}{% endif %}</dd>{% endif %}
+        {% if run.agenda_path %}<dt>Agenda</dt><dd><a href="/agenda?path={{ run.agenda_path | urlencode }}">Read the agenda</a></dd>{% endif %}
+      </dl>
+      {% elif outcome.detail.run_id %}<span class="detail">Run {{ outcome.detail.run_id }}</span>{% endif %}
     </li>
     {% endfor %}
   </ul>

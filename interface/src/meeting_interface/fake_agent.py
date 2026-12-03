@@ -8,6 +8,7 @@ execution fails, "busy" is rate limited, and "stop" ends the run on a limit.
 from meeting_interface.agent_client import AgentError
 from meeting_interface.agent_models import (
     Action,
+    ChatLine,
     Conversation,
     MessageReply,
     Outcome,
@@ -25,6 +26,19 @@ REVIEW = Action(
         "agenda": ["Open bugs", "Release go or no-go"],
     },
 )
+
+DEMO_AGENDA = "/meetings/2026-11-27-sprint-review-3f9a1c0d7b2e.md"
+DEMO_RUN = {
+    "status": "completed",
+    "run_id": "3f9a1c0d7b2e",
+    "issue": {"id": "6b10b98b86c2342909a33180"},
+    "event": {
+        "id": "demo-event",
+        "start": "2026-11-27T15:00:00-05:00",
+        "end": "2026-11-27T15:30:00-05:00",
+    },
+    "agenda": {"path": DEMO_AGENDA},
+}
 
 
 def proposal(proposal_id: str = "p-1", status: str = "pending", **changes: object) -> Proposal:
@@ -48,6 +62,8 @@ class FakeAgentClient:
         self.next_proposal: Proposal | None = None
         self._proposals: dict[str, Proposal] = {}
         self.tokens: list[str] = []
+        self.history: dict[str, list[ChatLine]] = {}
+        self._pending: dict[str, Proposal] = {}
 
     def as_user(self, token: str) -> "FakeAgentClient":
         self.tokens.append(token)
@@ -55,14 +71,28 @@ class FakeAgentClient:
 
     def start_conversation(self, time_zone: str) -> Conversation:
         self.started.append(time_zone)
-        return Conversation(f"c-{len(self.started)}", time_zone, [], None)
+        conversation_id = f"c-{len(self.started)}"
+        self.history[conversation_id] = []
+        return Conversation(conversation_id, time_zone, [], None)
+
+    def get_conversation(self, conversation_id: str) -> Conversation:
+        self._raise_if_scripted()
+        if conversation_id not in self.history:
+            raise AgentError("not_found", "no such conversation")
+        lines = list(self.history[conversation_id])
+        return Conversation(conversation_id, "UTC", lines, self._pending.get(conversation_id))
 
     def send_message(self, conversation_id: str, text: str) -> MessageReply:
         self.sent.append((conversation_id, text))
         self._raise_if_scripted()
-        if self.next_reply is not None:
-            return self.next_reply
-        return self._demo(text.lower())
+        reply = self.next_reply if self.next_reply is not None else self._demo(text.lower())
+        lines = self.history.setdefault(conversation_id, [])
+        lines.append(ChatLine("user", text))
+        if reply.text:
+            lines.append(ChatLine("assistant", reply.text))
+        if reply.proposal is not None:
+            self._pending[conversation_id] = reply.proposal
+        return reply
 
     def get_proposal(self, proposal_id: str) -> Proposal:
         self._raise_if_scripted()
@@ -82,7 +112,7 @@ class FakeAgentClient:
                 "The meeting could not be prepared. It may have been partly applied.",
                 may_have_applied=True,
             )
-        done = Outcome(0, REVIEW.kind, OutcomeStatus.SUCCEEDED, {"run_id": "3f9a1c0d7b2e"})
+        done = Outcome(0, REVIEW.kind, OutcomeStatus.SUCCEEDED, DEMO_RUN)
         return proposal(proposal_id, "executed", outcomes=[done])
 
     def reject(self, proposal_id: str) -> Proposal:

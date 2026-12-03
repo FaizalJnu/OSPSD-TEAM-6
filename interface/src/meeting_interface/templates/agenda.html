@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Meeting agenda</h1>
+{% if signed_out %}
+<p class="error" role="alert">Sign in to read the agenda. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+{% elif problem %}
+<div class="error" role="alert">
+  <h2>The agenda could not be read.</h2>
+  <p>Check that you are signed in with the account that prepared the meeting, then try again.</p>
+</div>
+{% else %}
+<p class="note">{{ path }}</p>
+<pre class="agenda">{{ content }}</pre>
+{% endif %}
+<p><a href="/chat">Back to the chat</a></p>
+{% endblock %}

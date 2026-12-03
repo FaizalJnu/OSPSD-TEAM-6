@@ -66,6 +66,11 @@ When a pull request into `dev` is approved and green, its author merges it with
 **Squash and merge**, so each pull request becomes a single commit on `dev` that
 is easy to revert. Then the author deletes the branch.
 
+A PR whose purpose includes merging `main` release history back into `dev` uses
+**Create a merge commit** instead. That preserves `main` as an ancestor. Squashing
+that synchronization discards the ancestry and can recreate conflicts in the next
+`dev` to `main` release. State this exception in the PR title and description.
+
 Failures are reported honestly. We never skip, disable, or loosen a test or a
 check just to get a green result. If a check fails for a reason that has nothing
 to do with the pull request, open an issue for it and mention that issue in the

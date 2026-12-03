@@ -9,21 +9,24 @@ the team handoff. Planned and Estimate identify work and targets awaiting valida
 **Team launch decision is pending. The current recommendation is not ready for
 outside-user data.** The deployment owner reports that user documents share a bucket
 served by the unauthenticated storage API. Separate that access before accepting
-outside-user data. The complete signed-in journey and production promotion also need
-recorded evidence.
+outside-user data. A one-account staging write journey is now recorded; context
+reading, live security checks, outside-user testing and production promotion remain
+open. The team's actual decision has not been supplied.
 
 ## Release candidate
 
 | Item | State and evidence |
 | --- | --- |
-| Staging | https://dsm-staging.packapunch.xyz. Debasmith observed health 200 and revision 16b0853 at 17:37 UTC on December 2. |
-| Latest deployment checked | GitHub reports a successful deployment at full SHA 34ea594f910b2c46a1b461fea9eb3a29e231585a, including the real-provider smoke check. [Deploy run](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46985277725) |
+| Staging | https://dsm-staging.packapunch.xyz. The browser report records health ok and revision b5fb3bf276b016558034349f52202e947b7a2b7c. Public /health reaches m1 and does not independently identify every container. [Staging evidence](STAGING_CHECK.md) |
+| Latest deployment checked | GitHub reports a successful deployment at full SHA b5fb3bf276b016558034349f52202e947b7a2b7c, including the real-provider smoke check. [Deploy run](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46997670335) |
 | Production | https://dsm.packapunch.xyz. First release deployment is pending. Debasmith must confirm the production stack and environment secrets before the dev-to-main merge. |
-| Release preparation | [Release issue #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) tracks version 0.3.0, the history reconciliation and promotion gates. GitHub lists product-dev but not product-main; the production stack and secret values have not been independently verified. |
+| Release preparation | [Release issue #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) tracks version 0.3.0 and promotion gates. PRs #179 and #180 are merged. GitHub now lists product-main, but the production stack and secret values are not independently verified. The release PR is still a draft. |
 | Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Rollback and restore drills are still pending. |
 
-The Cloud review environment could not independently reach the staging host.
-Local interface and simulated-provider results below are controlled evidence.
+Direct HTTP checks from this Cloud chat remain blocked by its destination policy.
+The separate browser run and supplied screenshots establish the results described
+in [STAGING_CHECK.md](STAGING_CHECK.md). Local simulated-provider results retain
+their separate scope.
 
 ## Launch gates
 
@@ -31,7 +34,7 @@ Numerical targets are proposed for the team's decision and must be confirmed the
 
 | Gate | Acceptance | Evidence and remaining work | Owner |
 | --- | --- | --- | --- |
-| Signed-in scenario 1 | Sign in, connect both providers, propose and approve, verify one issue, event and agenda, then replay without duplicates | Fixed-workflow provider checks are merged in [#126](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/126). The deployment smoke passed. Record the complete signed-in browser journey on the candidate. | Darsh, Prateek, Debasmith |
+| Signed-in scenario 1 | Sign in, connect both providers, propose and approve, verify one issue, event and agenda, then replay without duplicates | Run f4429ea476c0 created one real card/event/agenda using supplied dummy text, and sign-out refused the protected read. Context reading and backend replay remain unverified in this browser run. [Evidence](STAGING_CHECK.md) | Darsh, Prateek, Debasmith |
 | Identity and approval | Invalid or revoked sessions and changed approvals cause zero writes; a valid control succeeds | [#124](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/124) and [#132](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/132) provide controlled tests. Repeat the two-account checks on staging. | Darsh |
 | Isolation | Every exposed route prevents one account from reaching another account's data | User-API isolation tests are merged. **Blocked by the owner-reported shared bucket exposure.** Separate the bucket or authenticate storage, then verify both the public storage path and signed-in API. | Debasmith, Darsh |
 | Steady HTTP traffic | Proposed p95 below 1 second and zero unexpected responses for the measured GET mix | At 1 and 5 requests/s, measured p95 was 50.0 and 49.0 ms with all responses 200. These are GET measurements from one client. [LOAD_TEST.md](LOAD_TEST.md) | Vikram, Debasmith |
@@ -107,7 +110,7 @@ env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE .venv/bin/pytest -q
 
 | Check | Merged automated evidence | Deployed check |
 | --- | --- | --- |
-| Missing, invalid, expired and signed-out sessions | [test_security.py](../tests/test_security.py) covers 401 on both services and signed-out replay. | Pending |
+| Missing, invalid, expired and signed-out sessions | [test_security.py](../tests/test_security.py) covers 401 on both services and signed-out replay. | Signed-out UI/agenda refusal observed in [staging evidence](STAGING_CHECK.md); the retained-old-token replay and remaining cases are pending. |
 | Sessions and connected accounts survive service restart | [test_security.py](../tests/test_security.py) rebuilds both services and connection storage against the same database/key. Both users retain only their own connections; revoked sessions stay refused. | Pending on staging |
 | All connection routes refuse invalid sessions | Four credential cases exercise ten routes each, plus valid-session controls, in [test_security.py](../tests/test_security.py). | Pending on staging |
 | OAuth state remains scoped after restart | The restart test refuses the other user's callback, accepts the original session once, rejects reuse and confirms sign-out blocks both API and agent. | Pending with real consent |
@@ -161,13 +164,18 @@ and a fake tracker in [#167](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/167)
 The same run and tracker issue completed after changing the Calendar configuration.
 [Screenshots and procedure](../../interface/docs/controlled-failure/README.md)
 
-Darsh's D3 check still needs his observed experience following only the getting-started
-page on the deployed candidate, including any confusing step or help needed. The
-outside-user signup and return visit also remain pending.
+The real-account run and findings are now in [STAGING_CHECK.md](STAGING_CHECK.md),
+with screenshot evidence. Darsh completed authentication/consent and browser
+automation performed the subsequent checks. The findings include visible proposal
+loss after navigation, missing artifact links and a confusing repeated-request
+reply. A guide-only human usability run is not established by that evidence.
+The outside-user signup and return visit also remain pending.
 
-The brief cites one outside conversation in [DISCOVERY.md](DISCOVERY.md). Darsh supplied
-a cross-team API coordination thread. His four meeting-preparation discovery answers
-remain pending and must come from an actual conversation.
+Darsh has supplied written discovery answers from Shini Agarwal, Team 1, including
+role/tool clarifications dated December 2. She owns backend/database work in a
+team with rotating coordination. The notes are ready
+for Vikram's discovery editing; this does not establish an observed workflow or an
+outside-user product test. [DISCOVERY.md](DISCOVERY.md) still awaits that entry.
 
 ## Owner-supplied operations evidence
 
@@ -221,9 +229,10 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Production stack and secrets await confirmation | Release merge can fail or target the wrong environment | Obtain Debasmith's confirmation of production and environment separation before merging. | Debasmith, Darsh | Before release merge |
 | Alert, dashboard, rollback and restore evidence missing | Detection and recovery remain unmeasured | Record the limitations and complete the operational checks. | Debasmith, Vikram | Team decision |
 | Usage queries missing | Completions, abandonment and returning users are unmeasured | B9 remains pending, as reported by Debasmith. | Debasmith | Team decision |
-| Google Testing-mode grants expire after seven days | Calendar access can stop during launch week | Reauthorize the fixed account before Demo Day and support user reconnect. | Debasmith, Darsh | December 8 |
+| Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
+| Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
 | GitHub denies project creation for the connected account | The brief lacks a public project board link | Faizal creates and links the public board. Both milestones and launch-feedback label now exist. | Faizal, Darsh | Before submission |
 
 ## Release checklist

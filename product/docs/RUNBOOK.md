@@ -1,0 +1,211 @@
+# Runbook
+
+What to do when something breaks in the deployed product, and how to do the routine operations (deploy, rollback, kill switch, restore, token renewal). Written so someone who did not build the deployment can follow it.
+
+On call during launch week: Debasmith (deploys, infra). Escalate to the owner of the broken part: Darsh (sign-in, connections), Vikram (agent, kill switch, Trello), Prateek (interface), Faizal (storage service).
+
+## Quick facts
+
+| | Staging | Production |
+|---|---|---|
+| URL | https://dsm-staging.packapunch.xyz | https://dsm.packapunch.xyz |
+| Git branch | `dev` | `main` |
+| Portainer stack | `meeting-prep-staging` | `meeting-prep-prod` |
+| GitHub environment | `product-dev` | `product-main` |
+| Neon branch | `staging` | `production` |
+| Containers | `dsm-staging-*` | `dsm-prod-*` |
+
+Each stack runs five containers:
+
+| Container | What it does |
+|---|---|
+| `dsm-<env>-migrate` | Runs database migrations, then exits. The API waits for it to finish. |
+| `dsm-<env>-api` | User API: sign-in, connections, documents, calendar, issues, approvals. |
+| `dsm-<env>-m1` | Milestone 1 API: `/health`, `/health/providers`, `/v1/review-meetings`. |
+| `dsm-<env>-agent` | The agent. Not exposed publicly; the web container talks to it directly. |
+| `dsm-<env>-web` | The interface users see. |
+
+More detail on the setup: [deploy/PRODUCT.md](../../deploy/PRODUCT.md).
+
+## First checks
+
+Run these before anything else. They tell you which part is broken.
+
+```sh
+curl -sS https://dsm.packapunch.xyz/health
+read -rsp "PRODUCT_API_KEY: " KEY; echo
+curl -sS -H "Authorization: Bearer $KEY" https://dsm.packapunch.xyz/health/providers
+unset KEY
+```
+
+- `/health` shows the running commit in `commit`. Compare it with the latest commit on the branch. It needs no key.
+- `/health/providers` shows whether storage, tracker and calendar respond. It needs the environment's `PRODUCT_API_KEY` (from the stack variables) and returns 401 `unauthorized` without it.
+
+Then in Portainer, open the stack and check that every container is running and healthy (`migrate` should show exited with code 0).
+
+| Symptom | Likely cause | Go to |
+|---|---|---|
+| 404 on every path | Stack is down, or Traefik has no router for the host | [Stack down](#stack-down) |
+| 502 or 504 | A container is stopped, restarting or unhealthy | [Container crashing](#container-crashing) |
+| `/health` fine, `/health/providers` shows calendar failing with `invalid_grant` | The Milestone 1 calendar token expired (every 7 days) | [Renew the calendar token](#renew-the-calendar-token) |
+| Sign-in fails with `redirect_uri_mismatch` | Google OAuth client is missing this origin | Ask Darsh to add the redirect URI |
+| Sign-in says access blocked | The user is not on the Google test-user list | Ask Darsh to add them |
+| Wrong commit on `/health` after a merge | Deploy failed or is still running | [Deploy failed](#deploy-failed) |
+| Agent doing something harmful or a provider misbehaving | Needs writes stopped now | [Kill switch](#kill-switch) |
+| Data missing or corrupted | Bad migration or bad write | [Restore the database](#restore-the-database) |
+
+## Logs
+
+Portainer > Containers > pick the container > Logs. Turn on timestamps and set the line count to a few hundred.
+
+Access logs are off on purpose (in uvicorn and in Traefik for these routes), so request URLs with tokens never land in logs. You see application logs and errors only.
+
+## Deploy
+
+Deploys are automatic. Nobody runs them by hand.
+
+1. Merge a pull request into `dev`. The **Deploy product** workflow builds both images, updates `meeting-prep-staging`, waits until `/health` shows the new commit, then runs `product/scripts/smoke_check.py`.
+2. For production, the release manager merges `dev` into `main`. Same steps against `meeting-prep-prod`.
+3. A deploy counts as done only when the smoke step is green.
+
+To re-run a deploy without a new commit: GitHub > Actions > Deploy product > Run workflow > pick the branch.
+
+### Deploy failed
+
+Open the failed run in GitHub Actions and check which step failed.
+
+| Step | What it means | Fix |
+|---|---|---|
+| test | A unit test failed | Fix the code; nothing was deployed. |
+| build | Image build or push failed | Re-run once (GHCR has transient errors). If it fails again, read the log. |
+| Update stack | Portainer rejected the call | Check the `PORTAINER_*` secrets and that the stack ID is right for this environment. |
+| Wait for health | New containers never served the new commit | Check container logs in Portainer. Usually a missing stack variable or a failed migration. |
+| Smoke check | The app runs but a real request fails | Read the smoke output. If the kill switch is on, the smoke check fails on purpose. |
+
+If production is broken after a deploy, roll back first and debug after.
+
+## Rollback
+
+Goes back to the previous image. Takes about two minutes.
+
+1. Find the last good commit: GitHub > Actions > Deploy product, filter by branch, open the last green run before the bad one, copy the full commit SHA.
+2. Portainer > Stacks > the stack > Editor. In the environment variables set:
+   - `IMAGE_TAG` = `sha-<full sha>`
+   - `RELEASE` = `<full sha>`
+3. Click **Update the stack** with **Re-pull image** turned on.
+4. Check `curl -sS https://<host>/health` shows the old commit, and `/health/providers` is healthy.
+5. Revert the bad commit in git (pull request with `git revert`). Otherwise the next merge redeploys it.
+
+Rolling back the image does not roll back the database. Migrations are meant to be additive, so older code still works on the newer schema. If a migration damaged data, also follow [Restore the database](#restore-the-database).
+
+### Stack down
+
+1. Portainer > Stacks. If the stack is stopped, start it.
+2. If it is running but the site returns 404, check the `api`, `m1` and `web` containers are on the `proxy` network and have their Traefik labels (compare with `deploy/product-stack.yml`).
+3. Check Traefik itself is up (other sites on the same server will also be down if it isn't).
+
+### Container crashing
+
+1. Portainer > Containers > the container > Logs. The last lines usually name the problem.
+2. `... is not set`: a stack variable is missing. Add it under the stack's environment variables and update the stack (no re-pull needed).
+3. Database connection errors: check Neon is up and that `DATABASE_URL` points at the right branch.
+4. `migrate` exited non-zero: the API will not start. Read the migrate logs. Roll back if the migration came with the latest deploy.
+
+## Kill switch
+
+Stops new agent messages, proposal approvals and executions, and `POST /v1/review-meetings` (they return 503 `writes_paused`). Reads, run and proposal status, rejecting a proposal, sign-in and sign-out keep working, and the interface shows that new runs are paused. The setting lives in the database, so it takes effect on the next request in every container, with no restart.
+
+Turn it on:
+
+1. Portainer > Containers > `dsm-<env>-api` (or `dsm-<env>-m1`, both work) > Console > Command `/bin/sh` > Connect.
+2. Run:
+   ```sh
+   python -m meeting_prep.kill_switch on --reason "Trello is creating duplicate cards" --by yourname
+   python -m meeting_prep.kill_switch status
+   ```
+   `status` should print `writes: PAUSED since ...`. Exit code 2 means `DATABASE_URL` is missing or the database is unreachable.
+3. Check the interface shows the paused message, and post in the team chat that the switch is on and why.
+
+Turn it off once the cause is fixed:
+
+```sh
+python -m meeting_prep.kill_switch off --reason "Fixed in 1a2b3c4" --by yourname
+python -m meeting_prep.kill_switch status
+```
+
+If Portainer's console doesn't connect, SSH to the server and run the same command with `docker exec -it dsm-<env>-api python -m meeting_prep.kill_switch status`.
+
+While the switch is on, the smoke check fails, so any deploy in that window goes red. That is expected. Turn the switch off before re-running the deploy.
+
+## Restore the database
+
+The database is Neon Postgres. Neon keeps a history of changes, so you can create a branch of the database as it was at an earlier time. Check the project's restore window under Settings in the Neon console; you can only go back that far.
+
+Always restore into a new branch first and check it before touching the live one.
+
+1. Pick a time just before the damage (UTC).
+2. Neon console > Branches > Create branch. Parent: `production` (or `staging`). Choose **past point in time** and enter that time. Name it `restore-<date>`.
+3. Copy the new branch's connection string (pooled).
+4. Check it:
+   ```sh
+   psql "<connection string>" -c '\dt'
+   psql "<connection string>" -c 'select count(*) from <table>;'
+   ```
+   Compare row counts with what you expect and with the live branch.
+5. If it looks right, point the stack at it: Portainer > the stack > set `DATABASE_URL` to the new connection string > Update the stack. The migrate container runs first and brings the schema up to date.
+6. Check `/health`, `/health/providers`, and sign in on the site.
+7. Write down the time chosen, the branch name and the row counts in the incident notes. Keep the old branch until the team agrees it can go.
+
+## Renew the calendar token
+
+The Milestone 1 API uses a Google Calendar token for the test account. Google's testing mode expires it every 7 days. Next renewal is due before Dec 9, 2026.
+
+1. On your laptop, with the Desktop OAuth client file:
+   ```sh
+   uv run python -m team5_calendar.authorize --client-secrets client_secret.json --token-file calendar-token.json
+   ```
+   Sign in as the calendar test account.
+2. Copy `calendar-token.json` to the server at `/opt/meeting-prep/<env>/calendar-token.json` for each environment, then:
+   ```sh
+   sudo chown 10001:10001 /opt/meeting-prep/<env>/calendar-token.json
+   sudo chmod 600 /opt/meeting-prep/<env>/calendar-token.json
+   ```
+3. Restart the `dsm-<env>-m1` container in Portainer.
+4. Update the GitHub secret the smoke check uses:
+   ```sh
+   gh secret set CALENDAR_TOKEN_JSON < calendar-token.json
+   ```
+5. Check `/health/providers` shows calendar healthy, then delete the local copy.
+
+User connections (each user's own calendar) are separate. Those also expire after 7 days in testing mode, and the user reconnects from the interface.
+
+## Rotate a secret
+
+- **`CONNECTION_TOKEN_KEY`** (encrypts users' stored provider tokens): generate a new key and set the variable to `new_key,old_key`, so old tokens still decrypt. Update the stack. Remove the old key only after every stored token has been re-encrypted.
+- **`PRODUCT_API_KEY`**: generate with `openssl rand -hex 32`, set it in the stack and in the matching GitHub environment (`product-dev` or `product-main`), update the stack, and send it privately to whoever needs it.
+- **Trello or Google client secrets**: get new values from the owner (Vikram or Darsh), update the stack variables and the GitHub secrets.
+
+Never paste secrets in the team chat or commit them. Send them by direct message.
+
+## Alerts
+
+### Health check failing
+
+Fires when `https://dsm.packapunch.xyz/health` fails repeatedly. Goes to Debasmith.
+
+1. Run the [first checks](#first-checks).
+2. If a deploy just happened, [roll back](#rollback).
+3. Otherwise follow the symptom table.
+4. Post in the team chat when it fires and when it clears, with the times.
+
+### Provider check failing
+
+Fires when `/health/providers` reports a provider down.
+
+1. Check which provider. Calendar with `invalid_grant` means [renew the calendar token](#renew-the-calendar-token).
+2. Trello or storage failing: check the provider's status page, then the stack variables for that provider.
+3. If a provider is writing bad data, turn on the [kill switch](#kill-switch).
+
+## Teardown
+
+Scheduled for Dec 16, 2026. Remove both Portainer stacks, the `/opt/meeting-prep/` folders, the GHCR images, the Neon branches, and the GitHub environments. Revoke the Trello token and remove the Google test users.

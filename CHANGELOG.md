@@ -1,0 +1,333 @@
+# Changelog
+
+What changed in each release, newest first. This repository holds two projects,
+and each release covers both:
+
+* **Meeting Prep**, our product (new in 0.3.0): a web app at
+  https://dsm.packapunch.xyz that prepares a review meeting.
+* **The storage service**: an HTTP API and Python library for files on
+  S3-compatible storage. Meeting Prep keeps its documents with it.
+
+Each release is also on the
+[releases page](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases). The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [semantic versioning](https://semver.org/) as described in
+[CONTRIBUTING.md](CONTRIBUTING.md#versioning). Each entry links its pull request
+and author.
+
+## [Unreleased]
+
+Planned as 0.3.0, the first release of Meeting Prep (HW3 Milestone 2). It is
+tagged once it reaches `main` through [#181].
+
+### Meeting Prep
+
+#### Added
+
+- **Ask the agent.** Describe the meeting in your own words. The agent reads your
+  open Trello cards, your upcoming Google Calendar events and your documents, then
+  proposes exactly what it will create: a Trello card, a calendar event, and an
+  agenda document that links them. Nothing is created until you approve, and
+  rejecting creates nothing. [#114], [#116] (@Vikram739), [#121] (@prateeks99)
+- **Prepare by hand.** A form runs the fixed review-meeting workflow without the
+  agent and shows each step as it finishes. [#110] (@prateeks99)
+- **Safe to send twice.** Sending the same meeting again never creates a second
+  card or event. It finishes whatever did not finish, or returns the saved result.
+  [#112] (@Vikram739), [#119] (@noobui-omen)
+- **Sign in with Google.** A session lasts 8 hours. Signing out ends the session on
+  the server, not only in your browser. [#124] (@noobui-omen), [#129] (@prateeks99)
+- **Your own Calendar and Trello.** Connect Google Calendar [#141] (@noobui-omen)
+  and Trello, choosing the board and list for new cards [#154] (@Vikram739). The
+  Connections page connects, reconnects and disconnects them [#163] (@prateeks99).
+  The agent works only with the accounts you connect, and their tokens are
+  encrypted in our database. [#136] (@FaizalJnu)
+- **Getting started guide** for new users, from sign-in to disconnecting.
+  [#130], [#164] (@prateeks99)
+- **Kill switch.** The team can pause new agent runs and every write to your
+  accounts without restarting anything. Reading, sign-in and earlier results keep
+  working, and the pages say that new requests are paused. [#145] (@Vikram739),
+  [#163] (@prateeks99)
+
+#### Security
+
+- The agent treats what it reads (card titles, events, documents) as data, never
+  as instructions, and acts only as the signed-in user. Messages over 4,000
+  characters are refused, each user has a rate limit, and all users share a capped
+  model budget. [#118] (@Vikram739)
+- An approval covers one exact proposal. Before every write, retries included, the
+  service checks that the approval matches the proposal's content and its user. A
+  changed proposal needs a new approval. [#116] (@Vikram739), [#124] (@noobui-omen)
+- Tests for expired, revoked and signed-out sessions, restarts, one user reaching
+  another's data, and tokens leaking into logs or model prompts. [#132]
+  (@prateeks99), [#180] (@noobui-omen)
+
+#### Fixed
+
+Found on staging or reported by other teams before this release.
+
+- A meeting whose start time has passed can still be finished or replayed. It used
+  to be refused with `400`. Reported by Team 2. [#144] (@Vikram739)
+- A lost Trello response followed by a slow retry no longer creates a second card.
+  Reported by Team 2. [#176], [#177] (@Vikram739)
+- Connect, Disconnect, Choose a list and Sign out no longer fail in real browsers
+  with "This request must come from this site". [#172] (@prateeks99)
+
+### Storage service
+
+#### Added
+
+- Create and Replace at `POST /files` and `PUT /files`, with the form fields `path`
+  and `file`: the routes the shared storage contract uses. The shared conformance
+  suite now passes 55 of 55 against our routes. [#134] (@FaizalJnu)
+
+#### Deprecated
+
+- `POST /files/{key}` and `PUT /files/{key}`. They still work, so existing callers
+  are not affected. Use `POST /files` and `PUT /files`. [#134] (@FaizalJnu)
+
+### Deployment
+
+- Every push to `dev` deploys staging and every push to `main` deploys production:
+  https://dsm-staging.packapunch.xyz and https://dsm.packapunch.xyz for Meeting
+  Prep, and `ds-dev` and `ds` for the storage service. Each deploy waits until the
+  new version is serving, then runs a smoke check against the real providers.
+  [#123], [#153], [#155], [#156], [#157] (@specsnerd007), [#126] (@prateeks99)
+
+### Documentation
+
+- Design document [#139] (@FaizalJnu), [#150] (@Vikram739); product brief and
+  discovery notes [#173]; agent evaluation [#151]; load test [#169]; deployment
+  section [#168] (@Vikram739).
+- Controlled failure and recovery record [#167] (@prateeks99).
+- Launch readiness record [#175], [#180], [#186] (@noobui-omen); runbook [#187]
+  (@specsnerd007).
+
+### Other changes
+
+- Product project setup: settings, provider registry, in-memory fakes and database
+  migrations [#108] (@FaizalJnu). Version 0.3.0 and `main`'s release history
+  [#179] (@noobui-omen).
+
+## [0.2.0] - 2026-11-23
+
+The storage service follows the shared storage contract
+([`cloud-storage-api` 0.3.1](https://github.com/Dayana20/ospsd26-cloud-storage)),
+and other teams can install it as a library.
+
+### Changed
+
+**Breaking:** clients of 0.1.0 need these changes.
+
+- Routes name the file with `?path=` instead of a key in the URL. The leading `/`
+  is optional. [#79] (@FaizalJnu)
+- Download moved from `GET /files/{key}` to `GET /files/download?path=`. [#84]
+  (@Vikram739)
+- Metadata moved from `GET /metadata/{key}` to `GET /files/metadata?path=` and
+  returns the shared file model, with a canonical path, UTC timestamps and the
+  ETag. [#81] (@noobui-omen)
+- Delete moved from `DELETE /files/{key}` to `DELETE /files?path=`. [#79]
+  (@FaizalJnu)
+- List is `GET /files?path=`. It returns the folder's direct files and folders,
+  sorted, with every page fetched. `prefix`, `limit` and `cursor` are gone.
+  [#87], [#90] (@prateeks99)
+- Errors use the shared shape `{"error": {"code": ..., "message": ...}}`, including
+  unknown routes and unsupported methods, which also send an accurate `Allow`
+  header. [#70] (@FaizalJnu), [#81] (@noobui-omen)
+
+Create and Replace stay at `POST /files/{key}` and `PUT /files/{key}` in this
+release.
+
+### Added
+
+- Move a file with `PATCH /files?path=` and the body `{"new_path": ...}`: a copy,
+  then a delete. [#88] (@Vikram739)
+- Delete a folder and everything under it. [#83] (@FaizalJnu)
+- `GET /health`, which makes no provider call, and `GET /health/provider`, which
+  checks the bucket once. [#98] (@FaizalJnu)
+- The shared `DocumentStorage` interface, with streaming uploads and downloads.
+  [#92] (@noobui-omen)
+- Install it as a library without FastAPI or Uvicorn (the HTTP server is the
+  `server` extra), and build it from settings with `document_storage_from_env()`.
+  [#100] (@FaizalJnu)
+- Python 3.12 support. [#101], [#103] (@FaizalJnu)
+
+### Fixed
+
+- A connection dropped in the middle of a download no longer lets a provider SDK
+  error escape the storage layer, and the log records the interrupted download
+  instead of a `500` the client never received. [#71] (@FaizalJnu)
+
+### Other changes
+
+- The S3 backend refuses a List cursor sent with a different prefix [#74]
+  (@prateeks99). The shared conformance suite run [#94] (@prateeks99). The
+  refused-credentials provider test uses the new routes [#97] (@FaizalJnu).
+- Release merges to `main`: [#29], [#102], [#105], [#106] (@FaizalJnu).
+
+## [0.1.0] - 2026-10-21
+
+Fixes from the review of 0.1.0-rc.1, and Level 5 error handling.
+
+### Changed
+
+- When the provider denies access, every operation returns `403 AccessDenied`
+  instead of `502`. Responses no longer include the provider's own error codes, and
+  each failed request logs one sanitized JSON line instead of a traceback. [#60]
+  (@FaizalJnu)
+
+### Fixed
+
+- Create and Replace work on OCI Object Storage with no extra settings. Newer
+  boto3 versions send a checksum encoding that OCI rejects. [#31] (@FaizalJnu)
+- A missing bucket is reported as a missing bucket, not as a missing file. [#23]
+  (@noobui-omen)
+- A malformed List cursor returns `400` instead of `502` on OCI. [#49]
+  (@prateeks99)
+- A download dropped before its first chunk closes the provider connection. [#21]
+  (@Vikram739)
+- Provider-test cleanup follows every page, so tests leave no files in the bucket.
+  [#47] (@prateeks99)
+- The README walkthrough creates its sample files first, so it runs as pasted.
+  [#33] (@FaizalJnu)
+
+### Documentation
+
+- The Delete contract [#46] and its bucket checks [#55], and retry advice that
+  explains why some `502` responses are temporary [#48] (@prateeks99).
+
+### Other changes
+
+- Tests for building the app [#37], stronger download tests [#51], and provider
+  failures that change storage before raising [#53] (@Vikram739). Route and
+  connection-failure checks [#66] (@FaizalJnu).
+- Second real-provider runs: Metadata [#39] (@Vikram739), Create and Replace [#41]
+  (@noobui-omen), List [#62] and Delete [#64] (@prateeks99), Download [#68]
+  (@specsnerd007). Fix records [#57] (@FaizalJnu).
+- Out-of-date docs and docstrings updated in commit
+  [`4920b87`](https://github.com/FaizalJnu/OSPSD-TEAM-6/commit/4920b87) (@FaizalJnu).
+
+## [0.1.0-rc.1] - 2026-10-24
+
+The review release for the October 14 milestone, published late. It points to the
+commit reviewed in [#29]. Its
+[release notes](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.1.0-rc.1)
+list the known gaps that 0.1.0 fixed.
+
+### Added
+
+- An HTTP service for files on any S3-compatible provider, tested on OCI Object
+  Storage: Create, Replace, Download, Metadata, List and Delete. An in-memory
+  backend lets you try it without a provider. [#1], [#8] (@specsnerd007)
+- Written contracts and tests for Create and Replace [#28] (@specsnerd007),
+  Download [#16] (@Vikram739), Metadata [#11] (@noobui-omen) and List [#25]
+  (@FaizalJnu).
+
+### Changed
+
+- **Breaking:** invalid input returns `400 InvalidInput` instead of FastAPI's
+  `422`. [#13] (@specsnerd007)
+
+### Other changes
+
+- Test foundation [#3] and team workflow docs [#6] (@FaizalJnu). A controllable
+  storage fake for tests [#18] and the architecture document [#20] (@Vikram739).
+
+[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.2.0...dev
+[0.2.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0-rc.1...v0.1.0
+[0.1.0-rc.1]: https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.1.0-rc.1
+
+[#1]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/1
+[#3]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/3
+[#6]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/6
+[#8]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/8
+[#11]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/11
+[#13]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/13
+[#16]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/16
+[#18]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/18
+[#20]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/20
+[#21]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/21
+[#23]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/23
+[#25]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/25
+[#28]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/28
+[#29]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/29
+[#31]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/31
+[#33]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/33
+[#37]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/37
+[#39]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/39
+[#41]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/41
+[#46]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/46
+[#47]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/47
+[#48]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/48
+[#49]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/49
+[#51]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/51
+[#53]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/53
+[#55]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/55
+[#57]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/57
+[#60]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/60
+[#62]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/62
+[#64]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/64
+[#66]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/66
+[#68]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/68
+[#70]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/70
+[#71]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/71
+[#74]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/74
+[#79]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/79
+[#81]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/81
+[#83]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/83
+[#84]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/84
+[#87]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/87
+[#88]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/88
+[#90]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/90
+[#92]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/92
+[#94]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/94
+[#97]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/97
+[#98]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/98
+[#100]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/100
+[#101]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/101
+[#102]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/102
+[#103]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/103
+[#105]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/105
+[#106]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/106
+[#108]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/108
+[#110]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/110
+[#112]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/112
+[#114]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/114
+[#116]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/116
+[#118]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/118
+[#119]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/119
+[#121]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/121
+[#123]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/123
+[#124]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/124
+[#126]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/126
+[#129]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/129
+[#130]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/130
+[#132]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/132
+[#134]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/134
+[#136]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/136
+[#139]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/139
+[#141]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/141
+[#144]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/144
+[#145]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/145
+[#150]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/150
+[#151]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/151
+[#153]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/153
+[#154]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/154
+[#155]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/155
+[#156]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/156
+[#157]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/157
+[#163]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/163
+[#164]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/164
+[#167]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/167
+[#168]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/168
+[#169]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/169
+[#172]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/172
+[#173]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/173
+[#175]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/175
+[#176]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176
+[#177]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/177
+[#179]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/179
+[#180]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/180
+[#181]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181
+[#186]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/186
+[#187]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/187

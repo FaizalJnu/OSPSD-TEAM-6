@@ -37,6 +37,8 @@ class AgentClient(Protocol):
 
     def start_conversation(self, time_zone: str) -> Conversation: ...
 
+    def get_conversation(self, conversation_id: str) -> Conversation: ...
+
     def send_message(self, conversation_id: str, text: str) -> MessageReply: ...
 
     def get_proposal(self, proposal_id: str) -> Proposal: ...
@@ -61,6 +63,10 @@ class HttpAgentClient:
     def start_conversation(self, time_zone: str) -> Conversation:
         body = {"time_zone": time_zone}
         return self._call("POST", "/v1/conversations", body, Conversation.from_json)
+
+    def get_conversation(self, conversation_id: str) -> Conversation:
+        path = f"/v1/conversations/{conversation_id}"
+        return self._call("GET", path, None, Conversation.from_json)
 
     def send_message(self, conversation_id: str, text: str) -> MessageReply:
         path = f"/v1/conversations/{conversation_id}/messages"

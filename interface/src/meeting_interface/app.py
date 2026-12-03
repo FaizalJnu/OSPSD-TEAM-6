@@ -22,10 +22,12 @@ from meeting_interface.chat import add_chat_routes
 from meeting_interface.config import load_settings
 from meeting_interface.connections import add_connection_routes
 from meeting_interface.connections_client import ConnectionsClient, HttpConnectionsClient
-from meeting_interface.fake_agent import FakeAgentClient
+from meeting_interface.documents_client import DocumentsClient, HttpDocumentsClient
+from meeting_interface.fake_agent import DEMO_AGENDA, FakeAgentClient
 from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
+from meeting_interface.fake_documents import FakeDocumentsClient
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES, FormProblem, MeetingForm
 from meeting_interface.messages import error_help, status_label, step_label
 from meeting_interface.models import Step, StepStatus
@@ -53,6 +55,7 @@ def create_app(
     auth: AuthClient,
     web: WebSettings | None = None,
     connections: ConnectionsClient | None = None,
+    documents: DocumentsClient | None = None,
 ) -> FastAPI:
     web = web or WebSettings()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -71,7 +74,7 @@ def create_app(
         return response
 
     add_session(app, auth, web)
-    add_chat_routes(app, templates, agent)
+    add_chat_routes(app, templates, agent, web, documents)
     if connections is not None:
         add_connection_routes(app, templates, connections, web)
 
@@ -146,12 +149,15 @@ def app_from_env() -> FastAPI:
             public_origin=settings.public_origin or "http://127.0.0.1:8080",
             sign_in_url="/dev/sign-in",
         )
+        documents = FakeDocumentsClient()
+        documents.files[DEMO_AGENDA] = "# Sprint review\n\n1. Open bugs\n2. Release go or no-go\n"
         app = create_app(
             FakeApiClient(),
             FakeAgentClient(),
             FakeAuthClient({DEMO_TOKEN: "demo@example.com"}),
             web,
             FakeConnectionsClient(),
+            documents,
         )
 
         @app.get("/dev/sign-in")
@@ -171,4 +177,5 @@ def app_from_env() -> FastAPI:
         HttpAuthClient.for_url(settings.api_base_url),
         web,
         HttpConnectionsClient.for_url(settings.api_base_url),
+        HttpDocumentsClient.for_url(settings.api_base_url),
     )

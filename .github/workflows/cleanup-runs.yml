@@ -1,0 +1,61 @@
+# Deletes what Milestone 1 runs left on the team's real providers: the Trello card,
+# calendar event, agenda file and run record. Run it by hand from the Actions tab
+# with the run IDs. It uses the same secrets as the smoke check, so nobody needs
+# provider credentials on their own machine. deploy/PRODUCT.md explains when to use it.
+name: Clean up runs
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_ids:
+        description: Run IDs, separated by spaces
+        required: true
+        type: string
+      environment:
+        description: The environment the runs went to
+        required: true
+        type: choice
+        options: [product-dev, product-main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup-runs
+  cancel-in-progress: false
+
+jobs:
+  clean-up:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Delete each run's effects
+        working-directory: product
+        env:
+          RUN_IDS: ${{ inputs.run_ids }}
+          STORAGE_PROVIDER: ${{ secrets.STORAGE_PROVIDER }}
+          TRACKER_PROVIDER: ${{ secrets.TRACKER_PROVIDER }}
+          CALENDAR_PROVIDER: ${{ secrets.CALENDAR_PROVIDER }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          TRELLO_API_KEY: ${{ secrets.TRELLO_API_KEY }}
+          TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}
+          TRELLO_LIST_ID: ${{ secrets.TRELLO_LIST_ID }}
+          CALENDAR_TOKEN_JSON: ${{ secrets.CALENDAR_TOKEN_JSON }}
+        run: |
+          set -euo pipefail -f
+          export CALENDAR_TOKEN_FILE="$RUNNER_TEMP/calendar-token.json"
+          printf '%s' "$CALENDAR_TOKEN_JSON" > "$CALENDAR_TOKEN_FILE"
+          uv sync --locked --no-dev
+          # Unquoted on purpose: each ID becomes one argument (set -f stops globbing).
+          # The script rejects anything that isn't a run ID before calling a provider.
+          # shellcheck disable=SC2086
+          uv run --no-sync python scripts/cleanup_run.py $RUN_IDS

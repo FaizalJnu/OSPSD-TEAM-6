@@ -120,6 +120,78 @@ or anything a faulty release wrote to providers.
 The smoke check fails while the kill switch is on (writes return 503), so turn it
 off before re-running a deploy.
 
+## Sandbox stack (game day and load tests)
+
+A third copy of the product for anything that breaks things on purpose or sends a lot
+of traffic: the game day, load tests, trying a risky change. Staging stays usable for
+the team, and every provider is fake, so nothing reaches a real bucket, board or
+calendar. Only the agent's model (Groq) is real, and it shares the team's token budget.
+
+Create it when you need it and delete it when you're done. The deploy workflow never
+touches it; you set the image by hand.
+
+1. **DNS (Cloudflare):** A record `dsm-sandbox` -> nyc's public IP.
+2. **Neon:** create branch `sandbox` from `staging`; copy its pooled connection string.
+3. **On nyc:** `sudo mkdir -p /opt/meeting-prep/sandbox && sudo chown 10001:10001 /opt/meeting-prep/sandbox`
+   (m1 mounts this folder; it stays empty, because fake providers need no calendar token).
+4. **Portainer:** Stacks > Add stack > `meeting-prep-sandbox`, paste `deploy/product-stack.yml`,
+   and set only these variables. Leave every other one out, so the stack can't reach a
+   real provider:
+
+   | Variable | Value |
+   |---|---|
+   | `ENV_NAME` | `sandbox` |
+   | `PUBLIC_HOST` | `dsm-sandbox.packapunch.xyz` |
+   | `IMAGE_TAG`, `RELEASE` | `sha-<commit>` and `<commit>`, usually what staging runs (its `/health`) |
+   | `DATABASE_URL` | the `sandbox` branch |
+   | `USER_PROVIDERS` | `fake` |
+   | `CONNECTION_TOKEN_KEY` | a fresh key, never staging's or production's |
+   | `PRODUCT_API_KEY` | a fresh key |
+   | `GOOGLE_SIGNIN_CLIENT_ID`, `GOOGLE_SIGNIN_CLIENT_SECRET` | same as staging (the user API won't start without them) |
+   | `GROQ_API_KEY` | same as staging |
+
+   `STORAGE_PROVIDER`, `TRACKER_PROVIDER` and `CALENDAR_PROVIDER` default to `fake`. Set
+   one to `fake-failing` to make that provider fail on purpose.
+5. **Check:** `curl -sS https://dsm-sandbox.packapunch.xyz/health` shows the commit.
+
+Google sign-in on the sandbox needs its redirect URIs added to the OAuth client (ask
+Darsh). Without them, use the routes that need no sign-in: `/health`,
+`/health/providers` and `/v1/review-meetings` with `PRODUCT_API_KEY`.
+
+**Load tests** go here, not to staging:
+
+```bash
+PRODUCT_API_KEY=<sandbox key> uv run python scripts/load_test.py burst \
+    --base-url https://dsm-sandbox.packapunch.xyz
+```
+
+Don't run `scripts/smoke_check.py` against the sandbox. It reads the effects back
+through its own copy of the providers, and fake providers live in memory inside each
+container, so it can't see them and would fail.
+
+**Delete it afterwards:** the Portainer stack, the `sandbox` Neon branch, the
+`dsm-sandbox` DNS record and `/opt/meeting-prep/sandbox`.
+
+## Clean up a run that used real providers
+
+A Milestone 1 run on staging or production creates a real Trello card, calendar event,
+agenda file and run record. The smoke check removes its own. For anything else left
+behind (a load test, an evaluation, a smoke check that died halfway), take the run ID
+from the response, or from the `[<run_id>]` marker on the card or event, and run
+**Actions > Clean up runs > Run workflow**: paste the run IDs (space-separated) and pick
+the environment. It uses the same secrets as the smoke check, so no provider credential
+leaves GitHub. The log says `all removed` for each run, or what is left. Running it
+again retries only what is left. An item with no recorded ID has to be found by its
+marker and deleted by hand.
+
+The same script runs locally if you have the provider settings in `product/.env`
+(`*_PROVIDER`, `S3_*`, `TRELLO_*`, `CALENDAR_TOKEN_FILE`):
+
+```bash
+cd product
+uv run --env-file .env python scripts/cleanup_run.py <run_id> [<run_id> ...]
+```
+
 ## Teardown
 
 Delete both Portainer stacks, the `dsm` and `dsm-staging` DNS records, the Neon

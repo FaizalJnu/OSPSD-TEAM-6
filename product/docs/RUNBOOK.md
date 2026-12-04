@@ -4,6 +4,8 @@ What to do when something breaks in the deployed product, and how to do the rout
 
 On call during launch week: Debasmith (deploys, infra). Escalate to the owner of the broken part: Darsh (sign-in, connections), Vikram (agent, kill switch, Trello), Prateek (interface), Faizal (storage service).
 
+On-call backup: Vikram. Reach the team in Slack. If the site is down, check `curl https://dsm.packapunch.xyz/health` from a phone.
+
 ## Quick facts
 
 | | Staging | Production |

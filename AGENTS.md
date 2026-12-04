@@ -19,7 +19,7 @@ src/storage_service/
   storage/memory.py  In-memory backend for tests and local experiments
 tests/
   conftest.py              Shared fixtures: in-memory client, FakeStorage client, stubbed S3, real-provider client
-  test_upload.py           POST and PUT /files/{key} (create and replace)
+  test_upload.py           POST and PUT /files (create and replace), and the deprecated /files/{key}
   test_download.py         GET /files/download?path=
   test_metadata.py         GET /files/metadata?path=
   test_bucket_errors.py    Missing-bucket errors across metadata and existence checks
@@ -39,7 +39,10 @@ tests/
 docs/
   API.md             HTTP contract: keys, file info, errors, one section per operation
   PROVIDERS.md       Settings and provider-test results for each S3-compatible provider
+interface/           Web interface: its own uv project, tests and CI job; calls only our API (see its README)
 TESTING.md           Check commands, test layout, fixtures, and each operation's test record
+product/             HW3 meeting prep product: its own uv project on Python 3.14, with its
+                     own lockfile, rules and checks. Read product/README.md before working there
 ```
 
 Each operation's file holds all of its tests: HTTP behavior on the in-memory

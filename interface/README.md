@@ -1,0 +1,148 @@
+# Meeting prep interface
+
+Using the product? Start with [GETTING_STARTED.md](GETTING_STARTED.md).
+
+The web interface for the meeting prep product. A person runs the review-meeting
+scenario by hand and sees each step's outcome. It calls only our API service. It
+never calls Trello, Google Calendar, cloud storage, another team's service, or the
+database directly. `tests/test_boundary.py` fails if any module imports one of
+their libraries.
+
+Built with FastAPI and server-rendered Jinja templates. [htmx](https://htmx.org)
+2.0.4 is vendored in `static/` so the page loads no third-party scripts.
+
+## Run it
+
+```bash
+cd interface
+uv sync
+
+# Without the backend: a built-in fake API answers.
+FAKE_API=1 uv run uvicorn --factory meeting_interface.app:app_from_env --port 8080 --reload
+
+# Against a running API service.
+PRODUCT_API_KEY=... API_BASE_URL=http://127.0.0.1:8000 uv run uvicorn --factory meeting_interface.app:app_from_env --port 8080
+```
+
+Open http://127.0.0.1:8080. With `FAKE_API=1`, a word in the meeting title picks
+the outcome, so each case can be seen by hand:
+
+| Title contains | What happens |
+|---|---|
+| anything else | every step succeeds |
+| `again` | the run was already completed (replayed) |
+| `fail` | the calendar is unreachable; Try again resumes the run |
+| `unsure` | the calendar may have created the event; no Try again |
+| `busy` | another request holds the run; wait about 87 seconds |
+| `stuck` | `outcome_unknown`: a team member must check the calendar |
+| `down` | the API service cannot be reached |
+
+The chat at http://127.0.0.1:8080/chat talks to the agent service. With
+`FAKE_API=1`, a word in the message picks the outcome:
+
+| Message contains | What happens |
+|---|---|
+| `prep` | the agent proposes a review meeting; Approve shows the outcome |
+| `fail` | the agent proposes one whose execution fails; Approve again retries |
+| `busy` | the agent is busy; wait about 30 seconds |
+| `stop` | the run ends on a limit with no answer |
+| anything else | the agent answers with no proposal |
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `API_BASE_URL` | `http://127.0.0.1:8000` | Where the API service runs |
+| `PRODUCT_API_KEY` | none, required unless `FAKE_API=1` | The API's key, sent as a Bearer token. It stays on the server and never reaches a page |
+| `AGENT_BASE_URL` | `http://127.0.0.1:8001` | Where the agent service runs |
+| `PUBLIC_ORIGIN` | none | The origin the browser uses, the same as the API's `PUBLIC_ORIGIN`. Sign-out refuses a POST from any other origin |
+| `SESSION_COOKIE` | `__Host-meeting_session` | The API's session cookie. On a loopback HTTP origin the API names it `meeting_session` |
+| `API_TIMEOUT_SECONDS` | `180` | How long to wait for one run: it makes several provider calls in a row |
+| `FAKE_API` | unset | `1` uses the built-in fake instead of the API |
+
+## Checks
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+```
+
+CI runs the same checks in `.github/workflows/interface.yml`.
+
+## The API it calls
+
+`POST /v1/review-meetings`, as in design §1.4. The interface displays what the
+API returns and decides nothing itself.
+
+* The form becomes `{"title", "start", "end", "agenda"}`. The date, times and time
+  zone become RFC 3339 times with that zone's offset on that day, and the agenda
+  is one item per non-blank line. The API checks every rule.
+* A run is `{"status", "run_id", "replayed", "steps": [{"name", "status"}], "issue",
+  "event", "agenda", "record"}`. The page says the meeting is ready only when
+  `status` is `completed`. A step status other than `ok`, `failed`, `unknown` or
+  `pending` is shown as Not sure, never as Done.
+* An error is `{"error": {"code", "message", "step", "retryable",
+  "may_have_applied"}, "run"}`. Try again appears only when `retryable` is true (or
+  for `run_in_progress`, after `Retry-After`), and sends the same form again, which
+  resumes the same run.
+
+`src/meeting_interface/models.py` and `api_client.py` are the only places to change
+if the shapes change.
+
+## The agent service it calls
+
+The chat and approval screens follow `product/docs/agent.md`. Approve sends the
+`proposal_hash` of the card the person saw, so an approval never covers changes
+they did not see; the agent service and the API check it. The interface never
+approves or executes anything itself. An outcome other than `succeeded` or `failed`
+is shown as Not sure, never as Done. Sign-in is not wired yet: until it is, the
+agent service answers 401 and the chat says to sign in.
+
+## Sign-in and sign-out
+
+The API runs Google sign-in (`/v1/auth/sign-in`, `/callback`) and sets the session
+cookie on the origin the interface and the API share. The interface:
+
+* reads that cookie and asks `GET /v1/auth/session` whom it belongs to, once per
+  request, so the page shows "Signed in as ..." or "Sign in with Google";
+* forwards it as `Authorization: Bearer <session>` to the agent service, so every
+  chat, approval and rejection acts for that person;
+* signs out with `POST /sign-out`: it refuses a request whose `Origin` is not
+  `PUBLIC_ORIGIN`, revokes the session through `POST /v1/auth/sign-out`, and clears
+  the cookie.
+
+A signed-out person sees no message box, and nothing is sent to the agent. The
+token never appears in a page or a log line. With `FAKE_API=1`, Sign in goes to
+`/dev/sign-in`, which signs in as `demo@example.com` without Google.
+
+## Connections
+
+`/connections` shows Google Calendar and Trello: connected as which account, needs
+attention (Reconnect), or not connected (Connect), plus Disconnect. Trello also needs a
+list for new cards (board, then list). It calls the API's `/v1/connections` routes with the
+session as a Bearer token. Connect sends the browser to the provider's consent page; the
+provider returns to the API's callback, which redirects back to `/connections`, or to
+`/connections?error=<code>` to show a reason. Every form checks the Origin, and the
+Content-Security-Policy's `form-action` allows Google's and Trello's consent pages.
+Storage needs no connection.
+
+## Layout
+
+```
+src/meeting_interface/
+  app.py         Routes and security headers; create_app(api) takes any ApiClient
+  api_client.py  ApiClient protocol and HttpApiClient; every failure becomes ApiError
+  models.py      What the API returns: RunResult, Run, Step, StepStatus
+  form.py        Form fields to the API body: RFC 3339 times with the zone's offset
+  messages.py    Step names, next-step text for each error code, and stop reasons
+  chat.py        Chat, approve and reject routes; meeting_time formatting
+  session.py     Who is signed in (middleware), sign-out, WebSettings
+  connections.py Connections page: connect, reconnect, disconnect, Trello list picker
+  connections_client.py, fake_connections.py   The API's /v1/connections routes, and a fake
+  auth_client.py, fake_auth.py   The API's /v1/auth routes, and a fake
+  agent_client.py, agent_models.py, fake_agent.py   The agent service's client, shapes and fake
+  fake_api.py    Scripted API for tests and FAKE_API=1
+  config.py      Environment settings
+  templates/     index.html (form), chat.html, partials/ (run, exchange, proposal, decision), base.html
+  static/        htmx.min.js (vendored), app.css
+tests/           One file per behavior: pages, form, outcomes, errors, safety, boundary, API client
+```

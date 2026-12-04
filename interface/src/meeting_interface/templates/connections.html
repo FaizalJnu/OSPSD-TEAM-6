@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Connections</h1>
+<p>Meeting Prep acts in your own Google Calendar and Trello, only with the access you grant here.
+Your documents are stored by Meeting Prep, so storage needs no connection.</p>
+
+{% if help %}
+<div class="error" role="alert">
+  <h2>{{ help.title }}</h2>
+  <p><strong>What to do:</strong> {{ help.next_step }}</p>
+</div>
+{% endif %}
+
+{% if not request.state.user %}
+<p class="error" role="alert">Sign in to connect your calendar and tracker. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+{% else %}
+{% for provider in providers %}
+{% set c = connections.get(provider) %}
+<article class="connection" data-provider="{{ provider }}" data-status="{{ c.status if c else 'not_connected' }}">
+  <h2>{{ labels[provider] }}</h2>
+  {% if c and c.status == "connected" %}
+  <p>Connected as <strong>{{ c.account }}</strong>.</p>
+  {% if c.expires_at %}<p class="note">Access lasts until {{ c.expires_at[:10] }}. Reconnect after that.</p>{% endif %}
+  {% elif c %}
+  <p><strong>Needs attention:</strong> access to {{ c.account }} expired or was revoked. Reconnect to keep using it.</p>
+  {% else %}
+  <p>Not connected.</p>
+  {% endif %}
+
+  {% if provider == "trello" and c and c.status == "connected" %}
+  {% if c.settings.list_id %}
+  <p>New cards go to the list <strong>{{ c.settings.list_name }}</strong>.</p>
+  {% else %}
+  <p><strong>Choose a list</strong> for new review cards before running a review.</p>
+  {% endif %}
+  <div id="trello-picker">
+    <button hx-get="/connections/trello/boards" hx-target="#trello-picker">{% if c.settings.list_id %}Change list{% else %}Choose a list{% endif %}</button>
+  </div>
+  {% endif %}
+
+  <div class="decision">
+    {% if not c or c.status != "connected" %}
+    <form action="/connections/{{ provider }}/connect" method="post"><button type="submit">{% if c %}Reconnect{% else %}Connect{% endif %}</button></form>
+    {% endif %}
+    {% if c %}
+    <form action="/connections/{{ provider }}/disconnect" method="post"><button type="submit">Disconnect</button></form>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+{% endif %}
+{% endblock %}

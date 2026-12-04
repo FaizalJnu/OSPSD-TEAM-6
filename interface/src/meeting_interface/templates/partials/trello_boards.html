@@ -1,0 +1,12 @@
+{% if help %}<p class="error" role="alert">{{ help.title }} {{ help.next_step }}</p>{% endif %}
+{% if boards %}
+<label>Board
+  <select name="board_id" hx-get="/connections/trello/lists" hx-target="#trello-lists" hx-trigger="change">
+    <option value="">Choose a board</option>
+    {% for board in boards %}<option value="{{ board.id }}">{{ board.name }}</option>{% endfor %}
+  </select>
+</label>
+<div id="trello-lists"></div>
+{% elif not help %}
+<p>No open boards were found in this Trello account. Create a board in Trello, then try again.</p>
+{% endif %}

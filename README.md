@@ -1,8 +1,54 @@
-# OSPSD-TEAM-6
+# Meeting Prep
 
-A self-hostable HTTP API for storing and retrieving files. It works with
-S3-compatible storage (tested on OCI Object Storage, AWS S3, and Google Cloud
-Storage), so switching providers only requires changing configuration.
+Meeting Prep gets your weekly or sprint review ready. Ask for the meeting in your
+own words. It reads your open Trello cards, your Google Calendar and your
+documents, then proposes the Trello card, the calendar event and the agenda it
+will create. Nothing is created until you approve.
+
+**Open it at https://dsm.packapunch.xyz.** It runs in your browser on Windows,
+macOS and Linux. There is nothing to download or install.
+
+[Getting started guide](interface/GETTING_STARTED.md) ·
+[What's new](CHANGELOG.md) ·
+[Releases](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases) ·
+[Report a problem](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/new/choose)
+
+## Get started
+
+1. Open https://dsm.packapunch.xyz and select **Sign in with Google**.
+2. Select **Connections**. Connect Google Calendar, then connect Trello and choose
+   the list where review cards should go.
+3. Select **Ask the agent** and describe the meeting, for example: "Prepare
+   Friday's sprint review at 3 pm from our open issues."
+4. Read the proposed changes, then select **Approve** or **Reject**.
+
+Google has not verified Meeting Prep yet, so when you connect Google Calendar,
+Google may say **Google hasn't verified this app**. Select **Advanced**, then the
+**Go to** link to continue. The [getting started guide](interface/GETTING_STARTED.md)
+covers every step and what to do when something goes wrong.
+
+## Install and run
+
+| What you want | Windows | macOS | Linux | How |
+| --- | --- | --- | --- | --- |
+| Use Meeting Prep | Yes | Yes | Yes | Open https://dsm.packapunch.xyz in a browser |
+| Run the storage service | With Docker Desktop | With Docker Desktop | With Docker | [Run it with Docker](#run-it-with-docker) |
+| Use the storage service as a Python library | Yes | Yes | Yes | [Add it to your project](#use-the-shared-documentstorage-adapter-in-another-service) |
+| Build from source | Yes | Yes | Yes | [Quick start from source](#quick-start-from-source-no-provider-needed) |
+
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
+
+## What's in this repository
+
+| Folder | What it is | Start here |
+| --- | --- | --- |
+| `product/` | Meeting Prep's API and agent services | [product/README.md](product/README.md) |
+| `interface/` | Meeting Prep's web pages | [interface/README.md](interface/README.md) |
+| `src/`, `tests/`, `docs/` | The storage service | [Storage service](#storage-service) below |
+| `deploy/` | How staging and production are deployed | [deploy/PRODUCT.md](deploy/PRODUCT.md), [deploy/README.md](deploy/README.md) |
+
+Meeting Prep's [design](product/docs/DESIGN.md) and
+[launch readiness record](product/docs/READINESS.md) are in `product/docs/`.
 
 ## Team Members
 
@@ -16,7 +62,39 @@ Team 6, OSPSD Fall 2026.
 | Darsh Shani | [@noobui-omen](https://github.com/noobui-omen) | ds8292 |
 | Prateek Saxena | [@prateeks99](https://github.com/prateeks99)| ps5838 |
 
-## Requirements
+## Storage service
+
+A self-hostable HTTP API for storing and retrieving files. It works with
+S3-compatible storage (tested on OCI Object Storage, AWS S3, and Google Cloud
+Storage), so switching providers only requires changing configuration. Meeting
+Prep keeps its documents with it. Other services can also use it as a Python
+library.
+
+### Run it with Docker
+
+The image `ghcr.io/faizaljnu/ospsd-team-6/storage` is public, so you need Docker
+but no account and no copy of this repository. The `main` tag follows the latest
+release.
+
+```bash
+docker run --rm -p 8000:8000 -e STORAGE_BACKEND=memory ghcr.io/faizaljnu/ospsd-team-6/storage:main
+```
+
+Then open http://127.0.0.1:8000/docs. The `memory` backend keeps files in RAM, so
+they are lost when the container stops. To use a real bucket, put the settings from
+[Connect a real provider](#connect-a-real-provider-oci-object-storage) in a `.env`
+file and replace `-e STORAGE_BACKEND=memory` with `--env-file .env`.
+
+The image is built for ARM64 only: Apple Silicon Macs and ARM servers. On an Intel
+or AMD computer, add `--platform linux/arm64` after `docker run`. Docker then runs
+it through emulation, which is slower. Docker Desktop includes the emulation; on
+Linux with Docker Engine,
+[install QEMU](https://docs.docker.com/build/building/multi-platform/#install-qemu-manually)
+first.
+
+### Requirements
+
+To run from source or use the Python library:
 
 * [uv](https://docs.astral.sh/uv/)
 * Python 3.12 or later. Development uses 3.13, pinned in `.python-version`;
@@ -29,10 +107,10 @@ exactly those versions into `.venv`. CI runs `uv sync --locked`, which fails if
 `pyproject.toml` and `uv.lock` disagree. To add or upgrade a dependency, use
 `uv add <package>` (or `uv add --dev <package>`) and commit both files.
 
-## Quick start (no provider needed)
+### Quick start from source (no provider needed)
 
 ```bash
-git clone git@github.com:FaizalJnu/OSPSD-TEAM-6.git && cd OSPSD-TEAM-6
+git clone https://github.com/FaizalJnu/OSPSD-TEAM-6.git && cd OSPSD-TEAM-6
 uv sync
 STORAGE_BACKEND=memory uv run uvicorn storage_service.main:create_app --factory --reload
 ```
@@ -41,7 +119,7 @@ Interactive API docs are available at http://127.0.0.1:8000/docs. The `memory`
 backend needs no credentials and keeps files in RAM, so they are lost when the
 server stops.
 
-## Connect a real provider (OCI Object Storage)
+### Connect a real provider (OCI Object Storage)
 
 1. Create a private bucket in the OCI Console under
    Storage > Object Storage > Buckets.
@@ -84,7 +162,7 @@ endpoint, region, and keys. See `.env.example` for all available settings, and
 [docs/PROVIDERS.md](docs/PROVIDERS.md) for what the team has verified on each
 provider.
 
-## Try it
+### Try it
 
 Example requests with curl, run from an empty folder while the server is running.
 Expected status codes are in the comments. The first lines create two small sample
@@ -126,7 +204,7 @@ del cat.jpg other.jpg back.jpg                                            & rem 
 
 Add `-i` to any command to show the status code and response headers.
 
-## API
+### API
 
 | Method | Path | Description |
 |---|---|---|
@@ -148,7 +226,7 @@ Metadata's complete contract and example are in
 [docs/API.md](docs/API.md#metadata); verification is recorded in
 [TESTING.md](TESTING.md#metadata).
 
-## Use the shared DocumentStorage adapter in another service
+### Use the shared DocumentStorage adapter in another service
 
 Other services can use our S3 implementation of the shared
 [`cloud-storage-api`](https://github.com/Dayana20/ospsd26-cloud-storage) 0.3.1
@@ -172,7 +250,7 @@ cloud-storage-api = { git = "https://github.com/Dayana20/ospsd26-cloud-storage",
 ```
 
 Pin a release tag. `v0.2.0` is the first release that includes this adapter
-builder (issue #99). The repository is private, so ask the team for read access.
+builder (issue #99).
 
 ```python
 from storage_service.wiring import document_storage_from_env
@@ -194,7 +272,7 @@ setting but never its value. Pass a mapping instead of using the environment:
 `document_storage_from_env({"STORAGE_BACKEND": "memory"})`. Operations raise the
 shared `cloud_storage_api.errors` types.
 
-## Tests
+### Tests
 
 ```bash
 uv run pytest                                        # fast tests: no network, no credentials
@@ -212,7 +290,7 @@ never run there. Run them yourself before a release.
 [TESTING.md](TESTING.md) explains how the provider tests are selected and cleaned
 up, the test layout and fixtures, and what each operation's tests check.
 
-## Clean up
+### Clean up
 
 * Stop the server with Ctrl+C. With the `memory` backend, this also deletes
   every stored file.
@@ -229,7 +307,7 @@ up, the test layout and fixtures, and what each operation's tests check.
   first.
 * `rm -rf .venv` removes the local environment. `uv sync` recreates it.
 
-## Design notes
+### Design notes
 
 * **Layers.** The layers, the provider boundary, and how the backend is wired in
   are explained in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -247,7 +325,7 @@ up, the test layout and fixtures, and what each operation's tests check.
   and ignores the type sent by the client. Downloads are served as attachments
   with `X-Content-Type-Options: nosniff`.
 
-## Known limitations
+### Known limitations
 
 * Ambiguous S3 HEAD misses require an extra bucket check and bucket-read
   permissions. See [Bucket checks](docs/API.md#bucket-checks) for error behavior
@@ -265,14 +343,6 @@ up, the test layout and fixtures, and what each operation's tests check.
 * Listings do not include content types, because the S3 list call does not
   return them.
 * Backups and redundancy are handled by the storage provider.
-
-## Meeting Prep product
-
-Our HW3 product combines document storage, Trello and Google Calendar to prepare
-a review meeting after the user approves the proposed changes. Start with the
-[user guide](interface/GETTING_STARTED.md) or the [product setup](product/README.md).
-The [readiness record](product/docs/READINESS.md) lists the measured results and
-the remaining launch checks.
 
 ## Contributing
 

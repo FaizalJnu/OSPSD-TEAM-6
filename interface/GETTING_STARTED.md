@@ -9,12 +9,12 @@ It is for student project leads who run a regular review meeting.
 
 ## 1. Sign in
 
-1. Open the link the team shared with you.
+1. Open https://dsm.packapunch.xyz in any browser. There is nothing to install.
 2. Select **Sign in with Google** at the top right, and choose your Google account.
 
-The app is still in Google's testing mode, so only accounts the team has added can sign
-in. If Google says the app is not verified or you are not allowed, send the email
-address you use with Google to the team and ask to be added.
+Any Google account can sign in. Google has not verified Meeting Prep yet, so Google may
+say **Google hasn't verified this app**. Select **Advanced**, then the **Go to** link to
+continue.
 
 Your sign-in lasts 8 hours. If the page shows **Sign in with Google** again, your
 session ended: sign in again. Nothing you prepared is lost.
@@ -41,8 +41,8 @@ New to Trello? Make the board and list first, then come back to step 3:
 
 To send cards somewhere else later, select **Choose a list** again.
 
-Google's testing mode applies here too: your Google account must be on the team's
-test-user list, and the Calendar connection expires after 7 days. Trello access lasts
+If Google says **Google hasn't verified this app** when you connect Calendar, select
+**Advanced**, then the **Go to** link, as when you signed in. Trello access lasts
 30 days. When a connection expires, its card says **Needs attention**: select **Reconnect**.
 
 ## 3. Ask the agent

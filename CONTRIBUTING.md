@@ -44,6 +44,10 @@ From here on, all work follows the process below.
   week's work to `main` for the instructors to review.
 * Each pull request has one purpose, links its issue with `Closes #12`, and
   completes the pull request template.
+* A pull request that changes what users or API clients see adds one line under
+  `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md): what changed, in the user's
+  words, with the PR number and author. Tests and internal changes go under
+  **Other changes**.
 * If any of the code was written with an AI assistant, say so in the pull
   request. The author must be able to explain every line.
 
@@ -108,8 +112,9 @@ issue. The release manager:
 
 1. Opens an issue named "Release vX.Y.Z", assigns themselves, and lists the
    pull requests going into the release.
-2. Opens a pull request into `dev` that bumps the version. It goes through
-   normal review.
+2. Opens a pull request into `dev` that bumps the version and renames
+   `## [Unreleased]` in `CHANGELOG.md` to the new version and date, with a fresh
+   empty `## [Unreleased]` above it. It goes through normal review.
 3. After the bump reaches `main` through a pull request from `dev`, confirms that
    CI passed on the `main` commit that will be tagged.
 4. Runs the real-provider tests: `uv run --env-file .env pytest -m provider`.
@@ -123,9 +128,9 @@ issue. The release manager:
    git push origin vX.Y.Z
    ```
 
-6. Creates a GitHub release from the tag (Releases > Draft a new release, then
-   **Generate release notes**). Adds any breaking changes, new known
-   limitations, and the result of the real-provider tests.
+6. Creates a GitHub release from the tag (Releases > Draft a new release). The
+   notes are that version's section of `CHANGELOG.md`, plus any new known
+   limitations and the result of the real-provider tests.
 7. Tells the team and closes the release issue.
 
 We submit graded work from a release tag whose CI checks have all passed.

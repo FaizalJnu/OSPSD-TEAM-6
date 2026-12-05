@@ -11,7 +11,7 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 - Debasmith Mandal (Team 6, whole design): reviewed.
 - Team 5 (Calendar implementation owner): reviewed, comments answered in 6.2.
 - Team 4 (Issue Tracker implementation owner): reviewed, comments answered in 6.2.
-- Dayana (Team 1, integration and contract-facing parts): requested.
+- Dayana (Team 1, integration and contract-facing parts): reviewed, comments answered in 6.2.
 - Team 6 teammates (the move into the repository and the Milestone 2 changes): Debasmith Mandal and Vikram Markali approved PR #139 (6.3).
 
 **Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging (Observed, 4); its live traces are still Planned.
@@ -47,7 +47,7 @@ Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teamma
 | Failures translated into the HW1 error model, naming the failed step | 1.4, 2.4, 3.1 | Implemented (#112, #119). Every failure in 3.1 except the one we accept has a controlled test in CI. |
 | Deployed through the HW2 pipeline | 4 | Deployed to staging (Observed): the first full pipeline deploy passed on December 2 (4.2). Production goes live with the first release merge to main (4.1). |
 | One test account per provider, credentials outside the repository | 2.4, 4.4 | Trello and Google Calendar test accounts exist, and their settings come from the environment, never the repository (Observed in the November 25 run). Deployed values are Portainer stack variables and GitHub secrets (4.4). |
-| Design reviewed by another team, comments answered | 6 | Reviewed by Debasmith (Team 6), Team 5 (Calendar) and Team 4 (Issue Tracker); their comments answered in 6.2. Dayana (Team 1) review requested |
+| Design reviewed by another team, comments answered | 6 | Reviewed by Debasmith (Team 6), Dayana (Team 1, Document Storage), Team 5 (Calendar) and Team 4 (Issue Tracker); their comments answered in 6.2. |
 
 # Overview
 
@@ -381,7 +381,7 @@ A request that finds the lease expired can therefore assume the first request's 
 - **What an expired lease never does:** a step still attempting after its lease belongs to a request that stopped (a crash, a redeploy, or a failed record write). Recovery searches for the tracker issue by its marker. The calendar step becomes unknown and is **never created again automatically**. An expired lease alone cannot make a second event. The timeout bound matters because an operator resolving an outcome_unknown run must not check the calendar while the first create may still be running.
 - **Alternative 1, caller-held state:** return the IDs and have the caller send them back to resume. Team 4's HW3 operation chose this. A caller that loses the response has to check the calendar by hand, and Team 3's review of Team 4 suggested a storage record instead (Reported).
 - **Alternative 2, a database on the VM** (SQLite, as Team 4's HW2 service uses for idempotency keys): it adds a stateful volume to back up and migrate. The storage record can be read and repaired through our own HTTP API.
-- **Alternative 3, a caller-supplied Idempotency-Key:** it would let a caller ask for two identical meetings on purpose. The cost is key retention rules, and a caller that forgets the key loses all protection. With our design, a caller who wants two meetings changes the title.
+- **Alternative 3, a caller-supplied Idempotency-Key:** it would let a caller ask for two identical meetings on purpose. The cost is key retention rules, and a caller that forgets the key loses all protection. With our design, a caller who wants two meetings changes the title. Dayana (Team 1) prefers a variant: a caller-supplied run ID, with the request hash kept to check that a retry matches it. Deferred (6.2, T1-2).
 - **Tradeoff:** a new run costs about 17 small S3 requests instead of 3, and a storage outage stops the operation before anything else is called. Our create checks, then puts, so two identical requests arriving within one round trip could both claim the run. We accept that for Milestone 1 by running one worker process with a per-run lock.
 - **Evidence:** our create's 409 on an existing key is covered by tests/test_upload.py and recorded OCI runs in TESTING.md. The check-then-put pattern is in storage/s3.py, and whether OCI honours a conditional write is open question 4.
 - **Revisit when:** OCI is shown to honour a conditional PutObject (If-None-Match: *). Then create closes the race and more than one worker is safe.
@@ -575,7 +575,7 @@ Milestone 1's work and its status on November 28. Milestone 2's work is tracked 
 
 | Work | Owner | Why this owner | Done when | Status |
 |---|---|---|---|---|
-| This design, its review, and the comment record | Faizal | Wrote the HW2 consolidated design; cross-team contact | Section 6 filled in, substantive comments answered | In progress: moved into the repository. Dayana's review is still requested |
+| This design, its review, and the comment record | Faizal | Wrote the HW2 consolidated design; cross-team contact | Section 6 filled in, substantive comments answered | Done: moved into the repository (PR #139). Dayana (Team 1), Team 4 and Team 5 reviewed, and their comments are answered in 6.2 |
 | Partner coordination and test accounts: Trello test user and list, Google Cloud project, test account and token; contract gaps filed with reproductions (1.5) | Faizal | Cross-team communication | Each provider's live test passes once; each gap has an issue link | Live tests passed on November 25 (TESTING.md). Team 5 fixed theirs (PR #65, merged November 29, cd9d509); Team 4 fixed theirs (PR #92). The two calendar-contract gaps and the tracker-interface gap are not filed yet |
 | product/ project, config, implementation registry, fakes | Faizal | Path mapping and service wiring in HW2 | uv sync --locked on 3.14; boundary and config tests pass | Done: #108 |
 | Alternate calendar implementation installed and registered (open question 11) | Faizal | Cross-team contact | test_config.py builds it; one live run against it | Not started |
@@ -592,14 +592,14 @@ Whole-design review and contract-facing review are recorded separately:
 | Scope | Reviewer | Where | Status |
 |---|---|---|---|
 | Whole design | Debasmith Mandal (Team 6) | Pull request that adds this file | Reviewed |
-| Integration design and contract-facing parts (sections 1 to 3) | Dayana (Team 1, Document Storage coordinator) | Same pull request, or a linked comment thread | Requested |
+| Integration design and contract-facing parts (sections 1 to 3) | Dayana (Team 1, Document Storage coordinator) | Review comments, recorded in 6.2 | Reviewed; comments answered |
 | Integration design, calendar-facing parts | Team 5 (owner of the Calendar implementation we use) | Review comments, recorded in 6.2 | Reviewed; comments answered |
 | Integration design, tracker-facing parts | Team 4 (owner of the Issue Tracker implementation we use) | Review comments, recorded in 6.2 | Reviewed; comments answered |
 | The move into the repository, and the Milestone 2 changes | Team 6: Darsh, Vikram, Prateek and Debasmith | PR #139, which added this file | Debasmith and Vikram approved (6.3) |
 
 ## 6.1 Questions for the reviewers
 
-For Dayana (Team 1):
+For Dayana (Team 1), answered in 6.2 (T1-1 to T1-4):
 
 1. The run record relies on DocumentStorage.create raising ConflictError for an existing path. Is that a guarantee the vertical will keep, and would Team 1's Dropbox implementation work as STORAGE_PROVIDER without changing the orchestrator?
 1. Is the run ID being the request hash the right identity, or would you, as a caller, rather send an explicit key?
@@ -623,6 +623,8 @@ Each substantive comment gets a response here: changed (with the section), accep
 
 Team 4 reviewed the current draft, so the section numbers in their comments match. Where a response changes code that is not yet written, the status names the owner and the date.
 
+Dayana (Team 1) answered the four questions in 6.1. Her first answer covers questions 1 and 2, so it is recorded as T1-1 and T1-2.
+
 | # | Reviewer | Comment | Response | Status |
 |---|---|---|---|---|
 | T5-1 | Team 5 | Title length (open question 1): the package sets no limit; it only trims spaces. 120 characters plus the marker are fine on Team 5's side. | Accepted. Removed the title-length gap from 1.5 and closed open question 1. Step 0 already trims the title, so the event's title is the one we send. | Closed |
@@ -639,6 +641,10 @@ Team 4 reviewed the current draft, so the section numbers in their comments matc
 | T4-6 | Team 4 | The setting names are right, so "to be confirmed" can go. The Trello token expires too: Team 4's README authorize URL uses expiration=30days, and 4.4 only has a renewal procedure for the 7-day Google token. Either generate a never-expiring token for the dedicated test account and revoke it at teardown (the teardown in deploy/PRODUCT.md already plans that), or add a Trello renewal step before each demo and grading window. | Changed (4.4, open question 2). Removed "to be confirmed" from the Trello settings in 4.4. The test user's token uses expiration=30days and was created on November 23, so it expires on December 23. That is after Demo Day (December 9) and the latest final release (December 16), so no renewal falls inside the course. If teardown (deploy/PRODUCT.md) misses the token, it lapses on its own a week later. 4.4 records the expiry date. A token created again before a grading window would need the same check. | Closed |
 | T4-7 | Team 4 | Minor: list_issues fetches the whole Trello list and then cuts it, so readiness's list_issues(limit=1) still downloads every card. Fine on a test list. The package's ping() is lighter, but it isn't in the contract, so it would need the same feature-detect-and-fall-back as T4-1. | Accepted as is. Readiness makes one Trello request either way; only the response size differs. The test list stays small, because the smoke check deletes the cards it creates (4.3). Calling list_issues keeps readiness on a contract method, so it behaves the same for every tracker implementation. We will revisit if the test list grows past a few hundred cards. | Closed |
 | T4-8 | Team 4 | "Team 4 chose this" (2.2, Alternative 1) may be out of date. Team 4's issue service doesn't rely on caller-held state for creates: app/idempotency.py stores a creation token and recovers lost creates with find_tagged_issue before creating again. Re-check against the current repository before citing it. | Accepted as is, with the wording clarified (2.2). The sentence refers to Team 4's HW3 operation, not their HW2 issue service. Their product/docs/DESIGN.md (decision "Caller-held state", unchanged since commit d18a415 on November 18, checked November 23) says the service stores nothing and the caller sends plan and created back as replay. That decision lists the issue service's server-side Idempotency-Key as the alternative it didn't take. 2.2 now reads "Team 4's HW3 operation chose this". Alternative 2 already credits the HW2 service's SQLite store for idempotency keys. | Closed |
+| T1-1 | Dayana (Team 1) | Create on an existing path (question 1): "In our repo, Dropbox upload prevents overwrites and raises FileConflictError for an existing path." | Accepted. The run record (2.2) needs exactly this: a create that refuses an existing path, so a retry finds its run and resumes. Our storage adapter catches the contract's ConflictError (cloud-storage-api 0.3.1), and any other exception from an implementation becomes internal_error (1.5, error translation). The Dropbox implementation therefore works as STORAGE_PROVIDER without an orchestrator change only if FileConflictError is the contract's ConflictError or a subclass of it. If it is not, a retry stops with internal_error instead of resuming the run. | Open: confirm the class with Dayana before we list Dropbox as a storage swap. Owner Faizal, December 9 |
+| T1-2 | Dayana (Team 1) | Run identity (question 2): "We'd prefer an explicit caller-supplied run ID, using the request hash to verify retries match." | Deferred. This is Alternative 3 in 2.2 with a check added: the caller names the run, and the stored request hash rejects a retry that reuses the ID with a different body. It answers the first cost we gave for Alternative 3, because a caller could then ask for two identical meetings on purpose. Making the ID required would also answer the second, a caller that forgets the key and loses all protection. It changes the operation's request contract and the run-record paths, so we do not change it during launch week, and the run ID stays the hash of the normalized request. The background-run extension needs the same rule (a key scoped to the user, and reuse with different arguments rejected), so we revisit it there. | Deferred. Owner Faizal, December 9 |
+| T1-3 | Dayana (Team 1) | Error codes (question 3: does reporting every vertical in the storage vertical's codes, 2.4, lose anything a caller needs?): "Nope." | Accepted as is. 2.4 is unchanged. | Closed |
+| T1-4 | Dayana (Team 1) | Missing failure cases (question 4: is anything in 3.1 missing a case you would hit?): "N/A." | No change to 3.1. | Closed |
 
 ## 6.3 Team design review: PR #139
 
@@ -885,6 +891,14 @@ Before execution, the API reloads the stored proposal and approval and checks th
 | Instructions planted in retrieved content | The agent treats tool output as untrusted and the API requires stored approval | The planted instruction causes zero writes; a legitimate approved request executes. |
 
 Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging evidence remains pending.
+
+# Revision notes, 2026-12-02, Team 1 review
+
+Recorded Dayana's (Team 1) review of the integration design and contract-facing parts:
+
+- Added her answers and our responses to 6.2 (T1-1 to T1-4). Marked her review as done in the header, the Milestone 1 status table, the work plan and section 6.
+- 2.2, Alternative 3: noted her preferred variant, a caller-supplied run ID checked against the request hash. Deferred (T1-2).
+- Open follow-up: confirm that Team 1's FileConflictError is the contract's ConflictError; otherwise the Dropbox implementation cannot replace ours without a change (T1-1).
 
 # Revision notes, 2026-12-02
 

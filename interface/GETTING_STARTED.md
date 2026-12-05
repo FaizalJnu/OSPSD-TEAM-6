@@ -32,6 +32,15 @@ no connection.
 3. Under **Trello**, select **Connect** and allow access. Then select **Choose a list**,
    pick the board and the list where review cards should go, and select **Use this list**.
 
+New to Trello? Make the board and list first, then come back to step 3:
+
+1. Sign in at [trello.com](https://trello.com) with the account you will connect.
+2. Select **Create**, then **Create board**. Name it, for example "Team reviews".
+3. On the board, select **Add a list** and name it, for example "Review meetings".
+4. Back on **Connections**, select **Choose a list** and pick that board and list.
+
+To send cards somewhere else later, select **Choose a list** again.
+
 If Google says **Google hasn't verified this app** when you connect Calendar, select
 **Advanced**, then the **Go to** link, as when you signed in. Trello access lasts
 30 days. When a connection expires, its card says **Needs attention**: select **Reconnect**.
@@ -47,6 +56,10 @@ If Google says **Google hasn't verified this app** when you connect Calendar, se
 While it works, the page says **Working**. This can take up to a minute.
 
 If the agent needs something, such as which day you mean, it asks. Answer in the same box.
+
+You can leave the chat, for example to check **Connections**, and come back: the
+conversation and any proposal waiting for you are still there. Select **New conversation**
+to start over.
 
 ## 4. Check the proposal, then approve or reject it
 
@@ -74,6 +87,12 @@ After you approve, the card shows each change:
 | **Done** | It was created. |
 | **Failed** | It was not created. |
 | **Not sure** | It may have been created. Check your tracker and calendar before asking again. |
+
+When it is done, the card links to the Trello card, to that day in Google Calendar, and to
+the agenda. Select **Read the agenda** to see the document Meeting Prep stored.
+
+If the agent asks you to approve but no **Approve** button appears, nothing is waiting
+for approval. Ask it to propose the meeting again, or select **New conversation**.
 
 ## 6. If something goes wrong
 

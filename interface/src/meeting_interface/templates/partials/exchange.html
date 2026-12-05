@@ -13,6 +13,9 @@
 </div>
 {% elif reply.text %}
 <div class="message agent"><span class="who">Agent</span><p>{{ reply.text }}</p></div>
+{% if not reply.proposal and asks_for_approval(reply.text) %}
+<p class="note" role="status">Nothing is waiting for your approval. Ask the agent to propose the meeting again, or start a new conversation.</p>
+{% endif %}
 {% else %}
 <div class="error" role="alert">
   <h2>The agent stopped without an answer.</h2>

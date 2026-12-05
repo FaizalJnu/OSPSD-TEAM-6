@@ -8,11 +8,18 @@ Nothing is created until you approve.</p>
 {% if not request.state.user %}
 <p class="error" role="alert">Sign in to ask the agent. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
 {% else %}
-<section id="messages" class="messages" aria-live="polite"></section>
+<section id="messages" class="messages" aria-live="polite">
+{% if conversation %}
+  {% for line in conversation.messages %}
+  <div class="message {{ 'user' if line.role == 'user' else 'agent' }}"><span class="who">{{ 'You' if line.role == 'user' else 'Agent' }}</span><p>{{ line.content }}</p></div>
+  {% endfor %}
+  {% if conversation.pending_proposal %}{% with proposal = conversation.pending_proposal %}{% include "partials/proposal.html" %}{% endwith %}{% endif %}
+{% endif %}
+</section>
 
 <form id="chat-form" hx-post="/chat/messages" hx-target="#messages" hx-swap="beforeend"
       hx-indicator="#thinking" hx-disabled-elt="find button">
-  <input type="hidden" id="conversation-id" name="conversation_id" value="">
+  <input type="hidden" id="conversation-id" name="conversation_id" value="{{ conversation.id if conversation else '' }}">
   <label>Time zone
     <select name="time_zone">
       {% for zone in time_zones %}
@@ -23,6 +30,10 @@ Nothing is created until you approve.</p>
   <label>Message <textarea name="text" rows="3" maxlength="4000" required></textarea></label>
   <button type="submit">Send</button>
 </form>
+
+{% if conversation %}
+<form method="post" action="/chat/new"><button type="submit">New conversation</button></form>
+{% endif %}
 
 <p id="thinking" class="htmx-indicator" role="status">
   Working: the agent is reading your issues, calendar and documents. This can take up to a minute.

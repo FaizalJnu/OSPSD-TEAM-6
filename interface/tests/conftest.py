@@ -6,6 +6,7 @@ from meeting_interface.fake_agent import FakeAgentClient
 from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
+from meeting_interface.fake_documents import FakeDocumentsClient
 
 ORIGIN = "http://testserver"
 # Tests run over plain HTTP, where browsers refuse __Host- cookies, so they use
@@ -35,14 +36,20 @@ def fake_connections() -> FakeConnectionsClient:
 
 
 @pytest.fixture
+def fake_documents() -> FakeDocumentsClient:
+    return FakeDocumentsClient()
+
+
+@pytest.fixture
 def app(
     fake_api: FakeApiClient,
     fake_agent: FakeAgentClient,
     fake_auth: FakeAuthClient,
     fake_connections: FakeConnectionsClient,
+    fake_documents: FakeDocumentsClient,
 ):
     web = WebSettings(session_cookie=SESSION_COOKIE, public_origin=ORIGIN)
-    return create_app(fake_api, fake_agent, fake_auth, web, fake_connections)
+    return create_app(fake_api, fake_agent, fake_auth, web, fake_connections, fake_documents)
 
 
 @pytest.fixture

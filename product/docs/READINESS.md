@@ -172,11 +172,11 @@ loss after navigation, missing artifact links and a confusing repeated-request
 reply. A guide-only human usability run is not established by that evidence.
 The outside-user signup and return visit also remain pending.
 
-Darsh has supplied written discovery answers from Shini Agarwal, Team 1, including
-role/tool clarifications dated December 2. She owns backend/database work in a
-team with rotating coordination. The notes are ready
-for Vikram's discovery editing; this does not establish an observed workflow or an
-outside-user product test. [DISCOVERY.md](DISCOVERY.md) still awaits that entry.
+Darsh's discovery submission is complete and recorded in
+[Conversation 1: Shini Agarwal, Team 1](DISCOVERY.md#conversation-1-shini-agarwal-team-1).
+It includes her written replies and role/tool clarifications received December 2.
+She owns backend/database work in a team with rotating coordination. These notes
+are written feedback, not an observed workflow or outside-user product test.
 
 ## Owner-supplied operations evidence
 

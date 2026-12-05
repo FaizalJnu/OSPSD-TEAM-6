@@ -17,8 +17,16 @@ and author.
 
 ## [Unreleased]
 
-Planned as 0.3.0, the first release of Meeting Prep (HW3 Milestone 2). It is
-tagged once it reaches `main` through [#181].
+### Documentation
+
+- This changelog, and a README that starts with how to use Meeting Prep. The
+  getting-started page now says that any Google account can sign in, and what to
+  do when Google warns that the app is not verified. [#191] (@FaizalJnu)
+
+## [0.3.0] - 2026-12-04
+
+The first release of Meeting Prep (HW3 Milestone 2), merged to `main` through
+[#181] (@noobui-omen).
 
 ### Meeting Prep
 
@@ -43,6 +51,11 @@ tagged once it reaches `main` through [#181].
   encrypted in our database. [#136] (@FaizalJnu)
 - **Getting started guide** for new users, from sign-in to disconnecting.
   [#130], [#164] (@prateeks99)
+- **The chat keeps your conversation.** Leave the chat and come back to the
+  conversation and any proposal still waiting for approval. A finished proposal
+  links its Trello card, that day in Google Calendar, and the agenda, which opens
+  in the app. The guide explains how to make a Trello board and list. [#189]
+  (@prateeks99)
 - **Kill switch.** The team can pause new agent runs and every write to your
   accounts without restarting anything. Reading, sign-in and earlier results keep
   working, and the pages say that new requests are paused. [#145] (@Vikram739),
@@ -101,6 +114,8 @@ Found on staging or reported by other teams before this release.
 - Controlled failure and recovery record [#167] (@prateeks99).
 - Launch readiness record [#175], [#180], [#186] (@noobui-omen); runbook [#187]
   (@specsnerd007).
+- Privacy policy, linked from Google's sign-in screen [#184]; Team 1's design
+  review recorded in the design document [#185] (@FaizalJnu).
 
 ### Other changes
 
@@ -232,7 +247,8 @@ list the known gaps that 0.1.0 fixed.
 - Test foundation [#3] and team workflow docs [#6] (@FaizalJnu). A controllable
   storage fake for tests [#18] and the architecture document [#20] (@Vikram739).
 
-[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.2.0...dev
+[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.3.0...dev
+[0.3.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0-rc.1...v0.1.0
 [0.1.0-rc.1]: https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.1.0-rc.1
@@ -329,5 +345,9 @@ list the known gaps that 0.1.0 fixed.
 [#179]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/179
 [#180]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/180
 [#181]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181
+[#184]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/184
+[#185]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/185
 [#186]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/186
 [#187]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/187
+[#189]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/189
+[#191]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/191

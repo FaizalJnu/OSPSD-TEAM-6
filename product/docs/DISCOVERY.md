@@ -1,6 +1,6 @@
 # Meeting Prep: discovery notes
 
-Team 6. Linked from the [product brief](BRIEF.md). Last updated 2026-12-02.
+Team 6. Linked from the [product brief](BRIEF.md). Last updated 2026-12-05.
 
 Each note separates three things: what the person **said** (quoted where we can), what
 we **observed**, and what we **assume**. A feature someone asked for is recorded as a
@@ -21,12 +21,37 @@ Questions we asked:
 
 ## Conversations
 
-One conversation per team member. Conversations 1 to 3 are slots for Darsh, Debasmith
-and Prateek, added in this same pull request.
+One conversation per team member. Conversation 1 is Darsh's; conversations 2 and 3 are
+slots for Debasmith and Prateek.
 
-## Conversation 1: from Darsh
+## Conversation 1: Shini Agarwal, Team 1
 
-**Pending: added when the notes arrive (owner Vikram, Dec 3).**
+Shini Agarwal, Team 1. Written replies, Dec 2, 2026. Notes by Darsh.
+
+Role: backend API and database developer. She reviews PRs and set up the team's GitHub
+tracker. Her team has no fixed lead; coordination rotates.
+
+### What she told us (her words)
+1. How she prepares for a review:
+"I start with our notes and docs to remember what we decided: the design doc and runbooks in our GitHub repo, and shared drafts in Google Docs. Then I open the GitHub Projects board and recent pull requests to see what's done and what's open. Then I scroll the WhatsApp group chat to check when we're meeting and what changed since the last update. Finally I copy the important bits into one summary."
+
+2. What takes longest or goes wrong:
+"Collecting everything from different places and copying it into one summary takes the longest. Once I presented a task based on old information: the notes said one thing, but the board had already changed."
+
+3. Where their work lives:
+"Issues and pull requests are on GitHub (a GitHub Projects board), notes are markdown files in our repo plus Google Docs, and meetings are agreed in our WhatsApp group chat rather than with calendar invites. A lot of the real status is also only in the group chat, which makes it harder."
+
+4. Product assumption test (approve first, or done for you):
+"I'd want to approve first, at least for anything that creates or changes things other people see (issues, meeting invites). A wrong meeting invite or a duplicate issue is annoying to undo, and I'd want to check the agenda before others see it. For drafts only, it could just do it."
+
+### What we saw
+Nothing beyond her written answers. Darsh did not observe her workflow.
+
+### What we assume
+- Consolidating current information across tools is a problem she described.
+- She wants approval before changes others see.
+- Her team uses GitHub and WhatsApp, so these answers do not establish demand for our
+  Trello and Google Calendar integrations.
 
 ## Conversation 2: from Debasmith
 
@@ -62,24 +87,34 @@ Nothing beyond his written answers.
 
 ## What we learned
 
-Based on one conversation so far (Conversation 4). We revisit each point when
-conversations 1 to 3 are in.
+Based on two conversations so far (Conversations 1 and 4). We revisit each point when
+conversations 2 and 3 are in.
 
 * **Is this only our team's problem?** Shreyas (Team 4) prepares his team's project
   review too. He used GitHub issues, the team's WhatsApp group, a shared Google Doc and
   Google Calendar. His team tracks issues on GitHub, not Trello, and "not everything
-  makes it there."
+  makes it there." Shini (Team 1) prepares from her repo's docs, Google Docs, a GitHub
+  Projects board, pull requests and the WhatsApp group, and copies "the important bits
+  into one summary." Neither team tracks work in Trello or Google Calendar; both use
+  GitHub and WhatsApp. Team 4 sends Google Calendar invites, while Team 1 agrees
+  meetings in the group chat "rather than with calendar invites."
 * **The underlying need:** getting the team's current status, the agenda and the
   invite into one place, linked to each other, without chasing each teammate or
   checking several tools. He spent longest on "Chasing people", and forgetting "to put
-  the doc link in the invite" cost the first ten minutes of the meeting.
+  the doc link in the invite" cost the first ten minutes of the meeting. Shini spends
+  longest "Collecting everything from different places and copying it into one
+  summary", and once presented a task from notes that no longer matched the board.
 * **What surprised us:** his team tracks issues on GitHub, not Trello, even though Team 4
   builds the Trello package we use. The tracker shows only part of the work ("Half our
   work never gets linked to an issue"), and "most decisions end up getting made" in
   WhatsApp, which the product does not read. In the brief we changed assumption 3 (our
   users use Trello) to "not confirmed". On approval he confirmed what the product
-  already does: one approval for the whole proposal, not one per change.
+  already does: one approval for the whole proposal, not one per change. Both say
+  "a lot of the real status" or "most decisions" live in WhatsApp, not in a tracker.
+  Both are fine with drafts done for them, and want approval only for changes others
+  see.
 * **Who this is not for:** the brief already rules out teams on GitHub Issues, so the
   first version does not fit Team 4 as it works today. It is also not for someone who
   wants changes made without seeing them first, at least at the start: "I'd want to
-  see it first, at least in the beginning."
+  see it first, at least in the beginning." Team 1 also does not use calendar invites
+  for its meetings.

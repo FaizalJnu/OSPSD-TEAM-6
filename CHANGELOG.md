@@ -22,6 +22,10 @@ and author.
 - This changelog, and a README that starts with how to use Meeting Prep. The
   getting-started page now says that any Google account can sign in, and what to
   do when Google warns that the app is not verified. [#191] (@FaizalJnu)
+- The second discovery conversation (Shini Agarwal, Team 1) in the discovery notes,
+  and the product brief updated from both conversations: a new evidence quote, the
+  approval test result, and the finding that neither team tracks work in Trello or
+  Google Calendar. [#195] (@Vikram739)
 
 ## [0.3.0] - 2026-12-04
 
@@ -351,3 +355,4 @@ list the known gaps that 0.1.0 fixed.
 [#187]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/187
 [#189]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/189
 [#191]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/191
+[#195]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/195

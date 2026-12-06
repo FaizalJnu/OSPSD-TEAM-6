@@ -17,6 +17,16 @@ and author.
 
 ## [Unreleased]
 
+### Meeting Prep
+
+#### Fixed
+
+- **The agent asks for approval only when there is something to approve.** A reply
+  that asked for approval without a proposal showed no approval button. Such a reply
+  is now replaced with one that says no proposal was made. Repeating a meeting that
+  was already created makes no new proposal: the reply says it is done and shows
+  its stored outcome. [#199] (@Vikram739)
+
 ### Documentation
 
 - This changelog, and a README that starts with how to use Meeting Prep. The
@@ -356,3 +366,4 @@ list the known gaps that 0.1.0 fixed.
 [#189]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/189
 [#191]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/191
 [#195]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/195
+[#199]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/199

@@ -49,6 +49,10 @@ and author.
   and the product brief updated from both conversations: a new evidence quote, the
   approval test result, and the finding that neither team tracks work in Trello or
   Google Calendar. [#195] (@Vikram739)
+- The design for running the agent in the background (extra credit): a job per
+  request that ends with a pending proposal the user approves later, the worker,
+  the job routes, the recovery cases and the evaluation plan. Planned, design only.
+  [#207] (@Vikram739)
 
 ## [0.3.0] - 2026-12-04
 
@@ -380,5 +384,6 @@ list the known gaps that 0.1.0 fixed.
 [#191]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/191
 [#195]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/195
 [#199]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/199
+[#207]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/207
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212

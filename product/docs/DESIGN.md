@@ -892,6 +892,193 @@ Before execution, the API reloads the stored proposal and approval and checks th
 
 Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging evidence remains pending.
 
+# 12. Running the agent in the background (Planned, extra credit, issue #207)
+
+Owner: Vikram. Status: Planned. This is the design only; nothing in this section is built yet. Darsh reviews 12.5 (approval and permission recheck). Prateek builds the job page against 12.4.
+
+## 12.1 Scope
+
+A signed-in user submits a request such as "prepare my next review", closes the interface, and comes back later. By then the agent has read their issues, events and documents, and the job ends with a **pending proposal**. The user approves it as they do today (8.6), and the API creates the tracker card, the calendar event and the agenda document.
+
+In scope:
+
+- One agent run per job, the same run as a chat message (8.4): same tools, same limits, same prompt version.
+- A job page: submit, status, list and cancel (12.4).
+- Recovery from a duplicate submission, a worker restart, a stale or unauthorized approval, a provider timeout after it accepted a write, and the per-user limits and cancellation (12.6).
+
+Out of scope:
+
+- **Writing without the user.** A job never approves or executes anything. Every provider write still needs the user's approval in a signed-in session. The brief's "a background agent that works without the user present" stays a Won't for writes; only the reads and the proposal move to the background.
+- **Multi-turn jobs.** If the model asks a question, the job ends with that question (status `needs_input`) and the user answers in the job's conversation, in the chat.
+- **Schedules.** A job runs once, when submitted. "Every Thursday" is not supported.
+- **Notifications.** No email or push when a job ends; the job page shows it.
+- **More than one worker process** (12.3).
+
+## 12.2 Data: agent_jobs (migration 0007)
+
+One new table, `agent_jobs`, in migration `0007_add_agent_jobs.py`. Like every agent table (8.7), each row carries the user ID and every query filters by it.
+
+| Column | Type | Meaning |
+|---|---|---|
+| id | 32 hex characters | The job ID, from new_id() |
+| user_id | FK users.id, not null | The signed-in user who submitted it |
+| idempotency_key | text, 1 to 64 characters, not null | Sent by the job page with each submit (12.4) |
+| request_hash | 64 hex characters | SHA-256 of the canonical JSON of the request text and time zone, to tell a repeated submit from a different one with the same key |
+| request_text | text, at most 4,000 characters (MESSAGE_CHARACTERS) | What the user asked. It is user data, so it is never copied into agent_runs (8.7) |
+| time_zone | text | IANA name, validated like a conversation's (8.4) |
+| status | text | queued, running, proposed, needs_input, failed, cancelled (12.4) |
+| conversation_id | FK conversations.id, nullable | The conversation the job runs in, created when the job is first claimed |
+| proposal_id | FK proposals.id, nullable | The pending proposal the job ended with |
+| run_id | text, nullable | The agent_runs row of the last attempt |
+| error_code, error_message | text, nullable | A stable code and a message safe to show, as AgentError (8.4) |
+| cancel_requested | boolean, default false | Set by cancel; the worker checks it (12.7) |
+| attempts | integer, default 0 | Claims so far; at most 3 (12.3) |
+| lease_owner | text, nullable | The worker that holds the job, a random ID per process start |
+| lease_until | timestamp, nullable | The lease expiry (12.3) |
+| created_at, started_at, finished_at, updated_at | timestamps | From the service's clock, UTC |
+
+Constraints and indexes:
+
+- Unique (user_id, idempotency_key): a duplicate submit cannot make a second job, also when two arrive at once.
+- Index (status, lease_until), for the worker's claim.
+- Index (user_id, created_at), for the list route and the per-user limits.
+
+The migration only adds the table, so the downgrade drops it and nothing else changes. The `migrate` container runs it before the api and agent containers start, as for 0001 to 0006.
+
+## 12.3 The worker
+
+**Where it runs: inside the agent container, as one asyncio task in the agent service's process, started and stopped with the FastAPI app's lifespan.** Not a new container, for three reasons:
+
+- The shared Groq budget is per process (8.11): in-flight reservations and Groq's last count are kept in memory (agent/budget.py). A second process would not see the chat's reservations, and together they could pass Groq's 8,000 tokens per minute. In the same process, a job and a chat message reserve from the same TokenBudget.
+- The per-conversation locks (AgentService._lock) are also in memory. A job and a chat message in the same conversation must not run at once.
+- The agent container already holds the model key (GROQ_API_KEY), the API URL and the HttpApiClient. A new container would copy those settings and add one more service to the stack and the deploy.
+
+The cost: a crash or redeploy of the agent container stops the chat and the jobs together, and a job's model run competes with chat for the same one run per minute. We revisit this when we run more than one agent process; then the budget and the locks move to the database first.
+
+**Claiming a job.** Every 5 seconds, and right after a submit in the same process, the worker tries one conditional update:
+
+1. Pick the oldest job with status queued, or status running with lease_until in the past, and attempts below 3.
+2. `UPDATE agent_jobs SET status='running', lease_owner=:me, lease_until=:now+120s, attempts=attempts+1, started_at=coalesce(started_at,:now) WHERE id=:id AND (the same condition)`. If the row count is not 1, another claim won; the worker picks again.
+
+This works on SQLite in tests and on PostgreSQL on staging, with no row locks held across the run. The 120-second lease is longer than a run's 60-second limit (8.4) plus the reads. The worker renews it before each model and tool call (the loop's cancel check), and gives up a job whose renewal fails (another worker reclaimed it).
+
+**Surviving a restart.** Nothing about a running job lives only in memory:
+
+- A job whose worker died stays running until its lease expires, then is claimed again, and attempts goes up.
+- If a pending proposal already exists in the job's conversation from the earlier attempt, the job ends as proposed with that proposal, without calling the model again. A restart never makes a second proposal.
+- If the earlier attempt's run already finished without a proposal (its messages are saved), the job ends as needs_input with that reply, also without calling the model again.
+- A running job its user cancelled, whose worker died, is marked cancelled when its lease runs out; it is not claimed again.
+- Otherwise the run starts again in the same conversation. The tokens of the lost attempt are already counted in agent_runs if it finished a model call.
+- After 3 attempts the job ends as failed with error_code worker_lost.
+
+**How many at once: one job at a time.** Groq's free tier fits one scenario-1 run per minute (4,212 to 4,486 tokens per run, 7,000 planned per minute; 8.3 and docs/assumption-groq-budget.md). The worker starts a job only when the shared budget says a run fits now (TokenBudget.retry_after is None) **and** no chat run is in flight. Otherwise it waits and tries again. Chat goes first only before a job starts: while a job runs, a chat message can get 429 busy for up to about 60 seconds (one run's limit), because both reserve the shared token budget and Groq's 8,000 tokens per minute cannot fit two runs of up to 6,000 tokens each. At one run per minute, ten queued jobs take about ten minutes.
+
+## 12.4 Routes
+
+On the agent service, beside /v1/conversations and /v1/proposals (8.6). The acting user comes only from the signed-in session, and another user's job ID is 404 like an unknown one. Prateek's job page calls them through the interface's agent client, as the chat does.
+
+**POST /v1/jobs**, with header `Idempotency-Key` (1 to 64 characters; the page creates one per submit):
+
+```json
+{"text": "Prepare my next sprint review from my open issues.", "time_zone": "America/New_York"}
+```
+
+- 202 with the job, for a new submit.
+- 200 with the existing job, for the same key and the same request (a double click or a retried submit).
+- 409 idempotency_conflict, for the same key with a different request.
+- 400 invalid_request (missing key, empty or long text, unknown time zone), 429 job_limit (12.7), 503 writes_paused.
+
+**GET /v1/jobs/{id}**: 200 with the job.
+
+**GET /v1/jobs?status=&limit=&cursor=**: 200 with `{"jobs": [job, ...], "next_cursor": "..." | null}`, newest first, limit 1 to 50 (default 20).
+
+**POST /v1/jobs/{id}/cancel**: 200 with the job. A queued job becomes cancelled at once; a running job is cancelled at its next step (12.7). Cancelling a finished job returns it unchanged.
+
+The job, in every response:
+
+```json
+{
+  "id": "…32 hex…",
+  "status": "queued | running | proposed | needs_input | failed | cancelled",
+  "text": "Prepare my next sprint review from my open issues.",
+  "time_zone": "America/New_York",
+  "conversation_id": "…" ,
+  "proposal": {"id": "…", "proposal_hash": "…", "status": "pending"},
+  "reply": "Here is the Sprint 14 review…",
+  "error": {"code": "…", "message": "…"},
+  "attempts": 1,
+  "created_at": "2026-12-05T21:00:00+00:00",
+  "started_at": "…",
+  "finished_at": "…"
+}
+```
+
+conversation_id, proposal, reply and error are null until they apply. proposal.status is read from the proposals table on every response, so a job page shows executed, rejected or superseded once that happens. The page links to the conversation to approve, reject or answer a question: approval uses the existing POST /v1/proposals/{id}/approve (8.6), never a job route.
+
+## 12.5 Approval and permissions (Darsh reviews)
+
+**The job ends at a pending proposal. Nothing about approval or execution changes.**
+
+- The worker's run uses meeting_tools as today: the three reads and propose_review_meeting, which only stores a pending proposal (8.5). No tool can approve or execute.
+- Approval needs the user signed in: POST /v1/proposals/{id}/approve with the proposal's current hash, as today. A job has no route that approves.
+- Execute rechecks, as today (8.6, 11.3): the API reloads the proposal and approval, checks the session's user, the proposal hash, the approval ID and the exact actions, refuses while writes are paused, and builds the user's providers from their own connections at that moment. An expired session is 401; a disconnected tracker or calendar is 503 with the reconnect hint. A job submitted yesterday is executed with today's permissions.
+
+**Reading without the user's session.** Today the agent's reads go through the user API with the signed-in user's session token (http_api.py), and that session exists only while the user is in the chat. A job outlives it. The design adds a **job read grant**:
+
+- The token is `HMAC-SHA256(JOB_GRANT_KEY, job_id + ":" + user_id + ":" + attempts)`, computed by the worker when it claims the job. Nothing secret is stored in the database. JOB_GRANT_KEY is a new Portainer variable, set on the api and agent containers only. It is optional in the stack, so a deploy without it still starts: the worker then does not start and logs why, the user API refuses every grant, and jobs stay queued until they expire.
+- The user API accepts it as a Bearer token **only** on the three GET reads (/v1/issues/open, /v1/calendar/upcoming, /v1/documents). It recomputes the HMAC from the job row and accepts it only while that job is running, under that attempt, with an unexpired lease, for that user. execute, sign-in, connections and every other route refuse it with 401.
+- So a grant cannot write, cannot outlive its job's run, and cannot read another user's data.
+
+Alternatives rejected: storing the user's session token with the job (a reusable credential at rest that can also execute, and it expires after 8 hours, 11.1); letting the worker call providers directly (it would break the rule that only the user API and the Milestone 1 service call providers, section 9).
+
+## 12.6 Recovery cases and tests
+
+The four cases from issue #207, each with a scripted-model test on fakes (no network, like 8.9) and the staging check.
+
+| Case | What happens | Tests (Planned, product/tests/test_agent_jobs.py) |
+|---|---|---|
+| 1. Duplicate submission and worker restart | Same key and request: the same job, 200. Same key, other request: 409. A worker that stops mid-run leaves the job running; after the lease expires another claim resumes it, and an existing pending proposal is reused, never duplicated | test_a_repeated_submit_returns_the_same_job; test_the_same_key_with_another_request_is_409; test_two_submits_at_once_make_one_job; test_a_job_whose_worker_stopped_is_claimed_after_its_lease; test_a_restarted_job_with_a_pending_proposal_does_not_call_the_model; test_a_job_fails_after_three_attempts |
+| 2. Stale or unauthorized approval | The proposal from a job is approved like any other: a stale hash is 409 stale_proposal, another user's proposal or job is 404, a superseded proposal is 409, execute without a matching approval is 409 approval_required. A job read grant on execute, or after its job ends, is 401 | test_a_job_proposal_needs_the_current_hash; test_another_user_cannot_see_cancel_or_approve_a_job; test_a_job_grant_cannot_execute; test_a_job_grant_expires_with_its_run; test_a_job_grant_reads_only_its_users_data |
+| 3. Timeout after a provider accepted a write, then a later failure | Only execute writes, and it is the existing path: the workflow's run record keeps the issue unknown and looks it up before any create (#148, 2.2); an unknown event stops at outcome_unknown and is never created again (2.3). The approval stays, so approving again resumes. The job itself is already proposed and does not change | test_executing_a_job_proposal_after_a_lost_tracker_response_makes_one_card; test_a_job_proposal_stops_at_an_unknown_event; plus the existing test_adapter_http.py and test_failures.py cases |
+| 4. Limits and cancellation | A user over the job limits gets 429 job_limit with Retry-After. Cancel stops a queued job at once and a running one before its next model or tool call; a cancelled job keeps any proposal it already made pending (the user may still approve or reject it) | test_a_fourth_open_job_is_429; test_the_daily_job_limit; test_cancel_a_queued_job; test_cancel_a_running_job_stops_before_the_next_call; test_cancel_after_the_proposal_keeps_it_pending; test_jobs_wait_while_writes_are_paused |
+
+Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the browser, come back, approve, and check that one card, one event and one agenda exist.
+
+## 12.7 Limits and cancellation
+
+- **Per user:** at most 3 open jobs (queued or running) and 20 jobs per 24 hours. A job also counts as a message for the user's existing message limit (agent/budget.py), so jobs cannot be used to get around it. Over a limit: 429 job_limit with Retry-After.
+- **Per job:** the run limits of 8.4 (8 steps, 60 seconds, 6,000 tokens). A job that has waited in the queue for 30 minutes without starting ends as failed with error_code expired, because the user's "next review" may already have passed.
+- **Kill switch (8.9):** while writes are paused, submit is 503 writes_paused and the worker claims nothing. Queued jobs wait; cancel and the read routes keep working.
+- **Cancellation:** cancel sets cancel_requested. The worker checks it before each model and tool call through the loop's CancelToken (8.4), so a running job stops within one call. The run's stop reason is cancelled and its agent_runs row is saved as for any run. A proposal made before the cancel is not removed: it is still pending and still needs the user's approval, so cancelling never leaves a write half done.
+
+## 12.8 Evaluation plan and known limitations
+
+**Evaluation (Planned, after the build; results go in docs/EVALUATION.md as a new section):**
+
+- Representative tasks, 3 jobs each with the live model on staging, submitted with the interface closed:
+  1. Scenario 1 with a full request (title, day, time, "from my open issues").
+  2. Scenario 1 with "prepare my next review" only, which needs the calendar to find the day.
+  3. Scenario 2 ("what's on for my next review?"), read only: ends as needs_input or with a reply and no proposal.
+  4. An ambiguous request ("prepare the review"), which should end as needs_input with a question.
+  5. Ten jobs submitted at once by two users, to measure the queue under the one-run-per-minute budget.
+- Measured per job: time queued, time running, total time to proposed; tokens and model calls (from agent_runs); stop reason; whether the proposal was correct (day, time, agenda from the seeded issues); after approval, that exactly one card, one event and one agenda exist.
+- Targets: every scenario-1 job ends as proposed with a correct proposal; running time under 60 seconds; queue wait no more than one minute per job ahead.
+
+**Known limitations:**
+
+- One worker in one process. A redeploy or crash pauses all jobs until the agent container is back; the leases make it safe, not fast.
+- Throughput is one scenario-1 run per minute on Groq's free tier, shared with the chat. Chat goes first only at claim time; a chat message sent while a job runs can get 429 busy for up to about 60 seconds.
+- A restarted job may spend the model tokens of its lost attempt again.
+- A job that needs an answer ends; the user continues in the chat, not in the background.
+- A job read grant is valid for up to the 120-second lease of each attempt; the HMAC key is one shared secret for the api and agent containers.
+- Google Calendar connections in testing mode expire after 7 days (brief, assumption 7). A job that finds the connection expired fails with the reconnect message.
+
+# Revision notes, 2026-12-05
+
+Designed running the agent in the background (issue #207, extra credit), before any code:
+
+- Added section 12, marked Planned: scope, the agent_jobs table (migration 0007), a worker inside the agent container, the job routes for the job page, a read-only job grant for reads without the user's session, the four recovery cases with their planned tests, per-user limits and cancellation, and the evaluation plan with known limitations. Approval and execution are unchanged (8.6, 11.3).
+
 # Revision notes, 2026-12-02, Team 1 review
 
 Recorded Dayana's (Team 1) review of the integration design and contract-facing parts:

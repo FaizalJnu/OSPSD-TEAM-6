@@ -25,6 +25,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
+from math import ceil
 from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -37,12 +38,24 @@ from meeting_prep.agent.budget import (
     TokenBudget,
     message_retry_after,
 )
-from meeting_prep.agent.loop import AgentResult, Limits, StepRecord, run
+from meeting_prep.agent.jobs import (
+    IDEMPOTENCY_KEY_LENGTH,
+    JOBS_PER_DAY,
+    OPEN_JOBS,
+    OPEN_JOBS_RETRY_AFTER,
+    QUEUE_EXPIRY,
+    Job,
+    JobStatus,
+    job_view,
+    request_hash,
+)
+from meeting_prep.agent.loop import AgentResult, CancelToken, Limits, StepRecord, run
 from meeting_prep.agent.model import Message, ModelClient
 from meeting_prep.agent.proposals import Action, Proposal, approval_matches, proposal_hash
 from meeting_prep.agent.tools import ToolRegistry
 from meeting_prep.agent.tools_meeting import meeting_tools
 from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
+from meeting_prep.db.job_store import JobStore
 
 DEFAULT_LIMITS = Limits(max_steps=8, max_seconds=60, max_total_tokens=6_000)
 PROMPT_VERSION = "system_v3"
@@ -156,6 +169,7 @@ class AgentService:
         if prompt_version not in PROMPT_VERSIONS:
             raise ValueError(f"prompt_version must be one of: {', '.join(PROMPT_VERSIONS)}")
         self.store = store
+        self.jobs = JobStore(store.engine)
         self.prompt_version = prompt_version
         self.writes_paused = writes_paused
         self.model = model
@@ -204,7 +218,7 @@ class AgentService:
         """The user's message limit, then the shared token budget. Neither calls the model."""
         async with self._lock(f"user:{user}"):
             now = self.now()
-            sent = self.store.user_message_times(user, now - DAY)
+            sent = self._messages_and_jobs_since(user, now - DAY)
             wait = message_retry_after(now, sent, self._in_flight.get(user, 0), self.message_limits)
             if wait is not None:
                 raise AgentError(
@@ -218,8 +232,37 @@ class AgentService:
             self.budget.reserve(run_id)
             self._in_flight[user] = self._in_flight.get(user, 0) + 1
 
+    def chat_in_flight(self) -> bool:
+        """A chat message is being answered in this process; the worker waits for it."""
+        return bool(self._in_flight)
+
+    async def run_job_turn(self, job: Job, conversation_id: str, cancel: CancelToken) -> Reply:
+        """Run one background job's request as a message in its conversation (12.3).
+
+        The submit already applied the user's limits. The run reserves the shared token
+        budget like a chat run, so the two never pass Groq's limit together.
+        """
+        run_id = new_id()
+        self.budget.reserve(run_id)
+        try:
+            return await self._send(
+                job.user_id, conversation_id, job.time_zone, job.text, run_id, cancel
+            )
+        finally:
+            self.budget.release(run_id)
+
+    def budget_fits_a_run(self) -> bool:
+        now = self.now()
+        return self.budget.retry_after(now, self.store.token_usage_since(now - DAY)) is None
+
     async def _send(
-        self, user: str, conversation_id: str, time_zone: str, text: str, run_id: str
+        self,
+        user: str,
+        conversation_id: str,
+        time_zone: str,
+        text: str,
+        run_id: str,
+        cancel: CancelToken | None = None,
     ) -> Reply:
         async with self._lock(f"conversation:{conversation_id}"):
             history = _recent(self.store.messages(user, conversation_id), HISTORY_MESSAGES - 1)
@@ -247,9 +290,13 @@ class AgentService:
                 prompt.append(self._proposal_state(user, conversation_id))
             prompt += [*history, said]
             registry = meeting_tools(self.api, user, propose, self.now)
-            result = await run(prompt, self.model, registry, self.limits, clock=self.clock)
+            result = await run(
+                prompt, self.model, registry, self.limits, cancel=cancel, clock=self.clock
+            )
             if self._needs_correction(user, conversation_id, result, repeated):
-                result = await self._corrected(result, registry, user, conversation_id, repeated)
+                result = await self._corrected(
+                    result, registry, user, conversation_id, repeated, cancel
+                )
 
             self.budget.observe(self.now(), result.rate_limit)
             if result.stop_reason == "rate_limited":
@@ -320,6 +367,7 @@ class AgentService:
         user: str,
         conversation_id: str,
         repeated: Sequence[Proposal],
+        cancel: CancelToken | None = None,
     ) -> AgentResult:
         """Send the model one correction inside the run, within what is left of the limits.
 
@@ -335,7 +383,9 @@ class AgentService:
             return failed
         messages = [*first.messages, Message("system", CORRECTION)]
         remaining = Limits(steps_left, seconds_left, tokens_left)
-        second = await run(messages, self.model, registry, remaining, clock=self.clock)
+        second = await run(
+            messages, self.model, registry, remaining, cancel=cancel, clock=self.clock
+        )
         merged = dataclasses.replace(
             second,
             steps=first.steps + second.steps,
@@ -373,6 +423,118 @@ class AgentService:
         if asks_to_approve_a_proposal(text):
             return COULD_NOT_PREPARE
         return text
+
+    # --- Background jobs (DESIGN.md section 12; the worker comes in part 2) ---
+
+    async def submit_job(
+        self, user: str, idempotency_key: str, text: str, time_zone: str
+    ) -> tuple[dict[str, object], bool]:
+        """Queue a job, or return the one this key already made (and False)."""
+        if not 1 <= len(idempotency_key) <= IDEMPOTENCY_KEY_LENGTH or not (
+            idempotency_key.isascii() and idempotency_key.isprintable()
+        ):
+            raise AgentError(
+                "invalid_request",
+                f"Idempotency-Key: 1 to {IDEMPOTENCY_KEY_LENGTH} printable ASCII characters",
+            )
+        time_zone = valid_time_zone(time_zone)
+        wanted = request_hash(text, time_zone)
+        async with self._lock(f"user:{user}"):
+            now = self.now()
+            self.jobs.expire_queued(user, now - QUEUE_EXPIRY, now)
+            existing = self.jobs.by_key(user, idempotency_key)
+            if existing is not None:
+                if existing.request_hash != wanted:
+                    raise AgentError(
+                        "idempotency_conflict",
+                        "this Idempotency-Key was used for a different request",
+                    )
+                return self._job_view(user, existing), False
+            self._refuse_if_paused()
+            self._check_job_limits(user, now)
+            job, created = self.jobs.create(user, idempotency_key, text, time_zone, wanted, now)
+            if not created and job.request_hash != wanted:
+                raise AgentError(
+                    "idempotency_conflict", "this Idempotency-Key was used for a different request"
+                )
+            return self._job_view(user, job), created
+
+    def job(self, user: str, job_id: str) -> dict[str, object]:
+        return self._job_view(user, self._job(user, job_id))
+
+    def list_jobs(
+        self, user: str, status: JobStatus | None, limit: int, cursor: str | None
+    ) -> tuple[list[dict[str, object]], str | None]:
+        """Newest first; the cursor is the last job ID of the previous page."""
+        self._expire(user)
+        after = None
+        if cursor is not None:
+            after = self.jobs.get(user, cursor)
+            if after is None:
+                raise AgentError("invalid_request", "cursor: not a job of this list")
+        page = self.jobs.page(user, status, limit + 1, after)
+        more = len(page) > limit
+        page = page[:limit]
+        views = [self._job_view(user, job) for job in page]
+        return views, page[-1].id if more else None
+
+    def cancel_job(self, user: str, job_id: str) -> dict[str, object]:
+        """A queued job is cancelled now; a running one stops at its next step (12.7)."""
+        self._job(user, job_id)
+        self.jobs.cancel(user, job_id, self.now())
+        return self.job(user, job_id)
+
+    def _check_job_limits(self, user: str, now: datetime) -> None:
+        if self.jobs.open_count(user) >= OPEN_JOBS:
+            raise AgentError(
+                "job_limit",
+                f"at most {OPEN_JOBS} jobs can be queued or running; wait or cancel one",
+                retry_after=OPEN_JOBS_RETRY_AFTER,
+            )
+        today = sorted(t for t in self.jobs.submitted_since(user, now - DAY) if now - t < DAY)
+        if len(today) >= JOBS_PER_DAY:
+            oldest = today[len(today) - JOBS_PER_DAY]
+            raise AgentError(
+                "job_limit",
+                f"at most {JOBS_PER_DAY} jobs a day",
+                retry_after=max(1, ceil((oldest + DAY - now).total_seconds())),
+            )
+        # A job counts as a message, so jobs cannot get around the message limit.
+        sent = self._messages_and_jobs_since(user, now - DAY)
+        wait = message_retry_after(now, sent, self._in_flight.get(user, 0), self.message_limits)
+        if wait is not None:
+            raise AgentError(
+                "job_limit", "too many messages and jobs; try again later", retry_after=wait
+            )
+
+    def _messages_and_jobs_since(self, user: str, since: datetime) -> list[datetime]:
+        return [
+            *self.store.user_message_times(user, since),
+            *self.jobs.submitted_since(user, since),
+        ]
+
+    def _expire(self, user: str) -> None:
+        now = self.now()
+        self.jobs.expire_queued(user, now - QUEUE_EXPIRY, now)
+
+    def _job(self, user: str, job_id: str) -> Job:
+        self._expire(user)
+        job = self.jobs.get(user, job_id)
+        if job is None:
+            raise AgentError("not_found", "no such job")
+        return job
+
+    def _job_view(self, user: str, job: Job) -> dict[str, object]:
+        proposal = None
+        if job.proposal_id is not None:
+            proposal = self.store.get_proposal(user, job.proposal_id)
+        reply = None
+        if job.conversation_id is not None and job.status in ("proposed", "needs_input"):
+            said = self.store.messages(user, job.conversation_id)
+            reply = next(
+                (m.content for m in reversed(said) if m.role == "assistant" and m.content), None
+            )
+        return job_view(job, proposal, reply)
 
     # --- Proposals ---
 

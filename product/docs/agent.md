@@ -167,6 +167,44 @@ The assumption test measured about 4,500 tokens per scenario-1 run
 **Limits per run** (from the loop): `max_steps` 8, `max_seconds` 60,
 `max_total_tokens` 6,000.
 
+## Background jobs
+
+DESIGN.md section 12. The code is `agent/jobs.py` (types, limits, the grant),
+`agent/worker.py` (the worker), `db/job_store.py` (the `agent_jobs` table, migration
+`0007`) and `api/job_grants.py` (the user API's grant check). Routes and the job's
+shape are in [product/README.md](../README.md#background-jobs).
+
+* **Submit:** `POST /v1/jobs` with an `Idempotency-Key`. A repeat of the same key and
+  request returns the same job; the unique (user, key) constraint stops two at once.
+  Per user: 3 open jobs, 20 a day, and a job counts as a message for the message
+  limit (and chat messages count toward the submit's). Refused while writes are
+  paused.
+* **The worker:** one asyncio task in the agent process, started with the app when
+  `JOB_GRANT_KEY` is set. Each pass expires jobs queued for 30 minutes, settles jobs
+  whose lease ran out for good (cancelled, or out of attempts: `worker_lost`), then
+  claims at most one job, only if writes are not paused, no chat run is in flight,
+  and the shared budget fits a run. The claim is a conditional update with a
+  120-second lease; a job whose worker died is claimed again after its lease, at
+  most 3 attempts.
+* **A run:** the job's request becomes a message in a conversation of its own, run
+  like a chat message (same tools, limits and prompt). It reserves the shared token
+  budget. If an earlier attempt's run already finished, its saved messages and
+  pending proposal are used and the model is not called again. The job ends as
+  `proposed` (with its pending proposal), `needs_input` (the agent answered or asked
+  a question; the user continues in the conversation), `cancelled` or `failed`.
+* **Cancel:** the loop checks the job's `CancelToken` before every model and tool
+  call; each check also renews the lease and sees `cancel_requested`. A proposal
+  made before the cancel stays pending.
+* **Approval:** unchanged. The user approves the job's proposal with the existing
+  approve endpoint, and execute rechecks the user, the hash, the approval and the
+  providers (section 8.6 of the design).
+* **The read grant:** while a job runs, `forward_credentials` sends the user API the
+  job's grant, `job_<job ID>_<HMAC-SHA256(JOB_GRANT_KEY, "<job ID>:<user ID>:<attempt>")>`,
+  instead of a session. The user API accepts it only on its three reads, only while
+  that attempt is running with an unexpired lease, and only for that job's user.
+  Nothing secret is stored. It never matches a session token, so every other route
+  refuses it.
+
 ## Not yet
 
 * `current_user` comes from sign-in (Darsh), and the `ApiClient` implementation from

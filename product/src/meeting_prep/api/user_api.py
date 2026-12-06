@@ -1,5 +1,9 @@
 """Authenticated API for the agent's reads and approved writes.
 
+The three reads also accept a background job's read-only grant (``job_grants``,
+DESIGN.md 12.5) while that job runs. Every other route, execute included, accepts
+only a session.
+
 The kill switch (``writes_paused``, read on every request) refuses an execution with
 503 ``writes_paused`` before any provider call. Reads, sign-in and sign-out, and the
 stored outcomes of a proposal that already ran keep working.
@@ -21,12 +25,14 @@ from meeting_prep.adapters.calendar import EventSummary
 from meeting_prep.adapters.storage import DocumentReadError
 from meeting_prep.agent.api_client import ActionOutcome, Document, OutcomeStatus
 from meeting_prep.agent.app import BodyLimit
+from meeting_prep.agent.jobs import grant_job_id, grant_key
 from meeting_prep.agent.proposals import REVIEW_MEETING, approval_matches
 from meeting_prep.api.connections import (
     GOOGLE_CALENDAR_CALLBACK,
     GoogleCalendarOAuth,
     connections_router,
 )
+from meeting_prep.api.job_grants import JobGrants
 from meeting_prep.api.main import log_failure
 from meeting_prep.api.provider_tokens import GoogleRefresher
 from meeting_prep.api.providers import UserProviders, build_user_providers, user_providers_mode
@@ -44,6 +50,7 @@ from meeting_prep.db.agent_store import AgentStore
 from meeting_prep.db.connection_store import ConnectionStore
 from meeting_prep.db.control_store import ControlStore
 from meeting_prep.db.identity_store import IdentityStore
+from meeting_prep.db.job_store import JobStore
 from meeting_prep.orchestrator import InProcessRunLocks, Orchestrator, ReviewMeetingError
 from meeting_prep.token_cipher import TokenCipher
 
@@ -100,6 +107,7 @@ def create_user_app() -> FastAPI:
             ),
         )
     )
+    key = grant_key(os.environ)
     return build_user_app(
         auth,
         google,
@@ -110,6 +118,7 @@ def create_user_app() -> FastAPI:
         release=os.environ.get("RELEASE", "unknown"),
         writes_paused=ControlStore(engine).writes_paused,
         provider_routes=routes,
+        job_grants=None if key is None else JobGrants(JobStore(engine), key, clock=auth.clock),
     )
 
 
@@ -122,6 +131,7 @@ def build_user_app(
     release: str = "unknown",
     writes_paused: Callable[[], bool] = lambda: False,
     provider_routes: APIRouter | None = None,
+    job_grants: JobGrants | None = None,
 ) -> FastAPI:
     app = FastAPI(title="Meeting prep user API")
     app.add_middleware(BodyLimit, limit=16 * 1024)
@@ -131,13 +141,23 @@ def build_user_app(
     proposal_locks = InProcessRunLocks()
     workflow_locks = InProcessRunLocks()
 
+    def reader(request: Request) -> Principal:
+        """A session, or a running job's grant: only for the three reads (12.5)."""
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() == "bearer" and grant_job_id(token) is not None:
+            principal = None if job_grants is None else job_grants.principal(token)
+            if principal is None:
+                raise AuthError()
+            return principal
+        return auth.require(request)
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "commit": release}
 
     @app.get("/v1/issues/open", response_model=OpenIssues)
     def open_issues(
-        principal: Annotated[Principal, Depends(auth.require)],
+        principal: Annotated[Principal, Depends(reader)],
         limit: Annotated[int, Query(ge=1, le=25)] = 10,
     ) -> JSONResponse:
         owned = providers_for(principal.user.id)
@@ -152,7 +172,7 @@ def build_user_app(
 
     @app.get("/v1/calendar/upcoming", response_model=UpcomingEvents)
     def upcoming(
-        principal: Annotated[Principal, Depends(auth.require)],
+        principal: Annotated[Principal, Depends(reader)],
         days: Annotated[int, Query(ge=1, le=60)] = 14,
     ) -> JSONResponse:
         calendar = providers_for(principal.user.id).calendar
@@ -169,7 +189,7 @@ def build_user_app(
 
     @app.get("/v1/documents", response_model=Document)
     def document(
-        principal: Annotated[Principal, Depends(auth.require)],
+        principal: Annotated[Principal, Depends(reader)],
         path: Annotated[str, Query(min_length=2, max_length=900)],
     ) -> JSONResponse:
         storage = providers_for(principal.user.id).storage

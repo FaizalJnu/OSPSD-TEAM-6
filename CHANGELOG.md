@@ -19,6 +19,21 @@ and author.
 
 ### Meeting Prep
 
+#### Added
+
+- **Background agent jobs, part 1.** The agent service stores jobs and has their
+  routes: submit with an Idempotency-Key (a repeat returns the same job), status,
+  list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a
+  message, and a job still queued after 30 minutes expires. Submitting is refused
+  while writes are paused. [#207] (@Vikram739)
+- **Background agent jobs, part 2: they run.** A worker inside the agent process
+  runs one job at a time, after any chat run, and the job ends with a pending
+  proposal you approve later as in the chat. A job whose worker stopped is picked
+  up again, and a finished run is never repeated. While a job runs, the agent reads
+  your issues, events and documents with a read-only grant for that job, which
+  cannot approve, execute or read anyone else's data. Set `JOB_GRANT_KEY` on the
+  agent and the user API to turn it on. [#207] (@Vikram739)
+
 #### Fixed
 
 - **The agent asks for approval only when there is something to approve.** A reply

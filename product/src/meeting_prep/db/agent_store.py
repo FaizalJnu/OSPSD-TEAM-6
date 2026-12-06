@@ -206,6 +206,21 @@ class AgentStore:
             )
             return None if row is None else _proposal(row)
 
+    def executed_proposal(self, user: str, proposal_hash: str) -> Proposal | None:
+        """The user's newest executed proposal with exactly this hash, if any (#199)."""
+        with self._session() as session:
+            row = session.scalar(
+                select(ProposalRow)
+                .where(
+                    ProposalRow.user_id == user,
+                    ProposalRow.proposal_hash == proposal_hash,
+                    ProposalRow.status == "executed",
+                )
+                .order_by(ProposalRow.updated_at.desc())
+                .limit(1)
+            )
+            return None if row is None else _proposal(row)
+
     def pending_proposal(self, user: str, conversation_id: str) -> Proposal | None:
         with self._session() as session:
             row = session.scalar(

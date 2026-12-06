@@ -107,6 +107,14 @@ def meeting_tools(
             raise ToolError("invalid_time", "start must be within the next 365 days")
         arguments = {"title": args.title, "start": args.start, "end": args.end}
         proposal = propose((Action(REVIEW_MEETING, {**arguments, "agenda": args.agenda}),))
+        if proposal.status == "executed":
+            # The same changes already ran (#199): nothing new to approve.
+            return {
+                "proposal_id": proposal.id,
+                "status": "already_executed",
+                "note": "This exact meeting was already created. There is nothing to approve; "
+                "do not ask the user to approve it.",
+            }
         return {
             "proposal_id": proposal.id,
             "proposal_hash": proposal.hash,

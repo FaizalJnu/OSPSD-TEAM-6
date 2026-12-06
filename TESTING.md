@@ -1981,6 +1981,7 @@ API (`tests/fake_api.py`): no network and no live model. Each case from the team
 | Unknown tool | `test_agent_loop.py::test_unknown_tool_is_reported_to_the_model_and_counts_as_a_step` |
 | Clarification | `test_agent_deterministic.py::test_clarification_asks_first_and_proposes_only_after_the_answer` |
 | Provider error | `test_agent_deterministic.py::test_a_provider_error_through_a_tool_reaches_the_model_and_nothing_is_written`, `test_agent_tools.py::test_an_api_failure_is_a_tool_error_with_the_apis_code` |
+| Approval asked without a proposal, or for a repeat (#199) | `test_agent_deterministic.py::test_a_reply_that_asks_for_approval_without_a_proposal_is_replaced`, `test_repeating_an_executed_proposal_says_it_is_done_with_its_outcomes`, `test_a_changed_repeat_is_a_new_pending_proposal` |
 | Exhausted limits | `test_agent_loop.py::test_max_steps`, the `test_timeout_*` and `test_token_limit_*` tests; the shared token budget in `test_agent_containment.py` |
 | Cancellation | `test_agent_loop.py::test_cancelled_before_a_model_call`, `test_cancelled_before_a_tool_call`, `test_a_cancelled_task_stops_cleanly_with_a_result`. The agent service has no cancel endpoint yet, so cancellation is tested in the loop only |
 | Restart | `test_agent_app.py::test_a_pending_approval_survives_a_restart_and_is_never_executed_twice`, `test_agent_containment.py::test_after_a_restart_approval_still_checks_the_user_and_the_hash` |

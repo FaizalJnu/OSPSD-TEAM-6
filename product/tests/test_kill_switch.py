@@ -143,7 +143,9 @@ def test_with_the_switch_on_a_proposal_can_be_rejected_and_finished_results_stay
     db_url,
 ):
     api = FakeApi()
-    agent = Agent(db_url, [*propose(), *propose(id="call-2")], api)
+    # A different meeting: repeating an executed one makes no new proposal (#199).
+    second = {**MEETING, "agenda": ["Open bugs", "Release"]}
+    agent = Agent(db_url, [*propose(), *propose(second, id="call-2")], api)
     agent.service.writes_paused = ControlStore(create_engine_for(db_url)).writes_paused
     _, done = proposed(agent)
     client = agent.client()

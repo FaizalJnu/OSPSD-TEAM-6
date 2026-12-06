@@ -34,6 +34,13 @@ and author.
   cannot approve, execute or read anyone else's data. Set `JOB_GRANT_KEY` on the
   agent and the user API to turn it on. [#207] (@Vikram739)
 
+- **The Jobs page.** Submit a request such as "prepare my next review" as a
+  background job from the new Jobs page in the menu, close the page, and come back:
+  the list shows each job's status and refreshes while one waits or runs. A job
+  that ends with a proposal shows the same proposal and Approve button as the chat;
+  a waiting or running job can be cancelled; and a job that asked a question opens
+  in the chat. Every error says what to do next. [#207] (@Vikram739)
+
 #### Fixed
 
 - **The agent asks for approval only when there is something to approve.** A reply

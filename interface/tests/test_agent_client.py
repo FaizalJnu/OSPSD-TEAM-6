@@ -203,3 +203,91 @@ def test_unreachable_and_unreadable_replies():
 
     assert unreachable.value.code == "api_unreachable"
     assert garbled.value.code == "bad_response"
+
+
+JOB = {
+    "id": "j-1",
+    "status": "proposed",
+    "text": "prepare my next review",
+    "time_zone": "America/New_York",
+    "conversation_id": "c-1",
+    "proposal": {"id": "p-1", "proposal_hash": "ab12", "status": "pending"},
+    "reply": "Approve it to go ahead.",
+    "error": None,
+    "attempts": 1,
+    "created_at": "2026-11-24T15:00:00+00:00",
+    "started_at": "2026-11-24T15:00:05+00:00",
+    "finished_at": "2026-11-24T15:00:40+00:00",
+}
+
+
+def test_submit_job_sends_the_idempotency_key_and_the_session():
+    handler = respond(202, {**JOB, "status": "queued", "proposal": None, "reply": None})
+
+    job = (
+        client_for(handler)
+        .as_user("t" * 43)
+        .submit_job("prepare my next review", "America/New_York", "key-1")
+    )
+
+    request = handler.seen[0]
+    assert (request.method, request.url.path) == ("POST", "/v1/jobs")
+    assert request.headers["idempotency-key"] == "key-1"
+    assert request.headers["authorization"] == "Bearer " + "t" * 43
+    assert json.loads(request.content) == {
+        "text": "prepare my next review",
+        "time_zone": "America/New_York",
+    }
+    assert job.status == "queued" and job.active and job.proposal is None
+
+
+def test_get_job_reads_its_proposal_reply_and_times():
+    handler = respond(200, JOB)
+
+    job = client_for(handler).get_job("j-1")
+
+    assert handler.seen[0].url.path == "/v1/jobs/j-1"
+    assert job.proposal is not None and job.proposal.proposal_hash == "ab12"
+    assert job.reply == "Approve it to go ahead." and not job.active
+    assert job.finished_at == "2026-11-24T15:00:40+00:00"
+
+
+def test_a_failed_job_carries_its_error():
+    failed = {**JOB, "status": "failed", "error": {"code": "expired", "message": "x"}}
+    handler = respond(200, failed)
+
+    job = client_for(handler).get_job("j-1")
+
+    assert job.error is not None and job.error.code == "expired"
+
+
+def test_list_jobs_asks_for_a_limit_and_reads_the_page():
+    handler = respond(200, {"jobs": [JOB], "next_cursor": None})
+
+    page = client_for(handler).list_jobs(20)
+
+    assert handler.seen[0].url.path == "/v1/jobs"
+    assert handler.seen[0].url.params["limit"] == "20"
+    assert [job.id for job in page.jobs] == ["j-1"] and page.next_cursor is None
+
+
+def test_cancel_job_posts_to_cancel():
+    handler = respond(200, {**JOB, "status": "cancelled"})
+
+    job = client_for(handler).cancel_job("j-1")
+
+    assert (handler.seen[0].method, handler.seen[0].url.path) == ("POST", "/v1/jobs/j-1/cancel")
+    assert job.status == "cancelled"
+
+
+def test_job_limit_carries_retry_after():
+    handler = respond(
+        429,
+        {"error": {"code": "job_limit", "message": "at most 3 jobs"}},
+        {"Retry-After": "60"},
+    )
+
+    with pytest.raises(AgentError) as raised:
+        client_for(handler).submit_job("x", "UTC", "key-1")
+
+    assert raised.value.code == "job_limit" and raised.value.retry_after == 60

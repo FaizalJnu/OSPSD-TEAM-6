@@ -217,3 +217,64 @@ CONNECTION_HELP = {
 
 def connection_help(code: str) -> ErrorHelp:
     return CONNECTION_HELP.get(code) or ERROR_HELP.get(code, UNKNOWN_ERROR)
+
+
+# The job routes' errors (product/README.md, Background jobs). Other codes fall back
+# to the chat's help.
+JOB_HELP = {
+    "job_limit": ErrorHelp(
+        "You have reached the limit for background jobs.",
+        "At most 3 jobs can wait or run at once, and 20 a day. Wait for one to finish, "
+        "or cancel one, then submit again.",
+    ),
+    "idempotency_conflict": ErrorHelp(
+        "This form was already used for a different request.",
+        "Reload the Jobs page and submit your request again.",
+    ),
+    "writes_paused": ErrorHelp(
+        "New requests are paused by the team.",
+        "Your jobs and proposals are still here. Submit it again later.",
+    ),
+    "not_found": ErrorHelp(
+        "That job or proposal was not found.",
+        "Go back to the Jobs page and open it from your list.",
+    ),
+    "unauthorized": ErrorHelp(
+        "You are not signed in.",
+        "Sign in, then open the Jobs page again.",
+    ),
+    "invalid_request": ErrorHelp(
+        "The agent could not read that request.",
+        "Check the request is under 4,000 characters, reload the Jobs page and submit again.",
+    ),
+}
+
+# Why a job failed (its error code), and what to do next. A run limit uses the chat's
+# stop reasons.
+JOB_FAILURES = {
+    "expired": "No worker picked the job up within 30 minutes. Submit it again.",
+    "worker_lost": "The job was interrupted three times. Submit it again.",
+    "interrupted": "The job was interrupted. Submit it again.",
+    "internal_error": "Something went wrong while the job ran. Submit it again.",
+}
+
+JOB_STATUS_LABELS = {
+    "queued": "Waiting to start",
+    "running": "Running",
+    "proposed": "Ready for your approval",
+    "needs_input": "The agent answered",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+}
+
+
+def job_help(code: str) -> ErrorHelp:
+    return JOB_HELP.get(code) or agent_help(code)
+
+
+def job_failure_text(code: str) -> str:
+    return JOB_FAILURES.get(code) or stop_reason_text(code)
+
+
+def job_status_label(status: str) -> str:
+    return JOB_STATUS_LABELS.get(status, status.replace("_", " ").capitalize())

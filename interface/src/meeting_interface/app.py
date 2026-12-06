@@ -29,6 +29,7 @@ from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
 from meeting_interface.fake_documents import FakeDocumentsClient
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES, FormProblem, MeetingForm
+from meeting_interface.jobs import add_job_routes
 from meeting_interface.messages import error_help, status_label, step_label
 from meeting_interface.models import Step, StepStatus
 from meeting_interface.session import WebSettings, add_session
@@ -75,6 +76,7 @@ def create_app(
 
     add_session(app, auth, web)
     add_chat_routes(app, templates, agent, web, documents)
+    add_job_routes(app, templates, agent, web)
     if connections is not None:
         add_connection_routes(app, templates, connections, web)
 
@@ -138,6 +140,12 @@ def _steps_after(error: ApiError) -> list[Step]:
     return []
 
 
+def demo_agent() -> FakeAgentClient:
+    agent = FakeAgentClient()
+    agent.advance_jobs = True  # jobs move one step per read, so the page can be watched
+    return agent
+
+
 DEMO_TOKEN = "demo" * 10 + "ses"  # 43 characters, like a real session token
 
 
@@ -153,7 +161,7 @@ def app_from_env() -> FastAPI:
         documents.files[DEMO_AGENDA] = "# Sprint review\n\n1. Open bugs\n2. Release go or no-go\n"
         app = create_app(
             FakeApiClient(),
-            FakeAgentClient(),
+            demo_agent(),
             FakeAuthClient({DEMO_TOKEN: "demo@example.com"}),
             web,
             FakeConnectionsClient(),

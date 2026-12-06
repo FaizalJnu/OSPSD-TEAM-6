@@ -118,3 +118,86 @@ class MessageReply:
             proposal=Proposal.from_json(proposal) if isinstance(proposal, dict) else None,
             retry_after=retry if isinstance(retry, int) else None,
         )
+
+
+# A job's status (product/README.md, Background jobs). Queued and running jobs change.
+ACTIVE_JOB_STATUSES = frozenset({"queued", "running"})
+
+
+@dataclass(frozen=True)
+class JobProposal:
+    """The proposal a job ended with: its ID, hash and current status."""
+
+    id: str
+    proposal_hash: str
+    status: str
+
+
+@dataclass(frozen=True)
+class JobError:
+    code: str
+    message: str
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    status: str  # queued, running, proposed, needs_input, failed or cancelled
+    text: str
+    time_zone: str
+    conversation_id: str | None
+    proposal: JobProposal | None
+    reply: str | None
+    error: JobError | None
+    created_at: str
+    started_at: str | None = None
+    finished_at: str | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.status in ACTIVE_JOB_STATUSES
+
+    @classmethod
+    def from_json(cls, body: dict[str, Any]) -> "Job":
+        proposal = body.get("proposal")
+        error = body.get("error")
+        return cls(
+            id=str(body["id"]),
+            status=str(body["status"]),
+            text=str(body["text"]),
+            time_zone=str(body.get("time_zone", "UTC")),
+            conversation_id=_optional(body.get("conversation_id")),
+            proposal=(
+                JobProposal(
+                    str(proposal["id"]), str(proposal["proposal_hash"]), str(proposal["status"])
+                )
+                if isinstance(proposal, dict)
+                else None
+            ),
+            reply=_optional(body.get("reply")),
+            error=(
+                JobError(str(error["code"]), str(error.get("message", "")))
+                if isinstance(error, dict)
+                else None
+            ),
+            created_at=str(body["created_at"]),
+            started_at=_optional(body.get("started_at")),
+            finished_at=_optional(body.get("finished_at")),
+        )
+
+
+@dataclass(frozen=True)
+class JobPage:
+    jobs: list[Job]
+    next_cursor: str | None
+
+    @classmethod
+    def from_json(cls, body: dict[str, Any]) -> "JobPage":
+        return cls(
+            jobs=[Job.from_json(job) for job in body["jobs"]],
+            next_cursor=_optional(body.get("next_cursor")),
+        )
+
+
+def _optional(value: object) -> str | None:
+    return None if value is None else str(value)

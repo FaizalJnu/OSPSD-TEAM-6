@@ -1,0 +1,13 @@
+<input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ next_key }}" hx-swap-oob="true">
+{% if problem %}
+<p class="error" role="alert">{{ problem }}</p>
+{% elif error %}
+<div class="error" role="alert">
+  <h2>{{ help.title }}</h2>
+  <p><strong>What to do:</strong> {{ help.next_step }}</p>
+  {% if error.retry_after %}<p>Try again in about {{ error.retry_after }} seconds.</p>{% endif %}
+</div>
+{% else %}
+<p class="note" role="status">Submitted. <a href="/jobs/{{ job.id }}">Follow this job</a>, or close the page and come back later.</p>
+{% with oob = true %}{% include "partials/jobs_list.html" %}{% endwith %}
+{% endif %}

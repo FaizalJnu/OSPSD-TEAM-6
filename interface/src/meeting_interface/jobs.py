@@ -1,0 +1,197 @@
+"""Background agent jobs: submit a request, follow it, and approve what it proposes.
+
+The agent service runs a job without the page open (product/README.md, Background
+jobs). These routes submit a job with an Idempotency-Key, list and show jobs, and
+cancel them. A job that ends with a proposal shows the same proposal card and
+Approve button as the chat; approving goes through the same routes and checks.
+"""
+
+import re
+import secrets
+from datetime import datetime
+from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
+
+from meeting_interface.agent_client import AgentClient, AgentError
+from meeting_interface.agent_models import Job, Proposal
+from meeting_interface.chat import CHAT_COOKIE
+from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
+from meeting_interface.messages import job_failure_text, job_help, job_status_label
+from meeting_interface.session import WebSettings, session_token
+
+# The agent service accepts 1 to 64 printable ASCII characters as an Idempotency-Key.
+IDEMPOTENCY_KEY = re.compile(r"[!-~]{1,64}")
+JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+JOBS_SHOWN = 20
+# How often the page asks again while a job is queued or running.
+LIST_REFRESH_SECONDS = 5
+JOB_REFRESH_SECONDS = 3
+
+
+def new_idempotency_key() -> str:
+    """A fresh key for one submit. The form carries it, so a double submit is one job."""
+    return secrets.token_urlsafe(24)
+
+
+def local_time(moment: str | None, time_zone: str) -> str:
+    """'Fri 27 Nov 2026, 15:00 (America/New_York)', in the job's time zone."""
+    if moment is None:
+        return ""
+    try:
+        when = datetime.fromisoformat(moment)
+        zone = ZoneInfo(time_zone)
+    except (ValueError, ZoneInfoNotFoundError):
+        return moment
+    return f"{when.astimezone(zone):%a %d %b %Y, %H:%M} ({time_zone})"
+
+
+def add_job_routes(
+    app: FastAPI, templates: Jinja2Templates, agent: AgentClient, web: WebSettings
+) -> None:
+    templates.env.globals.update(
+        job_status_label=job_status_label,
+        job_failure_text=job_failure_text,
+        local_time=local_time,
+    )
+    secure = (web.public_origin or "").startswith("https://")
+
+    def page(request: Request, name: str, **context: object) -> HTMLResponse:
+        return templates.TemplateResponse(request, name, context)
+
+    def jobs_list(token: str) -> dict[str, object]:
+        """The list's context: the jobs, or what went wrong reading them."""
+        try:
+            jobs = agent.as_user(token).list_jobs(JOBS_SHOWN).jobs
+        except AgentError as error:
+            return {"jobs": [], "list_error": error, "list_help": job_help(error.code)}
+        return {
+            "jobs": jobs,
+            "refresh": any(job.active for job in jobs),
+            "refresh_seconds": LIST_REFRESH_SECONDS,
+        }
+
+    def job_context(token: str, job: Job) -> dict[str, object]:
+        """A job and, when it ended with a proposal, that proposal in full."""
+        context: dict[str, object] = {"job": job, "refresh_seconds": JOB_REFRESH_SECONDS}
+        if job.proposal is not None:
+            try:
+                proposal: Proposal = agent.as_user(token).get_proposal(job.proposal.id)
+                context["proposal"] = proposal
+            except AgentError as error:
+                context["proposal_error"] = error
+                context["proposal_help"] = job_help(error.code)
+        return context
+
+    @app.get("/jobs", response_class=HTMLResponse)
+    def jobs(request: Request) -> HTMLResponse:
+        token = session_token(request)
+        context: dict[str, object] = {
+            "time_zones": TIME_ZONES,
+            "default_zone": DEFAULT_TIME_ZONE,
+            "idempotency_key": new_idempotency_key(),
+        }
+        if token is not None:
+            context.update(jobs_list(token))
+        return page(request, "jobs.html", **context)
+
+    @app.get("/jobs/list", response_class=HTMLResponse)
+    def jobs_fragment(request: Request) -> HTMLResponse:
+        token = session_token(request)
+        if token is None:
+            return page(request, "partials/job_signed_out.html")
+        return page(request, "partials/jobs_list.html", **jobs_list(token))
+
+    @app.post("/jobs", response_class=HTMLResponse)
+    def submit(
+        request: Request,
+        text: Annotated[str, Form()] = "",
+        time_zone: Annotated[str, Form()] = DEFAULT_TIME_ZONE,
+        idempotency_key: Annotated[str, Form()] = "",
+    ) -> HTMLResponse:
+        token = session_token(request)
+        if token is None:
+            return page(request, "partials/job_signed_out.html")
+        # The key that comes back is new, so the next request is a new job.
+        context: dict[str, object] = {"next_key": new_idempotency_key()}
+        if not text.strip():
+            return page(
+                request, "partials/job_submitted.html", problem="Type a request first.", **context
+            )
+        if not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
+            idempotency_key = new_idempotency_key()
+        zone = time_zone if time_zone in TIME_ZONES else DEFAULT_TIME_ZONE
+        try:
+            job = agent.as_user(token).submit_job(text, zone, idempotency_key)
+        except AgentError as error:
+            return page(
+                request,
+                "partials/job_submitted.html",
+                error=error,
+                help=job_help(error.code),
+                **context,
+            )
+        return page(request, "partials/job_submitted.html", job=job, **context, **jobs_list(token))
+
+    @app.get("/jobs/{job_id}", response_class=HTMLResponse)
+    def job_page(request: Request, job_id: str) -> HTMLResponse:
+        return show(request, job_id, "job.html")
+
+    @app.get("/jobs/{job_id}/status", response_class=HTMLResponse)
+    def job_status(request: Request, job_id: str) -> HTMLResponse:
+        return show(request, job_id, "partials/job.html")
+
+    def show(request: Request, job_id: str, name: str) -> HTMLResponse:
+        token = session_token(request)
+        if token is None:
+            return page(request, name, signed_out=True, job_id=job_id)
+        try:
+            job = agent.as_user(token).get_job(_checked(job_id))
+        except AgentError as error:
+            return page(request, name, job_id=job_id, error=error, help=job_help(error.code))
+        return page(request, name, **job_context(token, job))
+
+    @app.post("/jobs/{job_id}/cancel", response_class=HTMLResponse)
+    def cancel(request: Request, job_id: str) -> HTMLResponse:
+        token = session_token(request)
+        if token is None:
+            return page(request, "partials/job.html", signed_out=True, job_id=job_id)
+        try:
+            job = agent.as_user(token).cancel_job(_checked(job_id))
+        except AgentError as error:
+            return page(
+                request, "partials/job.html", job_id=job_id, error=error, help=job_help(error.code)
+            )
+        return page(request, "partials/job.html", **job_context(token, job))
+
+    @app.post("/jobs/{job_id}/continue")
+    def continue_in_chat(request: Request, job_id: str) -> Response:
+        """Open the job's conversation in the chat, to answer the agent's question."""
+        token = session_token(request)
+        if token is None:
+            return RedirectResponse("/jobs", status_code=303)
+        try:
+            job = agent.as_user(token).get_job(_checked(job_id))
+        except AgentError:
+            return RedirectResponse(f"/jobs/{job_id}", status_code=303)
+        response = RedirectResponse("/chat", status_code=303)
+        if job.conversation_id is not None:
+            response.set_cookie(
+                CHAT_COOKIE,
+                job.conversation_id,
+                path="/chat",
+                httponly=True,
+                samesite="lax",
+                secure=secure,
+            )
+        return response
+
+
+def _checked(job_id: str) -> str:
+    """A job ID goes into the agent's URL only if it looks like one."""
+    if not JOB_ID.fullmatch(job_id):
+        raise AgentError("not_found", "no such job")
+    return job_id

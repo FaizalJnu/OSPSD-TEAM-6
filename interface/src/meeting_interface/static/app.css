@@ -45,4 +45,8 @@ nav a { color: var(--fg); }
 .account { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; }
 .account form { margin: 0; }
 .account button { padding: 0.25rem 0.5rem; }
+.job-list { padding-left: 1.25rem; }
+.job-list li { margin: 0.5rem 0; }
+[data-job-status="failed"] .status { color: var(--bad); }
+[data-job-status="proposed"] .status { color: var(--ok); }
 .agenda { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem; }

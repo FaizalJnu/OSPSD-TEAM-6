@@ -18,6 +18,8 @@ from meeting_prep.agent.proposals import OPERATIONS, REVIEW_MEETING, Action, Pro
 from meeting_prep.agent.tools import Tool, ToolError, ToolRegistry
 
 DOCUMENT_CHARACTERS = 20_000
+# A meeting proposed without an end time lasts this long (#210).
+DEFAULT_LENGTH = timedelta(hours=1)
 _TIME = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$"
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -50,7 +52,12 @@ class ReadDocument(_Arguments):
 class ProposeReviewMeeting(_Arguments):
     title: str = Field(min_length=1, max_length=120)
     start: str = Field(pattern=_TIME, description="RFC 3339 with an offset, whole seconds")
-    end: str = Field(pattern=_TIME, description="After start, at most 8 hours later")
+    end: str | None = Field(
+        None,
+        pattern=_TIME,
+        description="After start, at most 8 hours later. Leave out if the user gave no end "
+        "time: the meeting is then 1 hour.",
+    )
     agenda: list[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("title")
@@ -69,7 +76,8 @@ class ProposeReviewMeeting(_Arguments):
 
     @model_validator(mode="after")
     def a_real_meeting(self) -> ProposeReviewMeeting:
-        start, end = _instant(self.start), _instant(self.end)
+        start = _instant(self.start)
+        end = start + DEFAULT_LENGTH if self.end is None else _instant(self.end)
         if not start < end <= start + timedelta(hours=8):
             raise ValueError("end must be after start, and at most 8 hours later")
         return self
@@ -105,7 +113,10 @@ def meeting_tools(
         start, current = _instant(args.start), now()
         if not current <= start <= current + timedelta(days=365):
             raise ToolError("invalid_time", "start must be within the next 365 days")
-        arguments = {"title": args.title, "start": args.start, "end": args.end}
+        # In the start's own offset, as the user gave it.
+        local_start = datetime.fromisoformat(args.start.replace("Z", "+00:00"))
+        end = args.end or (local_start + DEFAULT_LENGTH).isoformat()
+        arguments = {"title": args.title, "start": args.start, "end": end}
         proposal = propose((Action(REVIEW_MEETING, {**arguments, "agenda": args.agenda}),))
         if proposal.status == "executed":
             # The same changes already ran (#199): nothing new to approve.
@@ -115,7 +126,7 @@ def meeting_tools(
                 "note": "This exact meeting was already created. There is nothing to approve; "
                 "do not ask the user to approve it.",
             }
-        return {
+        result: dict[str, object] = {
             "proposal_id": proposal.id,
             "proposal_hash": proposal.hash,
             "status": "pending_approval",
@@ -127,6 +138,14 @@ def meeting_tools(
             ],
             "note": "Nothing has changed yet. The user must approve this exact proposal.",
         }
+        if args.end is None:
+            result["end"] = end
+            result["end_defaulted"] = True
+            result["note"] = (
+                f"{result['note']} No end time was given, so the meeting is 1 hour; "
+                "tell the user, and that they can ask for a different end time."
+            )
+        return result
 
     return ToolRegistry(
         [

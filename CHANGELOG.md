@@ -26,6 +26,12 @@ and author.
   is now replaced with one that says no proposal was made. Repeating a meeting that
   was already created makes no new proposal: the reply says it is done and shows
   its stored outcome. [#199] (@Vikram739)
+- **Clearer agent replies after a question or a repeat.** A clarifying question,
+  such as one asking you to confirm the end time and title, now reaches you
+  unchanged; only a reply asking you to approve a proposal that does not exist is
+  replaced. Repeating a meeting that already exists names it, with its day and
+  time, and links the Trello card, the calendar day and the agenda, with no raw
+  IDs. Without an end time, the agent proposes 1 hour and says so. [#210] (@Vikram739)
 
 ### Documentation
 
@@ -367,3 +373,4 @@ list the known gaps that 0.1.0 fixed.
 [#191]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/191
 [#195]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/195
 [#199]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/199
+[#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210

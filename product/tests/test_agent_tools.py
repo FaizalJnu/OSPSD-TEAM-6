@@ -54,7 +54,7 @@ def test_the_four_tools_and_their_schemas(tools):
         "propose_review_meeting",
     }
     propose = specs["propose_review_meeting"].parameters
-    assert propose["required"] == ["title", "start", "end"]
+    assert propose["required"] == ["title", "start"]  # end defaults to 1 hour (#210)
     assert propose["additionalProperties"] is False
 
 

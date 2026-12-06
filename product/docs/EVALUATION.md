@@ -382,3 +382,4 @@ Milestone 3 (December 9).
   failure 2). Two checker bugs were fixed during the evaluation, and three runs were
   rescored from their saved replies (see Rescored runs).
 - **Readiness record:** `READINESS.md` is not on `dev` yet, so it does not link here.
+- **Prompt version:** The service default is now system_v3 (#210); the results above were measured on system_v2. The background-agent evaluation (#207) measures system_v3 on staging.

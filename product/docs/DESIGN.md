@@ -960,16 +960,18 @@ The cost: a crash or redeploy of the agent container stops the chat and the jobs
 1. Pick the oldest job with status queued, or status running with lease_until in the past, and attempts below 3.
 2. `UPDATE agent_jobs SET status='running', lease_owner=:me, lease_until=:now+120s, attempts=attempts+1, started_at=coalesce(started_at,:now) WHERE id=:id AND (the same condition)`. If the row count is not 1, another claim won; the worker picks again.
 
-This works on SQLite in tests and on PostgreSQL on staging, with no row locks held across the run. The 120-second lease is longer than a run's 60-second limit (8.4) plus the reads. The worker renews it after each step, and gives up a job whose renewal fails (another worker reclaimed it).
+This works on SQLite in tests and on PostgreSQL on staging, with no row locks held across the run. The 120-second lease is longer than a run's 60-second limit (8.4) plus the reads. The worker renews it before each model and tool call (the loop's cancel check), and gives up a job whose renewal fails (another worker reclaimed it).
 
 **Surviving a restart.** Nothing about a running job lives only in memory:
 
 - A job whose worker died stays running until its lease expires, then is claimed again, and attempts goes up.
 - If a pending proposal already exists in the job's conversation from the earlier attempt, the job ends as proposed with that proposal, without calling the model again. A restart never makes a second proposal.
+- If the earlier attempt's run already finished without a proposal (its messages are saved), the job ends as needs_input with that reply, also without calling the model again.
+- A running job its user cancelled, whose worker died, is marked cancelled when its lease runs out; it is not claimed again.
 - Otherwise the run starts again in the same conversation. The tokens of the lost attempt are already counted in agent_runs if it finished a model call.
 - After 3 attempts the job ends as failed with error_code worker_lost.
 
-**How many at once: one job at a time.** Groq's free tier fits one scenario-1 run per minute (4,212 to 4,486 tokens per run, 7,000 planned per minute; 8.3 and docs/assumption-groq-budget.md). The worker starts a job only when the shared budget says a run fits now (TokenBudget.retry_after is None) **and** no chat run is in flight, so a user in the chat is never refused because of a background job. Otherwise it waits the budget's retry_after and tries again. At one run per minute, ten queued jobs take about ten minutes.
+**How many at once: one job at a time.** Groq's free tier fits one scenario-1 run per minute (4,212 to 4,486 tokens per run, 7,000 planned per minute; 8.3 and docs/assumption-groq-budget.md). The worker starts a job only when the shared budget says a run fits now (TokenBudget.retry_after is None) **and** no chat run is in flight. Otherwise it waits and tries again. Chat goes first only before a job starts: while a job runs, a chat message can get 429 busy for up to about 60 seconds (one run's limit), because both reserve the shared token budget and Groq's 8,000 tokens per minute cannot fit two runs of up to 6,000 tokens each. At one run per minute, ten queued jobs take about ten minutes.
 
 ## 12.4 Routes
 
@@ -1023,7 +1025,7 @@ conversation_id, proposal, reply and error are null until they apply. proposal.s
 
 **Reading without the user's session.** Today the agent's reads go through the user API with the signed-in user's session token (http_api.py), and that session exists only while the user is in the chat. A job outlives it. The design adds a **job read grant**:
 
-- The token is `HMAC-SHA256(JOB_GRANT_KEY, job_id + ":" + user_id + ":" + attempts)`, computed by the worker when it claims the job. Nothing secret is stored in the database. JOB_GRANT_KEY is a new Portainer variable, set on the api and agent containers only.
+- The token is `HMAC-SHA256(JOB_GRANT_KEY, job_id + ":" + user_id + ":" + attempts)`, computed by the worker when it claims the job. Nothing secret is stored in the database. JOB_GRANT_KEY is a new Portainer variable, set on the api and agent containers only. It is optional in the stack, so a deploy without it still starts: the worker then does not start and logs why, the user API refuses every grant, and jobs stay queued until they expire.
 - The user API accepts it as a Bearer token **only** on the three GET reads (/v1/issues/open, /v1/calendar/upcoming, /v1/documents). It recomputes the HMAC from the job row and accepts it only while that job is running, under that attempt, with an unexpired lease, for that user. execute, sign-in, connections and every other route refuse it with 401.
 - So a grant cannot write, cannot outlive its job's run, and cannot read another user's data.
 
@@ -1065,7 +1067,7 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 **Known limitations:**
 
 - One worker in one process. A redeploy or crash pauses all jobs until the agent container is back; the leases make it safe, not fast.
-- Throughput is one scenario-1 run per minute on Groq's free tier, shared with the chat, which always goes first.
+- Throughput is one scenario-1 run per minute on Groq's free tier, shared with the chat. Chat goes first only at claim time; a chat message sent while a job runs can get 429 busy for up to about 60 seconds.
 - A restarted job may spend the model tokens of its lost attempt again.
 - A job that needs an answer ends; the user continues in the chat, not in the background.
 - A job read grant is valid for up to the 120-second lease of each attempt; the HMAC key is one shared secret for the api and agent containers.

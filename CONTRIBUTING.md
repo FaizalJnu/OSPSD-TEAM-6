@@ -37,7 +37,9 @@ From here on, all work follows the process below.
 ## Branches and pull requests
 
 * `main` always passes CI, and releases are made from it. Nobody pushes to
-  `main` directly. Every change goes through a pull request.
+  `main` directly. Every change goes through a pull request, and the only pull
+  requests into `main` come from `dev`. Fix something on `main` by fixing it on
+  `dev` and releasing it.
 * Work on a short-lived branch created from the latest `dev`. Name it after the
   issue, for example `12-err-400`, and open the pull request into `dev`.
 * Once a week, before class, a pull request from `dev` to `main` brings that
@@ -70,10 +72,17 @@ When a pull request into `dev` is approved and green, its author merges it with
 **Squash and merge**, so each pull request becomes a single commit on `dev` that
 is easy to revert. Then the author deletes the branch.
 
-A PR whose purpose includes merging `main` release history back into `dev` uses
-**Create a merge commit** instead. That preserves `main` as an ancestor. Squashing
-that synchronization discards the ancestry and can recreate conflicts in the next
-`dev` to `main` release. State this exception in the PR title and description.
+Two kinds of pull request use **Create a merge commit** instead, never squash:
+
+* **The pull request from `dev` to `main`.** A merge commit keeps `dev`'s commits
+  in `main`'s history, so the next pull request from `dev` to `main` contains only
+  the new work. A squash creates a new commit that `dev` does not contain. The
+  next `dev` to `main` pull request then conflicts in every file changed since,
+  and `main` has to be merged back into `dev` first. That happened after the
+  v0.3.0 release PR (#181) was squashed.
+* **A pull request that merges `main` back into `dev`.** It exists only to put
+  `main`'s commits into `dev`'s history, and a squash would discard them. State
+  this exception in the PR title and description.
 
 Failures are reported honestly. We never skip, disable, or loosen a test or a
 check just to get a green result. If a check fails for a reason that has nothing
@@ -115,8 +124,9 @@ issue. The release manager:
 2. Opens a pull request into `dev` that bumps the version and renames
    `## [Unreleased]` in `CHANGELOG.md` to the new version and date, with a fresh
    empty `## [Unreleased]` above it. It goes through normal review.
-3. After the bump reaches `main` through a pull request from `dev`, confirms that
-   CI passed on the `main` commit that will be tagged.
+3. Opens the pull request from `dev` to `main` and, once it is approved and green,
+   merges it with **Create a merge commit**, never squash. Then confirms that CI
+   passed on the `main` commit that will be tagged.
 4. Runs the real-provider tests: `uv run --env-file .env pytest -m provider`.
    CI has no provider credentials, so this is the only check against real
    storage. Every test must pass. Note the result for the release notes.

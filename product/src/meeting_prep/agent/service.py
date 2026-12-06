@@ -15,7 +15,9 @@ that already ran still returns its stored outcomes.
 """
 
 import asyncio
+import dataclasses
 import json
+import re
 import time
 import weakref
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
@@ -36,7 +38,7 @@ from meeting_prep.agent.budget import (
 )
 from meeting_prep.agent.loop import AgentResult, Limits, StepRecord, run
 from meeting_prep.agent.model import Message, ModelClient
-from meeting_prep.agent.proposals import Action, Proposal, approval_matches
+from meeting_prep.agent.proposals import Action, Proposal, approval_matches, proposal_hash
 from meeting_prep.agent.tools_meeting import meeting_tools
 from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
 
@@ -49,6 +51,12 @@ _WITHOUT_DATE_LINE = frozenset({"system_v1"})
 MESSAGE_CHARACTERS = 4_000
 # The model sees at most this many conversation messages, the new one included.
 HISTORY_MESSAGES = 20
+# A reply that mentions approving asks the user to approve something (#199).
+_ASKS_FOR_APPROVAL = re.compile(r"\bapprov", re.IGNORECASE)
+NOTHING_TO_APPROVE = (
+    "No proposal was made, so there is nothing to confirm yet. "
+    "Send the request again and I will prepare one."
+)
 
 
 def system_prompt(version: str = PROMPT_VERSION) -> str:
@@ -185,8 +193,14 @@ class AgentService:
             said = Message("user", text)
             started_at = self.now()
             made: list[Proposal] = []
+            repeated: list[Proposal] = []
 
             def propose(actions: tuple[Action, ...]) -> Proposal:
+                done = self.store.executed_proposal(user, proposal_hash(user, actions))
+                if done is not None:
+                    # The same changes already ran: never a second pending copy (#199).
+                    repeated.append(done)
+                    return done
                 proposal = self.store.create_proposal(
                     user, conversation_id, run_id, actions, self.now()
                 )
@@ -204,6 +218,11 @@ class AgentService:
             if result.stop_reason == "rate_limited":
                 self.budget.block(self.now(), result.retry_after)
             added = _answer_open_tool_calls(list(result.messages[len(prompt) :]))
+            pending = self.store.pending_proposal(user, conversation_id)
+            reply_text = self._checked_text(user, result.final_text, pending, repeated)
+            if reply_text != result.final_text and added and added[-1].role == "assistant":
+                # Save what the user saw, so the next run's history matches it.
+                added[-1] = dataclasses.replace(added[-1], content=reply_text)
             self.store.append_messages(user, conversation_id, [said, *added], self.now())
             self.store.save_run(
                 user,
@@ -217,13 +236,28 @@ class AgentService:
                     self.prompt_version,
                 ),
             )
-            return Reply(
-                result.final_text,
-                result.stop_reason,
-                run_id,
-                self.store.pending_proposal(user, conversation_id),
-                result.retry_after,
-            )
+            return Reply(reply_text, result.stop_reason, run_id, pending, result.retry_after)
+
+    def _checked_text(
+        self,
+        user: str,
+        text: str | None,
+        pending: Proposal | None,
+        repeated: Sequence[Proposal],
+    ) -> str | None:
+        """The reply asks for approval only when a pending proposal exists (#199).
+
+        Without one, a repeat of an executed proposal says it is done, with its stored
+        outcomes; any other reply that mentions approving is replaced.
+        """
+        if text is None or pending is not None:
+            return text
+        if repeated:
+            done = repeated[-1]
+            return _already_done(done, self.store.outcomes(user, done.id))
+        if _ASKS_FOR_APPROVAL.search(text):
+            return NOTHING_TO_APPROVE
+        return text
 
     # --- Proposals ---
 
@@ -330,6 +364,20 @@ class AgentService:
             lock = self._locks[key] = asyncio.Lock()
         async with lock:
             yield
+
+
+def _already_done(proposal: Proposal, outcomes: Sequence[ActionOutcome]) -> str:
+    """The reply for a repeat of an executed proposal: what already ran, and how it went."""
+    parts = []
+    for outcome in outcomes:
+        run_id = outcome.detail.get("run_id")
+        suffix = f" (run {run_id})" if isinstance(run_id, str) else ""
+        parts.append(f"{outcome.kind} {outcome.status}{suffix}")
+    results = "; ".join(parts) or "no outcome was recorded"
+    return (
+        f"This meeting was already created by proposal {proposal.id}, so nothing new was "
+        f"proposed. Stored outcome: {results}."
+    )
 
 
 def _recent(history: list[Message], count: int) -> list[Message]:

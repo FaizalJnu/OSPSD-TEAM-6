@@ -7,6 +7,7 @@ show what they returned. Run them with:
 """
 
 import mimetypes
+import secrets
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
@@ -152,7 +153,7 @@ def demo_agent() -> FakeAgentClient:
     return agent
 
 
-DEMO_TOKEN = "demo" * 10 + "ses"  # 43 characters, like a real session token
+DEMO_EMAIL = "demo@example.com"
 
 
 def app_from_env() -> FastAPI:
@@ -165,10 +166,11 @@ def app_from_env() -> FastAPI:
         )
         documents = FakeDocumentsClient()
         documents.files[DEMO_AGENDA] = "# Sprint review\n\n1. Open bugs\n2. Release go or no-go\n"
+        auth = FakeAuthClient()
         app = create_app(
             FakeApiClient(),
             demo_agent(),
-            FakeAuthClient({DEMO_TOKEN: "demo@example.com"}),
+            auth,
             web,
             FakeConnectionsClient(),
             documents,
@@ -177,8 +179,12 @@ def app_from_env() -> FastAPI:
         @app.get("/dev/sign-in")
         def dev_sign_in() -> RedirectResponse:
             # FAKE_API=1 only: stands in for Google so the pages can be tried locally.
+            # Like the API, each sign-in is a new session, so signing out revokes only
+            # that one and signing in again works.
+            token = secrets.token_urlsafe(32)  # 43 characters, like a real session token
+            auth.users[token] = DEMO_EMAIL
             response = RedirectResponse("/", status_code=303)
-            response.set_cookie("meeting_session", DEMO_TOKEN, httponly=True, samesite="lax")
+            response.set_cookie(web.session_cookie, token, httponly=True, samesite="lax")
             return response
 
         return app

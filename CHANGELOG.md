@@ -32,6 +32,13 @@ and author.
   replaced. Repeating a meeting that already exists names it, with its day and
   time, and links the Trello card, the calendar day and the agenda, with no raw
   IDs. Without an end time, the agent proposes 1 hour and says so. [#210] (@Vikram739)
+- **The agent knows its real proposals and skips its own cards.** Each turn it is
+  told the conversation's pending and executed proposals, with title, time and
+  outcome. A reply asking for approval when nothing is pending is corrected once
+  inside the same run; if that fails, the reply says "I could not prepare the
+  meeting this time. Please try again in a minute." instead of asking you to send
+  the request again. Cards Meeting Prep created are no longer read back as open
+  issues for the agenda. [#212] (@Vikram739)
 
 ### Documentation
 
@@ -374,3 +381,4 @@ list the known gaps that 0.1.0 fixed.
 [#195]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/195
 [#199]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/199
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
+[#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212

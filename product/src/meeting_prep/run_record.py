@@ -18,6 +18,7 @@ Step states:
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from math import ceil
@@ -124,6 +125,15 @@ def record_path(run_id: str) -> str:
 def marker(run_id: str) -> str:
     """The marker in the issue and event titles, which tracker recovery searches for."""
     return f"[{run_id}]"
+
+
+# A title meeting_title made: "Review: <title> [<12 lowercase hex characters>]".
+_MEETING_TITLE = re.compile(rf"Review: .* \[[0-9a-f]{{{RUN_ID_LENGTH}}}\]")
+
+
+def is_meeting_prep_title(title: str) -> bool:
+    """True if Meeting Prep made an issue or event with this title (#212)."""
+    return _MEETING_TITLE.fullmatch(title) is not None
 
 
 def meeting_title(request: MeetingRequest, run_id: str) -> str:

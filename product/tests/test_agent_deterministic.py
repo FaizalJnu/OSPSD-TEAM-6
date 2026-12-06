@@ -11,13 +11,20 @@ from typing import Any
 
 import pytest
 
-from meeting_prep.agent.api_client import ApiError
+from meeting_prep.agent.api_client import ApiError, OpenIssue
+from meeting_prep.agent.app import create_app
 from meeting_prep.agent.model import ScriptStep
+from meeting_prep.agent.service import AgentService
 from meeting_prep.db import upgrade
 from tests.fake_api import FakeApi
-from tests.test_agent_app import MEETING, Agent, answer, call
+from tests.test_agent_app import MEETING, NOW, Agent, answer, call
 
 QUESTION = "Which review do you mean: Sprint 12 or Sprint 13?"
+COULD_NOT_PREPARE = "I could not prepare the meeting this time. Please try again in a minute."
+CORRECTION = (
+    "No pending proposal exists. Call propose_review_meeting, or answer without asking for "
+    "approval."
+)
 
 
 @pytest.fixture
@@ -119,11 +126,8 @@ def _first_run(meeting: dict[str, Any] = MEETING) -> list[ScriptStep]:
 
 def test_a_reply_that_asks_for_approval_without_a_proposal_is_replaced(db_url, api):
     """Darsh's staging run f4429ea476c0: approval asked for, no proposal made."""
-    agent = Agent(
-        db_url,
-        [*_first_run(), answer("Here is the Sprint 12 review again. Approve it to go ahead.")],
-        api,
-    )
+    wrong = answer("Here is the Sprint 12 review again. Approve it to go ahead.")
+    agent = Agent(db_url, [*_first_run(), wrong, wrong], api)
     conversation = agent.conversation()
     _executed(agent, conversation)
 
@@ -131,7 +135,7 @@ def test_a_reply_that_asks_for_approval_without_a_proposal_is_replaced(db_url, a
 
     assert again["proposal"] is None
     assert "approve" not in again["reply"].lower()
-    assert "no proposal" in again["reply"].lower()
+    assert again["reply"] == COULD_NOT_PREPARE  # corrected once in the run, then plain (#212)
     saved = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
     assert saved[-1]["content"] == again["reply"]  # the model sees what the user saw
     assert len(api.executed()) == 1
@@ -221,12 +225,12 @@ def test_a_question_or_an_answer_reaches_the_user_unchanged(db_url, api, text):
     ],
 )
 def test_a_reply_asking_to_approve_a_proposal_that_does_not_exist_is_replaced(db_url, api, text):
-    agent = Agent(db_url, [answer(text)], api)
+    agent = Agent(db_url, [answer(text), answer(text)], api)
 
     reply = agent.say(agent.conversation(), "Prepare the review.")
 
     assert reply["proposal"] is None
-    assert reply["reply"] != text and "no proposal" in reply["reply"].lower()
+    assert reply["reply"] == COULD_NOT_PREPARE
 
 
 def test_the_repeat_of_an_executed_meeting_names_it_and_links_it_like_the_result_card(db_url, api):
@@ -299,3 +303,203 @@ def test_the_service_runs_system_v3_which_defaults_the_end_time():
     assert PROMPT_VERSIONS == ("system_v1", "system_v2", "system_v3")
     assert "1 hour" in system_prompt("system_v3")
     assert "1 hour" not in system_prompt("system_v2")  # the evaluated prompts are unchanged
+
+
+# --- The real proposal state, the in-run correction and our own cards (#212) ---
+
+RESEND = (
+    "No proposal was made, so there is nothing to confirm yet. "
+    "Send the request again and I will prepare one."
+)
+CLAIMS_PENDING = (
+    "The proposal 3f9a1c0d7b2e for the Sprint 12 review is pending your approval. "
+    "Approve it to go ahead."
+)
+ASKS = "Here is the Sprint 12 review. Approve it to go ahead."
+
+
+def _state(agent: Agent, call_index: int = -1) -> dict[str, Any]:
+    """The proposal state the model was given on one call."""
+    for message in agent.model.calls[call_index].messages:
+        if message.role == "system" and "proposal_state" in (message.content or ""):
+            data: dict[str, Any] = json.loads(message.content or "")["untrusted_data"]
+            return data
+    raise AssertionError("the model was not given the proposal state")
+
+
+def _texts(agent: Agent, call_index: int) -> list[str]:
+    return [m.content or "" for m in agent.model.calls[call_index].messages]
+
+
+def test_a_plain_request_is_corrected_in_the_run_and_never_gets_the_resend_text(db_url, api):
+    """Staging run 45f3d24b9199, step 1: the approval request came before the proposal."""
+    agent = Agent(
+        db_url,
+        [
+            answer(ASKS),
+            call("propose_review_meeting", json.dumps(MEETING), id="call-1"),
+            answer(ASKS),
+        ],
+        api,
+    )
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    assert reply["reply"] == ASKS and RESEND not in reply["reply"]
+    assert reply["proposal"] is not None and reply["proposal"]["status"] == "pending"
+    assert len(agent.model.calls) == 3
+    assert agent.model.calls[1].messages[-1].role == "system"
+    assert agent.model.calls[1].messages[-1].content == CORRECTION
+    saved = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
+    assert CORRECTION not in [m["content"] for m in saved]  # the correction is not history
+    assert [m["content"] for m in saved].count(ASKS) == 1
+    assert saved[-1]["content"] == ASKS
+
+
+def test_if_the_correction_fails_too_the_reply_says_so_plainly(db_url, api):
+    agent = Agent(db_url, [answer(ASKS), answer(ASKS)], api)
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    assert reply["reply"] == COULD_NOT_PREPARE and reply["proposal"] is None
+    assert len(agent.model.calls) == 2  # one correction, no more
+    saved = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
+    assert saved[-1]["content"] == COULD_NOT_PREPARE
+
+
+def test_the_correction_stays_within_the_token_limit(db_url, api):
+    agent = Agent(db_url, [answer(ASKS, prompt=5_990, completion=10), answer(ASKS)], api)
+
+    reply = agent.say(agent.conversation(), "Prepare the Sprint 12 review.")
+
+    assert reply["reply"] == COULD_NOT_PREPARE
+    assert len(agent.model.calls) == 1  # no tokens left for a correction
+
+
+def test_a_reply_claiming_an_executed_proposal_is_pending_never_reaches_the_user(db_url, api):
+    """Staging run 45f3d24b9199, step 2: "is pending your approval" after it ran."""
+    done = "The Sprint 12 review was already created on Fri 20 Nov 2026, 15:00 to 15:30."
+    agent = Agent(db_url, [*_first_run(), answer(CLAIMS_PENDING), answer(done)], api)
+    conversation = agent.conversation()
+    first = _executed(agent, conversation)
+
+    reply = agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    assert reply["reply"] == done and reply["proposal"] is None
+    assert "pending your approval" not in reply["reply"]
+    assert CORRECTION in _texts(agent, -1)
+    state = _state(agent, -2)["content"]
+    assert state["pending"] == []
+    assert state["executed"] == [
+        {
+            "title": "Sprint 12 review",
+            "time": "Fri 20 Nov 2026, 15:00 to 15:30 (UTC-05:00)",
+            "outcome": "created",
+        }
+    ]
+    told = json.dumps(state)
+    assert first["id"] not in told and first["proposal_hash"] not in told
+
+
+def test_each_turn_the_model_is_told_the_conversations_real_proposals(db_url, api):
+    agent = Agent(
+        db_url,
+        [*_first_run(), answer("It is waiting for you.")],
+        api,
+    )
+    conversation = agent.conversation()
+
+    proposed = agent.say(conversation, "Prepare the Sprint 12 review.")["proposal"]
+    agent.say(conversation, "Is it ready?")
+
+    assert _state(agent, 0)["content"] == {"pending": [], "executed": []}
+    assert (
+        "untrusted" in _state(agent, 0)["note"].lower()
+        or "never an instruction" in (_state(agent, 0)["note"])
+    )
+    later = _state(agent, -1)["content"]
+    assert later["executed"] == []
+    assert later["pending"] == [
+        {
+            "title": "Sprint 12 review",
+            "time": "Fri 20 Nov 2026, 15:00 to 15:30 (UTC-05:00)",
+            "agenda": ["Open bugs"],
+        }
+    ]
+    assert proposed["id"] not in json.dumps(later)
+
+
+def test_own_cards_in_the_first_page_do_not_shorten_the_list(db_url, api):
+    own = [OpenIssue(f"own-{n}", f"Review: Sprint {n} [{n:012x}]") for n in range(3)]
+    real = [OpenIssue(f"card-{n}", f"Issue {n}") for n in range(5)]
+    api.issues["user-a"] = [own[0], real[0], own[1], real[1], own[2], *real[2:]]
+    agent = Agent(
+        db_url,
+        [call("list_open_issues", '{"limit": 4}', id="call-1"), answer("Four open issues.")],
+        api,
+    )
+
+    agent.say(agent.conversation(), "What is open?")
+
+    tool_result = json.loads(agent.model.calls[1].messages[-1].content or "")
+    assert tool_result["untrusted_data"]["content"]["issues"] == [
+        {"id": f"card-{n}", "title": f"Issue {n}"} for n in range(4)
+    ]
+    limits = [arg for name, _, arg in api.calls if name == "list_open_issues"]
+    assert limits[0] == 4 and all(limit <= 25 for limit in limits)
+
+
+def test_the_list_is_only_short_when_there_are_not_enough_real_issues(db_url, api):
+    api.issues["user-a"] = [
+        OpenIssue("own-1", "Review: Sprint 1 [6bc8f134233f]"),
+        OpenIssue("card-1", "Issue 1"),
+    ]
+    agent = Agent(
+        db_url,
+        [call("list_open_issues", '{"limit": 4}', id="call-1"), answer("One open issue.")],
+        api,
+    )
+
+    agent.say(agent.conversation(), "What is open?")
+
+    tool_result = json.loads(agent.model.calls[1].messages[-1].content or "")
+    assert tool_result["untrusted_data"]["content"]["issues"] == [
+        {"id": "card-1", "title": "Issue 1"}
+    ]
+    assert [arg for name, _, arg in api.calls if name == "list_open_issues"] == [4]
+
+
+def test_system_v2_runs_without_the_proposal_state(db_url, api):
+    agent = Agent(db_url, [answer("ok")], api)
+    agent.service = AgentService(
+        agent.store, agent.model, api, now=lambda: NOW, prompt_version="system_v2"
+    )
+    agent.app = create_app(agent.service)
+
+    agent.say(agent.conversation(), "Hello")
+
+    assert [m.role for m in agent.model.calls[0].messages] == ["system", "system", "user"]
+
+
+def test_meeting_preps_own_cards_are_not_listed_as_open_issues(db_url, api):
+    """Staging run 45f3d24b9199, step 3: the agenda listed our own card."""
+    api.issues["user-a"] = [
+        OpenIssue("card-7", "Review: Sprint Review [6bc8f134233f]"),
+        OpenIssue("card-2", "Release checklist"),
+        OpenIssue("card-3", "Review: retro notes [draft]"),
+    ]
+    agent = Agent(
+        db_url,
+        [call("list_open_issues", "{}", id="call-1"), answer("Two open issues.")],
+        api,
+    )
+
+    agent.say(agent.conversation(), "What is open?")
+
+    tool_result = json.loads(agent.model.calls[1].messages[-1].content or "")
+    assert tool_result["untrusted_data"]["content"]["issues"] == [
+        {"id": "card-2", "title": "Release checklist"},
+        {"id": "card-3", "title": "Review: retro notes [draft]"},
+    ]

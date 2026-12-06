@@ -155,8 +155,17 @@ def test_the_next_message_sends_the_whole_history_back(db_url, api):
     agent.say(conversation, "Is that all?")
 
     roles = [message.role for message in agent.model.calls[2].messages]
-    # The prompt, the date line, then the saved history and the new message.
-    assert roles == ["system", "system", "user", "assistant", "tool", "assistant", "user"]
+    # The prompt, the date line, the proposal state, then the history and the new message.
+    assert roles == [
+        "system",
+        "system",
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+    ]
 
 
 def test_tool_calls_a_run_stopped_before_are_answered_so_the_history_stays_valid(db_url, api):
@@ -238,7 +247,8 @@ def test_the_date_line_moves_with_the_clock_and_is_not_saved(db_url, api):
 
     second = agent.model.calls[1].messages
     assert second[1].content is not None and "Tuesday 2026-11-24 09:00" in second[1].content
-    assert [m.role for m in second].count("system") == 2  # the first run's line was not kept
+    # The prompt, the date line and the proposal state: the first run's line was not kept.
+    assert [m.role for m in second].count("system") == 3
     shown = agent.client().get(f"/v1/conversations/{conversation}").json()
     assert [m["role"] for m in shown["messages"]] == ["user", "assistant", "user", "assistant"]
 

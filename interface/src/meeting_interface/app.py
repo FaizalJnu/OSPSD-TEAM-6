@@ -1,11 +1,12 @@
-"""Pages for running the review-meeting scenario by hand.
+"""The web interface: the home page, the chat, jobs, connections, and the form by hand.
 
-Routes only collect what the person typed, call the API service, and show what
-it returned. Run them with:
+Routes only collect what the person typed, call the API and agent services, and
+show what they returned. Run them with:
 
     uvicorn --factory meeting_interface.app:app_from_env
 """
 
+import mimetypes
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
@@ -29,6 +30,7 @@ from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
 from meeting_interface.fake_documents import FakeDocumentsClient
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES, FormProblem, MeetingForm
+from meeting_interface.home import add_home_routes
 from meeting_interface.jobs import add_job_routes
 from meeting_interface.messages import error_help, status_label, step_label
 from meeting_interface.models import Step, StepStatus
@@ -37,6 +39,8 @@ from meeting_interface.session import WebSettings, add_session
 __all__ = ["WebSettings", "app_from_env", "create_app"]
 
 HERE = Path(__file__).parent
+# Not every system's MIME table knows the self-hosted fonts (static/fonts).
+mimetypes.add_type("font/woff2", ".woff2")
 
 SECURITY_HEADERS = {
     # Only our own scripts and styles run; links from providers cannot load anything.
@@ -77,13 +81,15 @@ def create_app(
     add_session(app, auth, web)
     add_chat_routes(app, templates, agent, web, documents)
     add_job_routes(app, templates, agent, web)
+    add_home_routes(app, templates, agent, web, connections)
     if connections is not None:
         add_connection_routes(app, templates, connections, web)
 
-    @app.get("/", response_class=HTMLResponse)
-    def start(request: Request) -> HTMLResponse:
+    @app.get("/prepare", response_class=HTMLResponse)
+    def prepare(request: Request) -> HTMLResponse:
+        """Prepare a review meeting by hand, without the agent."""
         return templates.TemplateResponse(
-            request, "index.html", {"time_zones": TIME_ZONES, "default_zone": DEFAULT_TIME_ZONE}
+            request, "prepare.html", {"time_zones": TIME_ZONES, "default_zone": DEFAULT_TIME_ZONE}
         )
 
     @app.post("/runs", response_class=HTMLResponse)
@@ -171,7 +177,7 @@ def app_from_env() -> FastAPI:
         @app.get("/dev/sign-in")
         def dev_sign_in() -> RedirectResponse:
             # FAKE_API=1 only: stands in for Google so the pages can be tried locally.
-            response = RedirectResponse("/chat", status_code=303)
+            response = RedirectResponse("/", status_code=303)
             response.set_cookie("meeting_session", DEMO_TOKEN, httponly=True, samesite="lax")
             return response
 

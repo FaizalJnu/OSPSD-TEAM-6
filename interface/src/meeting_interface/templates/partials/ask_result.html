@@ -1,0 +1,17 @@
+{% if signed_out %}
+<p class="error" role="alert">Your session has ended. <a href="{{ sign_in_url }}">Sign in with Google</a> and ask again.</p>
+{% else %}
+<input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ next_key }}" hx-swap-oob="true">
+{% if problem %}
+<p class="error" role="alert">{{ problem }}</p>
+{% elif error %}
+<div class="error" role="alert">
+  <h2>{{ help.title }}</h2>
+  <p><strong>What to do:</strong> {{ help.next_step }}</p>
+  {% if error.retry_after %}<p>Try again in about {{ error.retry_after }} seconds.</p>{% endif %}
+</div>
+{% elif job %}
+<p class="note" role="status" data-submitted>Job started. You can close this page. <a href="/jobs/{{ job.id }}">Follow this job</a>.</p>
+{% with oob = true %}{% include "partials/today.html" %}{% endwith %}
+{% endif %}
+{% endif %}

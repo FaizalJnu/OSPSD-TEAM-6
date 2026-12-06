@@ -9,6 +9,7 @@ one step: queued, running, then its end, picked by the same words.
 """
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from meeting_interface.agent_client import AgentError
 from meeting_interface.agent_models import (
@@ -48,6 +49,11 @@ DEMO_RUN = {
     },
     "agenda": {"path": DEMO_AGENDA},
 }
+
+
+def _now() -> str:
+    """Jobs carry the real time, so the home page counts a new one as today's."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def proposal(proposal_id: str = "p-1", status: str = "pending", **changes: object) -> Proposal:
@@ -154,7 +160,7 @@ class FakeAgentClient:
             proposal=None,
             reply=None,
             error=None,
-            created_at="2026-11-24T15:00:00+00:00",
+            created_at=_now(),
         )
         self.jobs[job.id] = job
         self._job_keys[idempotency_key] = (job.id, text, time_zone)
@@ -178,7 +184,7 @@ class FakeAgentClient:
             raise AgentError("not_found", "no such job")
         job = self.jobs[job_id]
         if job.active:
-            job = replace(job, status="cancelled", finished_at="2026-11-24T15:01:00+00:00")
+            job = replace(job, status="cancelled", finished_at=_now())
             self.jobs[job_id] = job
         return job
 
@@ -196,7 +202,7 @@ class FakeAgentClient:
         if not self.advance_jobs or not job.active:
             return job
         if job.status == "queued":
-            job = replace(job, status="running", started_at="2026-11-24T15:00:05+00:00")
+            job = replace(job, status="running", started_at=_now())
         else:
             job = self._finished(job)
         self.jobs[job_id] = job
@@ -204,7 +210,7 @@ class FakeAgentClient:
 
     def _finished(self, job: Job) -> Job:
         text = job.text.lower()
-        done = replace(job, finished_at="2026-11-24T15:00:40+00:00", conversation_id="c-job")
+        done = replace(job, finished_at=_now(), conversation_id="c-job")
         if "stop" in text:
             return replace(done, status="failed", error=JobError("timeout", "The run timed out."))
         if "prep" in text or "fail" in text:

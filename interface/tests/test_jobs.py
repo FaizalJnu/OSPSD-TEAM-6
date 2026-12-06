@@ -51,10 +51,11 @@ def key_in(page: str) -> str:
 
 def test_jobs_is_in_the_menu_next_to_ask_the_agent(client):
     page = client.get("/chat").text
+    menu = page[page.index('<nav class="nav"') : page.index("</nav>")]
 
-    assert '<a href="/chat">Ask the agent</a>\n    <a href="/jobs">Jobs</a>' in page.replace(
-        "\r\n", "\n"
-    )
+    links = re.findall(r'<a href="([^"]+)"', menu)
+    assert links.index("/jobs") == links.index("/chat") + 1
+    assert ">Jobs</a>" in menu
 
 
 def test_jobs_page_has_the_form_with_a_key_and_the_time_zone(client):

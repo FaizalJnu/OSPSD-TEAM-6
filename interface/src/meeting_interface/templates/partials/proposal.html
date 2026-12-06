@@ -23,7 +23,7 @@
   <form class="decision">
     <input type="hidden" name="proposal_hash" value="{{ proposal.proposal_hash }}">
     <button hx-post="/proposals/{{ proposal.id }}/approve" hx-target="closest article" hx-swap="outerHTML" hx-indicator="#thinking">Approve</button>
-    <button hx-post="/proposals/{{ proposal.id }}/reject" hx-target="closest article" hx-swap="outerHTML">Reject</button>
+    <button class="ghost" hx-post="/proposals/{{ proposal.id }}/reject" hx-target="closest article" hx-swap="outerHTML">Reject</button>
   </form>
   {% endif %}
 

@@ -47,7 +47,7 @@
 
   {% if job.active %}
   <form class="decision">
-    <button hx-post="/jobs/{{ job.id }}/cancel" hx-target="#job" hx-swap="outerHTML">Cancel</button>
+    <button class="ghost" hx-post="/jobs/{{ job.id }}/cancel" hx-target="#job" hx-swap="outerHTML">Cancel</button>
   </form>
   {% endif %}
 

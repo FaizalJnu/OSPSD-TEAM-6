@@ -67,6 +67,26 @@ def asks_for_approval(text: str | None) -> bool:
     return text is not None and ASKS_FOR_APPROVAL.search(text) is not None
 
 
+def remember_conversation(response: Response, conversation_id: str, *, secure: bool) -> None:
+    """Tell the browser which conversation /chat shows next."""
+    response.set_cookie(
+        CHAT_COOKIE,
+        conversation_id,
+        path="/chat",
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+    )
+
+
+def conversation_for(agent_as_user: AgentClient, conversation_id: str, time_zone: str) -> str:
+    """The conversation to send to: the given one, or a new one in the time zone."""
+    if conversation_id:
+        return conversation_id
+    zone = time_zone if time_zone in TIME_ZONES else DEFAULT_TIME_ZONE
+    return agent_as_user.start_conversation(zone).id
+
+
 def add_chat_routes(
     app: FastAPI,
     templates: Jinja2Templates,
@@ -83,16 +103,6 @@ def add_chat_routes(
         asks_for_approval=asks_for_approval,
     )
     secure = (web.public_origin or "").startswith("https://")
-
-    def remember(response: Response, conversation_id: str) -> None:
-        response.set_cookie(
-            CHAT_COOKIE,
-            conversation_id,
-            path="/chat",
-            httponly=True,
-            samesite="lax",
-            secure=secure,
-        )
 
     def forget(response: Response) -> None:
         response.delete_cookie(CHAT_COOKIE, path="/chat", httponly=True, samesite="lax")
@@ -143,9 +153,7 @@ def add_chat_routes(
             return fragment(request, "exchange", problem="Type a message first.")
         agent_as_user = agent.as_user(token)
         try:
-            if not conversation_id:
-                zone = time_zone if time_zone in TIME_ZONES else DEFAULT_TIME_ZONE
-                conversation_id = agent_as_user.start_conversation(zone).id
+            conversation_id = conversation_for(agent_as_user, conversation_id, time_zone)
             reply = agent_as_user.send_message(conversation_id, text)
         except AgentError as error:
             return fragment(
@@ -159,7 +167,7 @@ def add_chat_routes(
         response = fragment(
             request, "exchange", text=text, conversation_id=conversation_id, reply=reply
         )
-        remember(response, conversation_id)
+        remember_conversation(response, conversation_id, secure=secure)
         return response
 
     @app.post("/proposals/{proposal_id}/approve", response_class=HTMLResponse)

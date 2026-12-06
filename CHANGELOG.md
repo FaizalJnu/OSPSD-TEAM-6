@@ -40,6 +40,14 @@ and author.
   that ends with a proposal shows the same proposal and Approve button as the chat;
   a waiting or running job can be cancelled; and a job that asked a question opens
   in the chat. Every error says what to do next. [#207] (@Vikram739)
+- **A new home page and a dark theme.** The home page greets you, shows whether
+  Google Calendar, your Trello list and Storage are connected, and has one box to
+  ask the agent: it opens the chat with the answer, or, with **Run in the
+  background** on, starts a job that appears under **Today** with its live status.
+  The form by hand moved to **Prepare by hand** (`/prepare`). Every page has the
+  new header, follows your device's light or dark setting, and has a button that
+  switches and remembers the theme. Fonts are served by Meeting Prep itself, and
+  animations stop when your device asks for reduced motion. [#216] (@Vikram739)
 
 #### Fixed
 
@@ -409,3 +417,4 @@ list the known gaps that 0.1.0 fixed.
 [#207]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/207
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212
+[#216]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/216

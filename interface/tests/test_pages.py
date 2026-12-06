@@ -6,8 +6,8 @@ from meeting_interface.models import RunRequest, RunResult
 from tests.conftest import FORM
 
 
-def test_start_page_shows_the_form(client):
-    page = client.get("/")
+def test_prepare_page_shows_the_form(client):
+    page = client.get("/prepare")
 
     assert page.status_code == 200
     for name in ("title", "day", "start_time", "end_time", "time_zone", "agenda"):
@@ -17,11 +17,11 @@ def test_start_page_shows_the_form(client):
     assert "/static/htmx.min.js" in page.text
 
 
-def test_start_page_says_what_is_happening_while_the_run_is_slow(client):
-    page = client.get("/")
+def test_prepare_page_says_what_is_happening_while_the_run_is_slow(client):
+    page = client.get("/prepare")
 
     assert "htmx-indicator" in page.text
-    assert "Working" in page.text
+    assert "Working: talking to the issue tracker" in page.text
 
 
 def test_htmx_is_served_locally(client):

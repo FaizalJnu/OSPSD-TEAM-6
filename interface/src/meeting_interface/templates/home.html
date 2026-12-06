@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="/static/home.js" defer></script>{% endblock %}
+{% block content %}
+<h1 class="greeting">{{ greeting }}</h1>
+<p class="lead">What should we prepare today? Nothing is created until you approve.</p>
+
+{% if not request.state.user %}
+<p><a class="btn" href="{{ sign_in_url }}">Sign in with Google</a></p>
+{% else %}
+<ul class="conns" aria-label="Connections">
+  {% for chip in chips %}
+  <li>{% if chip.href %}<a class="pill conn-{{ chip.state }}" href="{{ chip.href }}">{% else %}<span class="pill conn-{{ chip.state }}">{% endif %}<span class="dot" aria-hidden="true"></span>{{ chip.label }}{% if chip.note %} <span class="pill-note">{{ chip.note }}</span>{% endif %}{% if chip.href %}</a>{% else %}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+
+<form class="ask" id="ask-form" action="/ask" method="post"
+      hx-post="/ask" hx-target="#ask-result" hx-indicator="#working" hx-disabled-elt="find button">
+  <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  <h2 class="ask-title">New request</h2>
+  <input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ idempotency_key }}">
+  <label for="ask-text" class="visually-hidden">Your request</label>
+  <textarea id="ask-text" name="text" rows="3" maxlength="4000" required
+            placeholder="Prepare Friday's sprint review from our open issues"></textarea>
+  <div class="row">
+    <div class="opts">
+      <label class="toggle">
+        <input type="checkbox" name="background" value="1">
+        <span class="switch" aria-hidden="true"></span>Run in the background
+      </label>
+      <label for="ask-zone" class="visually-hidden">Time zone</label>
+      <select id="ask-zone" class="tz" name="time_zone">
+        {% for zone in time_zones %}
+        <option value="{{ zone }}"{% if zone == default_zone %} selected{% endif %}>{{ zone }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn" type="submit">Ask the agent</button>
+  </div>
+</form>
+
+<div class="chips" role="group" aria-label="Suggestions">
+  {% for suggestion in suggestions %}
+  <button type="button" class="chip" data-suggestion="{{ suggestion }}">{{ suggestion }}</button>
+  {% endfor %}
+</div>
+
+<p id="working" class="htmx-indicator" role="status">
+  Working: the agent is reading your issues, calendar and documents. This can take up to a minute.
+</p>
+<div id="ask-result" aria-live="polite"></div>
+
+<section class="today-section" aria-labelledby="today-label">
+  <h2 class="label" id="today-label">Today</h2>
+  {% include "partials/today.html" %}
+  <a class="all" href="/jobs">See all jobs</a>
+</section>
+
+<p class="hand">Prefer a form? <a href="/prepare">Prepare a meeting by hand</a></p>
+{% endif %}
+{% endblock %}

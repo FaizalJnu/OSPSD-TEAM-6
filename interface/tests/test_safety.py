@@ -1,5 +1,7 @@
 """Text from the API, the providers and the model is shown, never run."""
 
+import pytest
+
 from meeting_interface.api_client import ApiError
 from meeting_interface.fake_api import OK, run_with
 from tests.conftest import FORM
@@ -35,8 +37,9 @@ def test_pages_send_a_content_security_policy(client):
     assert headers["x-content-type-options"] == "nosniff"
 
 
-def test_pages_have_no_inline_script_or_style_the_policy_would_block(client):
-    page = client.get("/").text
+@pytest.mark.parametrize("path", ["/", "/prepare", "/chat", "/jobs", "/connections"])
+def test_pages_have_no_inline_script_or_style_the_policy_would_block(client, path):
+    page = client.get(path).text
 
     assert "<script>" not in page
     assert "<style" not in page

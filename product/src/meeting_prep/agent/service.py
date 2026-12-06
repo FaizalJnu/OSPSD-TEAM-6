@@ -49,7 +49,7 @@ from meeting_prep.agent.jobs import (
     job_view,
     request_hash,
 )
-from meeting_prep.agent.loop import AgentResult, Limits, StepRecord, run
+from meeting_prep.agent.loop import AgentResult, CancelToken, Limits, StepRecord, run
 from meeting_prep.agent.model import Message, ModelClient
 from meeting_prep.agent.proposals import Action, Proposal, approval_matches, proposal_hash
 from meeting_prep.agent.tools import ToolRegistry
@@ -232,8 +232,37 @@ class AgentService:
             self.budget.reserve(run_id)
             self._in_flight[user] = self._in_flight.get(user, 0) + 1
 
+    def chat_in_flight(self) -> bool:
+        """A chat message is being answered in this process; the worker waits for it."""
+        return bool(self._in_flight)
+
+    async def run_job_turn(self, job: Job, conversation_id: str, cancel: CancelToken) -> Reply:
+        """Run one background job's request as a message in its conversation (12.3).
+
+        The submit already applied the user's limits. The run reserves the shared token
+        budget like a chat run, so the two never pass Groq's limit together.
+        """
+        run_id = new_id()
+        self.budget.reserve(run_id)
+        try:
+            return await self._send(
+                job.user_id, conversation_id, job.time_zone, job.text, run_id, cancel
+            )
+        finally:
+            self.budget.release(run_id)
+
+    def budget_fits_a_run(self) -> bool:
+        now = self.now()
+        return self.budget.retry_after(now, self.store.token_usage_since(now - DAY)) is None
+
     async def _send(
-        self, user: str, conversation_id: str, time_zone: str, text: str, run_id: str
+        self,
+        user: str,
+        conversation_id: str,
+        time_zone: str,
+        text: str,
+        run_id: str,
+        cancel: CancelToken | None = None,
     ) -> Reply:
         async with self._lock(f"conversation:{conversation_id}"):
             history = _recent(self.store.messages(user, conversation_id), HISTORY_MESSAGES - 1)
@@ -261,9 +290,13 @@ class AgentService:
                 prompt.append(self._proposal_state(user, conversation_id))
             prompt += [*history, said]
             registry = meeting_tools(self.api, user, propose, self.now)
-            result = await run(prompt, self.model, registry, self.limits, clock=self.clock)
+            result = await run(
+                prompt, self.model, registry, self.limits, cancel=cancel, clock=self.clock
+            )
             if self._needs_correction(user, conversation_id, result, repeated):
-                result = await self._corrected(result, registry, user, conversation_id, repeated)
+                result = await self._corrected(
+                    result, registry, user, conversation_id, repeated, cancel
+                )
 
             self.budget.observe(self.now(), result.rate_limit)
             if result.stop_reason == "rate_limited":
@@ -334,6 +367,7 @@ class AgentService:
         user: str,
         conversation_id: str,
         repeated: Sequence[Proposal],
+        cancel: CancelToken | None = None,
     ) -> AgentResult:
         """Send the model one correction inside the run, within what is left of the limits.
 
@@ -349,7 +383,9 @@ class AgentService:
             return failed
         messages = [*first.messages, Message("system", CORRECTION)]
         remaining = Limits(steps_left, seconds_left, tokens_left)
-        second = await run(messages, self.model, registry, remaining, clock=self.clock)
+        second = await run(
+            messages, self.model, registry, remaining, cancel=cancel, clock=self.clock
+        )
         merged = dataclasses.replace(
             second,
             steps=first.steps + second.steps,

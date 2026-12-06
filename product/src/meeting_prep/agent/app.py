@@ -24,8 +24,10 @@ their message limit is 429 ``rate_limited``, and a run that does not fit the sha
 token budget is 429 ``busy``; both set Retry-After and never call the model.
 """
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, Query, Request
@@ -38,11 +40,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from meeting_prep.agent.api_client import ActionOutcome
 from meeting_prep.agent.http_api import HttpApiClient
-from meeting_prep.agent.jobs import JobStatus
+from meeting_prep.agent.jobs import JobStatus, job_grant
 from meeting_prep.agent.model import GroqModel
 from meeting_prep.agent.model import Message as ChatMessage
 from meeting_prep.agent.proposals import Proposal, proposal_view
 from meeting_prep.agent.service import MESSAGE_CHARACTERS, AgentError, AgentService
+from meeting_prep.agent.worker import JobWorker, build_worker
 from meeting_prep.api.sign_in import AuthError, SessionAuth, agent_principal, validate_origin
 from meeting_prep.config import require
 from meeting_prep.db import create_engine_for
@@ -105,26 +108,47 @@ class Approve(_Body):
     proposal_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+def forward_credentials(user: str) -> str | None:
+    """What the agent sends the user API for ``user``: the signed-in session in a
+    request, or the running job's read-only grant in the worker (DESIGN.md 12.5)."""
+    principal = agent_principal.get()
+    if principal is not None and principal.user.id == user:
+        return principal.token
+    grant = job_grant.get()
+    if grant is not None and grant[0] == user:
+        return grant[1]
+    return None
+
+
 def create_live_app() -> FastAPI:
     engine = create_engine_for(require(os.environ, "DATABASE_URL"))
     auth = SessionAuth(IdentityStore(engine), require(os.environ, "PUBLIC_ORIGIN"))
     api_url = validate_origin(require(os.environ, "MEETING_API_URL"), "MEETING_API_URL")
-
-    def session_for(user: str) -> str | None:
-        principal = agent_principal.get()
-        return principal.token if principal is not None and principal.user.id == user else None
-
     service = AgentService(
         AgentStore(engine),
         GroqModel.from_env(),
-        HttpApiClient(api_url, session_for),
+        HttpApiClient(api_url, forward_credentials),
         writes_paused=ControlStore(engine).writes_paused,
     )
-    return create_app(service, auth=auth)
+    return create_app(service, auth=auth, worker=build_worker(service, os.environ))
 
 
-def create_app(service: AgentService, *, auth: SessionAuth | None = None) -> FastAPI:
-    app = FastAPI(title="Meeting prep agent")
+def create_app(
+    service: AgentService, *, auth: SessionAuth | None = None, worker: JobWorker | None = None
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # The background job worker lives and dies with this process (DESIGN.md 12.3).
+        task = None if worker is None else asyncio.create_task(worker.run_forever())
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    app = FastAPI(title="Meeting prep agent", lifespan=lifespan)
     app.add_middleware(BodyLimit, limit=BODY_BYTES)
 
     if auth is not None:

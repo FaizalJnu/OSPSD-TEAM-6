@@ -1,10 +1,13 @@
-"""Queries for agent_jobs (DESIGN.md 12.2). Every one takes the user ID and filters by it.
+"""Queries for agent_jobs (DESIGN.md 12.2). A user's queries take the user ID and filter by it.
 
-Another user's job is treated exactly like one that does not exist. Functions return
-the agent's own ``Job``, never SQLAlchemy objects.
+Another user's job is treated exactly like one that does not exist. The exceptions are
+the worker's queries (claim, renew, set_conversation, finish, release_abandoned and
+expiry across users) and ``for_grant``, which the user API uses to check a job grant
+and which returns the job only to compare its HMAC. Functions return the agent's own
+``Job``, never SQLAlchemy objects.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from sqlalchemy import Engine, and_, func, or_, select, update
@@ -16,6 +19,7 @@ from meeting_prep.db.agent_store import new_id
 from meeting_prep.db.tables.agent import AgentJobRow
 
 EXPIRED_MESSAGE = "The job waited 30 minutes without starting. Submit it again."
+WORKER_LOST_MESSAGE = "The job was interrupted three times. Submit it again."
 
 
 class JobStore:
@@ -110,17 +114,19 @@ class JobStore:
             )
             return [_utc(moment) for moment in times]
 
-    def expire_queued(self, user: str, submitted_before: datetime, now: datetime) -> None:
-        """Fail this user's jobs still queued since ``submitted_before`` or earlier (12.7)."""
+    def expire_queued(self, user: str | None, submitted_before: datetime, now: datetime) -> None:
+        """Fail jobs still queued since ``submitted_before`` or earlier (12.7).
+
+        ``user`` None is the worker's sweep across every user, before it claims.
+        """
+        query = update(AgentJobRow).where(
+            AgentJobRow.status == "queued", AgentJobRow.created_at <= submitted_before
+        )
+        if user is not None:
+            query = query.where(AgentJobRow.user_id == user)
         with self._session() as session, session.begin():
             session.execute(
-                update(AgentJobRow)
-                .where(
-                    AgentJobRow.user_id == user,
-                    AgentJobRow.status == "queued",
-                    AgentJobRow.created_at <= submitted_before,
-                )
-                .values(
+                query.values(
                     status="failed",
                     error_code="expired",
                     error_message=EXPIRED_MESSAGE,
@@ -144,6 +150,142 @@ class JobStore:
                 .values(cancel_requested=True, updated_at=now)
             )
 
+    # --- The worker (12.3) ---
+
+    def release_abandoned(self, now: datetime, max_attempts: int) -> None:
+        """Settle running jobs whose lease ran out and that must not be claimed again.
+
+        A job its user cancelled is cancelled; a job out of attempts fails.
+        """
+        expired = (AgentJobRow.status == "running", AgentJobRow.lease_until <= now)
+        with self._session() as session, session.begin():
+            session.execute(
+                update(AgentJobRow)
+                .where(*expired, AgentJobRow.cancel_requested.is_(True))
+                .values(status="cancelled", lease_until=None, finished_at=now, updated_at=now)
+            )
+            session.execute(
+                update(AgentJobRow)
+                .where(*expired, AgentJobRow.attempts >= max_attempts)
+                .values(
+                    status="failed",
+                    error_code="worker_lost",
+                    error_message=WORKER_LOST_MESSAGE,
+                    lease_until=None,
+                    finished_at=now,
+                    updated_at=now,
+                )
+            )
+
+    def claim(self, owner: str, now: datetime, lease: timedelta, max_attempts: int) -> Job | None:
+        """Take the oldest claimable job with a conditional update, or None.
+
+        Claimable: queued, or running with its lease run out, under ``max_attempts`` and
+        not cancelled. If another worker's update wins, the row count is 0 and this one
+        picks again.
+        """
+        claimable = and_(
+            AgentJobRow.attempts < max_attempts,
+            AgentJobRow.cancel_requested.is_(False),
+            or_(
+                AgentJobRow.status == "queued",
+                and_(AgentJobRow.status == "running", AgentJobRow.lease_until <= now),
+            ),
+        )
+        for _ in range(5):
+            with self._session() as session, session.begin():
+                job_id = session.scalar(
+                    select(AgentJobRow.id)
+                    .where(claimable)
+                    .order_by(AgentJobRow.created_at, AgentJobRow.id)
+                    .limit(1)
+                )
+                if job_id is None:
+                    return None
+                result = session.execute(
+                    update(AgentJobRow)
+                    .where(AgentJobRow.id == job_id, claimable)
+                    .values(
+                        status="running",
+                        lease_owner=owner,
+                        lease_until=now + lease,
+                        attempts=AgentJobRow.attempts + 1,
+                        started_at=func.coalesce(AgentJobRow.started_at, now),
+                        updated_at=now,
+                    )
+                    .execution_options(synchronize_session=False)
+                )
+                if cast(int, getattr(result, "rowcount", 0)) == 1:
+                    row = session.scalar(select(AgentJobRow).where(AgentJobRow.id == job_id))
+                    assert row is not None
+                    return _job(row)
+        return None
+
+    def renew(self, job_id: str, owner: str, now: datetime, lease: timedelta) -> bool | None:
+        """Extend this worker's lease. Returns cancel_requested, or None if the lease is lost."""
+        mine = (
+            AgentJobRow.id == job_id,
+            AgentJobRow.lease_owner == owner,
+            AgentJobRow.status == "running",
+        )
+        with self._session() as session, session.begin():
+            result = session.execute(
+                update(AgentJobRow).where(*mine).values(lease_until=now + lease, updated_at=now)
+            )
+            if cast(int, getattr(result, "rowcount", 0)) != 1:
+                return None
+            return bool(session.scalar(select(AgentJobRow.cancel_requested).where(*mine)))
+
+    def set_conversation(
+        self, job_id: str, owner: str, conversation_id: str, now: datetime
+    ) -> bool:
+        return self._update_mine(job_id, owner, conversation_id=conversation_id, updated_at=now)
+
+    def finish(
+        self,
+        job_id: str,
+        owner: str,
+        now: datetime,
+        status: JobStatus,
+        *,
+        proposal_id: str | None = None,
+        run_id: str | None = None,
+        error_code: str | None = None,
+        error_message: str | None = None,
+    ) -> bool:
+        """End this worker's job. False if it no longer holds it (another worker took it)."""
+        values: dict[str, object] = {
+            "status": status,
+            "proposal_id": proposal_id,
+            "error_code": error_code,
+            "error_message": error_message,
+            "lease_until": None,
+            "finished_at": now,
+            "updated_at": now,
+        }
+        if run_id is not None:
+            values["run_id"] = run_id
+        return self._update_mine(job_id, owner, **values)
+
+    def for_grant(self, job_id: str) -> Job | None:
+        """The job a grant names, from any user: only to recompute and compare its HMAC."""
+        with self._session() as session:
+            row = session.scalar(select(AgentJobRow).where(AgentJobRow.id == job_id))
+            return None if row is None else _job(row)
+
+    def _update_mine(self, job_id: str, owner: str, **values: object) -> bool:
+        with self._session() as session, session.begin():
+            result = session.execute(
+                update(AgentJobRow)
+                .where(
+                    AgentJobRow.id == job_id,
+                    AgentJobRow.lease_owner == owner,
+                    AgentJobRow.status == "running",
+                )
+                .values(**values)
+            )
+            return cast(int, getattr(result, "rowcount", 0)) == 1
+
 
 def _job(row: AgentJobRow) -> Job:
     return Job(
@@ -161,6 +303,8 @@ def _job(row: AgentJobRow) -> Job:
         error_message=row.error_message,
         cancel_requested=row.cancel_requested,
         attempts=row.attempts,
+        lease_owner=row.lease_owner,
+        lease_until=_optional(row.lease_until),
         created_at=_utc(row.created_at),
         started_at=_optional(row.started_at),
         finished_at=_optional(row.finished_at),

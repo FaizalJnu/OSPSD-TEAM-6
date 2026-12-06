@@ -10,6 +10,14 @@ that do not exist. Errors use our body: ``{"error": {"code", "message"}}``.
     GET  /v1/proposals/{id}
     POST /v1/proposals/{id}/approve          {"proposal_hash": ...}
     POST /v1/proposals/{id}/reject
+    POST /v1/jobs                            {"text": ..., "time_zone": ...}, Idempotency-Key
+    GET  /v1/jobs?status=&limit=&cursor=
+    GET  /v1/jobs/{id}
+    POST /v1/jobs/{id}/cancel
+
+Jobs run the agent in the background (DESIGN.md section 12): 202 for a new job, 200
+for a repeat of the same key and request, 409 ``idempotency_conflict`` for the same
+key with another request, 429 ``job_limit`` over a per-user limit.
 
 A request body over 16 KB, or a message over 4,000 characters, is 413. A user over
 their message limit is 429 ``rate_limited``, and a run that does not fit the shared
@@ -20,7 +28,7 @@ import os
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,6 +38,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from meeting_prep.agent.api_client import ActionOutcome
 from meeting_prep.agent.http_api import HttpApiClient
+from meeting_prep.agent.jobs import JobStatus
 from meeting_prep.agent.model import GroqModel
 from meeting_prep.agent.model import Message as ChatMessage
 from meeting_prep.agent.proposals import Proposal, proposal_view
@@ -48,6 +57,8 @@ STATUS = {
     "payload_too_large": 413,
     "rate_limited": 429,
     "busy": 429,
+    "job_limit": 429,
+    "idempotency_conflict": 409,
     "stale_proposal": 409,
     "proposal_superseded": 409,
     "proposal_rejected": 409,
@@ -83,6 +94,11 @@ class NewConversation(_Body):
 
 class NewMessage(_Body):
     text: str = Field(min_length=1, max_length=MESSAGE_CHARACTERS)
+
+
+class NewJob(_Body):
+    text: str = Field(min_length=1, max_length=MESSAGE_CHARACTERS)
+    time_zone: str = Field(min_length=1, max_length=64, description="IANA, e.g. America/New_York")
 
 
 class Approve(_Body):
@@ -171,6 +187,35 @@ def create_app(service: AgentService, *, auth: SessionAuth | None = None) -> Fas
     def reject(proposal_id: str, user: CurrentUser) -> dict[str, object]:
         return _with_outcomes(service.reject(user, proposal_id), [])
 
+    @app.post("/v1/jobs", status_code=202)
+    async def submit_job(
+        body: NewJob,
+        user: CurrentUser,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> JSONResponse:
+        if idempotency_key is None:
+            raise AgentError("invalid_request", "Idempotency-Key: the header is required")
+        job, created = await service.submit_job(user, idempotency_key, body.text, body.time_zone)
+        return JSONResponse(status_code=202 if created else 200, content=job)
+
+    @app.get("/v1/jobs")
+    def list_jobs(
+        user: CurrentUser,
+        status: JobStatus | None = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        cursor: Annotated[str | None, Query(max_length=32)] = None,
+    ) -> dict[str, object]:
+        jobs, next_cursor = service.list_jobs(user, status, limit, cursor)
+        return {"jobs": jobs, "next_cursor": next_cursor}
+
+    @app.get("/v1/jobs/{job_id}")
+    def get_job(job_id: str, user: CurrentUser) -> dict[str, object]:
+        return service.job(user, job_id)
+
+    @app.post("/v1/jobs/{job_id}/cancel")
+    def cancel_job(job_id: str, user: CurrentUser) -> dict[str, object]:
+        return service.cancel_job(user, job_id)
+
     @app.exception_handler(AgentError)
     def agent_error(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, AgentError)
@@ -191,7 +236,8 @@ def create_app(service: AgentService, *, auth: SessionAuth | None = None) -> Fas
     def invalid(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, RequestValidationError)
         problem = error.errors()[0]
-        if problem["type"] == "string_too_long" and problem["loc"][-1] == "text":
+        jobs = request.url.path.startswith("/v1/jobs")  # a long job text is 400 (12.4)
+        if problem["type"] == "string_too_long" and problem["loc"][-1] == "text" and not jobs:
             return _too_large(f"text: at most {MESSAGE_CHARACTERS} characters")
         field = "body" if problem["type"] == "json_invalid" else problem["loc"][-1]
         return _error(400, "invalid_request", f"{field}: {problem['msg']}")

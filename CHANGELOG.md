@@ -19,6 +19,15 @@ and author.
 
 ### Meeting Prep
 
+#### Added
+
+- **Background agent jobs, part 1.** The agent service stores jobs and has their
+  routes: submit with an Idempotency-Key (a repeat returns the same job), status,
+  list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a
+  message, and a job still queued after 30 minutes expires. Submitting is refused
+  while writes are paused. Jobs do not run yet: the worker comes in part 2.
+  [#207] (@Vikram739)
+
 #### Fixed
 
 - **The agent asks for approval only when there is something to approve.** A reply
@@ -380,5 +389,6 @@ list the known gaps that 0.1.0 fixed.
 [#191]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/191
 [#195]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/195
 [#199]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/199
+[#207]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/207
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212

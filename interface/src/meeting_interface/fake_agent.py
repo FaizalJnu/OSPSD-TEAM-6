@@ -3,13 +3,22 @@
 With nothing scripted, a word in the message picks the outcome, so a person can see
 each case by hand: "prep" proposes a review meeting, "fail" proposes one whose
 execution fails, "busy" is rate limited, and "stop" ends the run on a limit.
+
+Jobs work the same way. With ``advance_jobs`` on (FAKE_API=1), each read moves a job
+one step: queued, running, then its end, picked by the same words.
 """
+
+from dataclasses import replace
 
 from meeting_interface.agent_client import AgentError
 from meeting_interface.agent_models import (
     Action,
     ChatLine,
     Conversation,
+    Job,
+    JobError,
+    JobPage,
+    JobProposal,
     MessageReply,
     Outcome,
     OutcomeStatus,
@@ -64,6 +73,11 @@ class FakeAgentClient:
         self.tokens: list[str] = []
         self.history: dict[str, list[ChatLine]] = {}
         self._pending: dict[str, Proposal] = {}
+        self.jobs: dict[str, Job] = {}
+        self.submitted: list[tuple[str, str, str]] = []
+        self.cancelled: list[str] = []
+        self.advance_jobs = False
+        self._job_keys: dict[str, tuple[str, str, str]] = {}
 
     def as_user(self, token: str) -> "FakeAgentClient":
         self.tokens.append(token)
@@ -121,6 +135,90 @@ class FakeAgentClient:
         if self.next_proposal is not None:
             return self.next_proposal
         return proposal(proposal_id, "rejected")
+
+    def submit_job(self, text: str, time_zone: str, idempotency_key: str) -> Job:
+        self.submitted.append((text, time_zone, idempotency_key))
+        self._raise_if_scripted()
+        earlier = self._job_keys.get(idempotency_key)
+        if earlier is not None:
+            job_id, earlier_text, earlier_zone = earlier
+            if (earlier_text, earlier_zone) != (text, time_zone):
+                raise AgentError("idempotency_conflict", "This key was used for another request.")
+            return self.jobs[job_id]
+        job = Job(
+            id=f"j-{len(self.jobs) + 1}",
+            status="queued",
+            text=text,
+            time_zone=time_zone,
+            conversation_id=None,
+            proposal=None,
+            reply=None,
+            error=None,
+            created_at="2026-11-24T15:00:00+00:00",
+        )
+        self.jobs[job.id] = job
+        self._job_keys[idempotency_key] = (job.id, text, time_zone)
+        return job
+
+    def list_jobs(self, limit: int = 20) -> JobPage:
+        self._raise_if_scripted()
+        jobs = [self._advanced(job_id) for job_id in list(self.jobs)]
+        return JobPage(list(reversed(jobs))[:limit], None)
+
+    def get_job(self, job_id: str) -> Job:
+        self._raise_if_scripted()
+        if job_id not in self.jobs:
+            raise AgentError("not_found", "no such job")
+        return self._advanced(job_id)
+
+    def cancel_job(self, job_id: str) -> Job:
+        self.cancelled.append(job_id)
+        self._raise_if_scripted()
+        if job_id not in self.jobs:
+            raise AgentError("not_found", "no such job")
+        job = self.jobs[job_id]
+        if job.active:
+            job = replace(job, status="cancelled", finished_at="2026-11-24T15:01:00+00:00")
+            self.jobs[job_id] = job
+        return job
+
+    def add_job(self, job: Job) -> Job:
+        """Script a job in any state, and register its proposal if it has one."""
+        self.jobs[job.id] = job
+        if job.proposal is not None and job.proposal.id not in self._proposals:
+            self._proposals[job.proposal.id] = proposal(
+                job.proposal.id, job.proposal.status, proposal_hash=job.proposal.proposal_hash
+            )
+        return job
+
+    def _advanced(self, job_id: str) -> Job:
+        job = self.jobs[job_id]
+        if not self.advance_jobs or not job.active:
+            return job
+        if job.status == "queued":
+            job = replace(job, status="running", started_at="2026-11-24T15:00:05+00:00")
+        else:
+            job = self._finished(job)
+        self.jobs[job_id] = job
+        return job
+
+    def _finished(self, job: Job) -> Job:
+        text = job.text.lower()
+        done = replace(job, finished_at="2026-11-24T15:00:40+00:00", conversation_id="c-job")
+        if "stop" in text:
+            return replace(done, status="failed", error=JobError("timeout", "The run timed out."))
+        if "prep" in text or "fail" in text:
+            made = proposal(f"{'fail' if 'fail' in text else 'p'}-{job.id}")
+            self._proposals[made.id] = made
+            return replace(
+                done,
+                status="proposed",
+                reply="Here is what I would create. Approve it to go ahead.",
+                proposal=JobProposal(made.id, made.proposal_hash, made.status),
+            )
+        return replace(
+            done, status="needs_input", reply="Which review do you mean: Sprint 12 or Sprint 13?"
+        )
 
     def _raise_if_scripted(self) -> None:
         if self.next_error is not None:

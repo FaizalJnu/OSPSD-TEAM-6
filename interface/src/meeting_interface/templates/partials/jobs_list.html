@@ -1,0 +1,22 @@
+<section id="jobs" class="jobs"{% if oob %} hx-swap-oob="true"{% endif %}{% if refresh %} hx-get="/jobs/list" hx-trigger="every {{ refresh_seconds }}s" hx-swap="outerHTML"{% endif %}>
+{% if list_error %}
+<div class="error" role="alert">
+  <h2>{{ list_help.title }}</h2>
+  <p><strong>What to do:</strong> {{ list_help.next_step }}</p>
+  {% if list_error.retry_after %}<p>Try again in about {{ list_error.retry_after }} seconds.</p>{% endif %}
+</div>
+{% elif not jobs %}
+<p class="note">No jobs yet. Submit a request above.</p>
+{% else %}
+<ul class="job-list">
+  {% for job in jobs %}
+  <li data-job-status="{{ job.status }}">
+    <a href="/jobs/{{ job.id }}">{{ job.text | truncate(80) }}</a>
+    <span class="status">{{ job_status_label(job.status) }}</span>
+    <span class="detail">Submitted {{ local_time(job.created_at, job.time_zone) }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% if refresh %}<p class="note" role="status">This list updates every {{ refresh_seconds }} seconds while a job waits or runs.</p>{% endif %}
+{% endif %}
+</section>

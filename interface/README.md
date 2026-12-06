@@ -48,6 +48,21 @@ The chat at http://127.0.0.1:8080/chat talks to the agent service. With
 | `stop` | the run ends on a limit with no answer |
 | anything else | the agent answers with no proposal |
 
+The Jobs page at http://127.0.0.1:8080/jobs runs the agent in the background
+(`POST /v1/jobs`). Each submit sends a fresh `Idempotency-Key`, carried in the form
+so a double submit is one job. The list and a job's page refresh while a job is
+queued or running; a job that ends with a proposal shows the chat's proposal card
+and Approve button, and a queued or running job can be cancelled. With
+`FAKE_API=1`, each read moves a job one step (queued, running, then its end), and
+a word in the request picks the end:
+
+| Request contains | How the job ends |
+|---|---|
+| `prep` | proposed: Approve shows the outcome |
+| `fail` | proposed, and its execution fails |
+| `stop` | failed on a run limit |
+| anything else | the agent answered; Answer in the chat opens the conversation |
+
 ## Settings
 
 | Variable | Default | Meaning |

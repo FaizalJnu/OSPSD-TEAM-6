@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Job: Meeting prep{% endblock %}
+{% block content %}
+<p><a href="/jobs">Back to your jobs</a></p>
+{% include "partials/job.html" %}
+<p id="thinking" class="htmx-indicator" role="status">
+  Working: the approved changes are being made. This can take up to a minute.
+</p>
+{% endblock %}

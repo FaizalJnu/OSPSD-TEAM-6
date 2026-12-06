@@ -7,13 +7,12 @@ we **observed**, and what we **assume**. A feature someone asked for is recorded
 clue to a need, not as a requirement. We did not pitch the product in these
 conversations; we asked how the person does the job today.
 
-Questions we asked:
+The recorded answers cover these questions:
 
-1. When did you last prepare a team meeting or review? Walk us through what you did.
-2. Which tools did you use, and in what order?
-3. What took the longest, or went wrong?
-4. What have you tried to make it easier?
-5. If someone else prepared it for you, what would you need to check before the meeting?
+1. How did you prepare for your last project review? What did you open, and in what order?
+2. What took longest, or what did you forget?
+3. Where do issues, meeting invites and notes live?
+4. Would you approve an assistant's proposed changes first or have it act automatically, and why?
 
 ## Team discussion
 
@@ -21,8 +20,7 @@ Questions we asked:
 
 ## Conversations
 
-One conversation per team member. Conversation 1 is Darsh's; conversations 2 and 3 are
-slots for Debasmith and Prateek.
+Conversations 1 and 4 are recorded. Conversations 2 and 3 still await their notes.
 
 ## Conversation 1: Shini Agarwal, Team 1
 
@@ -50,6 +48,7 @@ Nothing beyond her written answers. Darsh did not observe her workflow.
 ### What we assume
 - Consolidating current information across tools is a problem she described.
 - She wants approval before changes others see.
+- She did not specify bundled versus separate approval.
 - Her team uses GitHub and WhatsApp, so these answers do not establish demand for our
   Trello and Google Calendar integrations.
 
@@ -95,7 +94,7 @@ conversations 2 and 3 are in.
   Google Calendar. His team tracks issues on GitHub, not Trello, and "not everything
   makes it there." Shini (Team 1) prepares from her repo's docs, Google Docs, a GitHub
   Projects board, pull requests and the WhatsApp group, and copies "the important bits
-  into one summary." Neither team tracks work in Trello or Google Calendar; both use
+  into one summary." Neither team tracks issues in Trello; both use
   GitHub and WhatsApp. Team 4 sends Google Calendar invites, while Team 1 agrees
   meetings in the group chat "rather than with calendar invites."
 * **The underlying need:** getting the team's current status, the agenda and the

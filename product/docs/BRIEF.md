@@ -63,8 +63,8 @@ assume from them is listed in each conversation.
 **Is this only our team's problem?** So far two conversations. Shreyas (Team 4)
 prepares his team's project review with GitHub issues, WhatsApp, a shared Google Doc and
 Google Calendar. Shini (Team 1) prepares from her repo's docs, Google Docs, a GitHub
-Projects board, pull requests and the WhatsApp group. Neither team tracks work in Trello
-or Google Calendar: both use GitHub and WhatsApp (Team 4 also sends Google Calendar
+Projects board, pull requests and the WhatsApp group. Neither team tracks issues in
+Trello: both use GitHub and WhatsApp (Team 4 also sends Google Calendar
 invites; Team 1 agrees meetings in the group chat instead). Conversations 2 and 3 in
 [DISCOVERY.md](DISCOVERY.md) are still to be added.
 
@@ -195,8 +195,9 @@ Ranked by the damage if the assumption is wrong.
   edits it anyway. Shini (Team 1, written replies, Dec 2;
   [Conversation 1](DISCOVERY.md#conversation-1-shini-agarwal-team-1)) would "approve first, at least for anything that creates or
   changes things other people see (issues, meeting invites)", and would check the
-  agenda before others see it; "For drafts only, it could just do it." The approval of a
-  real proposal on staging has not been watched yet.
+  agenda before others see it; "For drafts only, it could just do it." She did not
+  specify bundled versus separate approval. The approval of a real proposal on staging
+  has not been watched yet.
 * **Decision:** keep approval before any write, with one approval for the whole
   proposal (issue, event and agenda together). This is how the product already works:
   one proposal, one approval. Letting trusted users skip approval is an open question.

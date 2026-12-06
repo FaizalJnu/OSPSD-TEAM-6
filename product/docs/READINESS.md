@@ -1,6 +1,6 @@
 # Meeting Prep launch readiness
 
-Editor: Darsh Shani. Updated December 2, 2026.
+Editor: Darsh Shani. Updated December 5, 2026.
 
 This record combines the repository evidence with Debasmith's supplied B4 and B8 rows.
 Observed by an owner means that owner performed the check. Reported means supplied in
@@ -10,17 +10,18 @@ the team handoff. Planned and Estimate identify work and targets awaiting valida
 outside-user data.** The deployment owner reports that user documents share a bucket
 served by the unauthenticated storage API. Separate that access before accepting
 outside-user data. A one-account staging write journey is now recorded; context
-reading, live security checks, outside-user testing and production promotion remain
-open. The team's actual decision has not been supplied.
+reading, live security checks and outside-user testing remain open. Production
+deployment and its smoke check passed on December 4. The team's actual launch
+decision has not been supplied.
 
 ## Release candidate
 
 | Item | State and evidence |
 | --- | --- |
 | Staging | https://dsm-staging.packapunch.xyz. The browser report records health ok and revision b5fb3bf276b016558034349f52202e947b7a2b7c. Public /health reaches m1 and does not independently identify every container. [Staging evidence](STAGING_CHECK.md) |
-| Latest deployment checked | GitHub reports a successful deployment at full SHA b5fb3bf276b016558034349f52202e947b7a2b7c, including the real-provider smoke check. [Deploy run](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46997670335) |
-| Production | https://dsm.packapunch.xyz. First release deployment is pending. Debasmith must confirm the production stack and environment secrets before the dev-to-main merge. |
-| Release preparation | [Release issue #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) tracks version 0.3.0 and promotion gates. PRs #179 and #180 are merged. GitHub now lists product-main, but the production stack and secret values are not independently verified. The release PR is still a draft. |
+| Latest deployment checked | The main deployment at full SHA dc6e18f1d3a402987c440c57600c53f7671a7068 passed on December 4, including the serving-revision wait and real-provider smoke check. [Production deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
+| Production | https://dsm.packapunch.xyz. Deployed from main at dc6e18f1d3a402987c440c57600c53f7671a7068 with a successful smoke check. Debasmith reports /health returns 200 with dc6e18f; his December 3 update also confirmed five healthy containers and working Google sign-in. [Evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
+| Release preparation | [PR #181](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181) is merged and [v0.3.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.3.0) is published. Debasmith confirmed meeting-prep-prod and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY in his December 3 update; the setup risk was resolved December 2. [Release record #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) |
 | Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Rollback and restore drills are still pending. |
 
 Direct HTTP checks from this Cloud chat remain blocked by its destination policy.
@@ -171,11 +172,11 @@ loss after navigation, missing artifact links and a confusing repeated-request
 reply. A guide-only human usability run is not established by that evidence.
 The outside-user signup and return visit also remain pending.
 
-Darsh has supplied written discovery answers from Shini Agarwal, Team 1, including
-role/tool clarifications dated December 2. She owns backend/database work in a
-team with rotating coordination. The notes are ready
-for Vikram's discovery editing; this does not establish an observed workflow or an
-outside-user product test. [DISCOVERY.md](DISCOVERY.md) still awaits that entry.
+Darsh's discovery submission is complete and recorded in
+[Conversation 1: Shini Agarwal, Team 1](DISCOVERY.md#conversation-1-shini-agarwal-team-1).
+It includes her written replies and role/tool clarifications received December 2.
+She owns backend/database work in a team with rotating coordination. These notes
+are written feedback, not an observed workflow or outside-user product test.
 
 ## Owner-supplied operations evidence
 
@@ -198,12 +199,12 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 
 | Check | Status | Evidence | Owner |
 |---|---|---|---|
-| Automated deploy on every push to dev and main | Done on dev: build, publish, deploy, smoke check (Observed). main: first run at the release merge | [Deploy product run 14](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46935417800) | Debasmith |
-| Deploy waits for the new release, then gates on the smoke check | Done (Observed): the wait saw commit 16b0853 on /health, then the smoke check passed | [Deploy product run 14](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46935417800) | Debasmith |
+| Automated deploy on every push to dev and main | Done on dev and main: build, publish, deploy and smoke check. The main run passed at dc6e18f on December 4. | [Dev run 14](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46935417800), [main deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) | Debasmith |
+| Deploy waits for the new release, then gates on the smoke check | Done: the main run's serving-revision wait and real-provider smoke check both passed for dc6e18f. | [Main deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) | Debasmith |
 | Rollback to a previous image | Pending: re-run an earlier deploy job, confirm /health shows the older commit | Pending | Debasmith |
 | Alert on a user-visible failure, fired and cleared | Pending | Pending | Debasmith |
 | Dashboard | Not built. Container health in Portainer and GET /health/providers only | Pending | Debasmith |
-| Kill switch | Implemented by Vikram; runbook steps Pending | [PR #145](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/145); runbook pending | Vikram, Debasmith |
+| Kill switch | Implemented by Vikram; runbook steps documented in merged #187. A live drill is not recorded here. | [Implementation #145](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/145), [kill-switch runbook](RUNBOOK.md#kill-switch) | Vikram, Debasmith |
 | Backup restored into a disposable Neon branch, health and row counts checked | Pending | Game-day record pending | Debasmith |
 | Game day (Vikram recovers using only the runbook) | Pending | Game-day record pending | Debasmith, Vikram |
 | Storage deploy race fixed (B1) | Done: wait step finds the new container healthy, smoke check passes | [Storage run 15](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46820013849), [PR #153](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/153) | Debasmith |
@@ -226,7 +227,6 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | --- | --- | --- | --- | --- |
 | Shared bucket exposed through the unauthenticated storage service | User documents can bypass signed-in isolation | Dedicated product bucket or authenticated storage, followed by cross-account verification. | Debasmith, Darsh | Before outside-user launch |
 | Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and measure a mitigation with a legitimate control. | Vikram | Launch decision |
-| Production stack and secrets await confirmation | Release merge can fail or target the wrong environment | Obtain Debasmith's confirmation of production and environment separation before merging. | Debasmith, Darsh | Before release merge |
 | Alert, dashboard, rollback and restore evidence missing | Detection and recovery remain unmeasured | Record the limitations and complete the operational checks. | Debasmith, Vikram | Team decision |
 | Usage queries missing | Completions, abandonment and returning users are unmeasured | B9 remains pending, as reported by Debasmith. | Debasmith | Team decision |
 | Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
@@ -235,15 +235,21 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
 | GitHub denies project creation for the connected account | The brief lacks a public project board link | Faizal creates and links the public board. Both milestones and launch-feedback label now exist. | Faizal, Darsh | Before submission |
 
+Resolved: production stack and deployment settings confirmation, as of December 2,
+reported by Debasmith on December 3. The main deployment and real-provider smoke
+check subsequently passed on December 4 at dc6e18f1d3a402987c440c57600c53f7671a7068
+([run evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600)).
+
 ## Release checklist
 
 - [ ] The team records ready, ready with restrictions, or not ready, with owners for each limitation.
 - [ ] Bucket isolation mitigation and the two-account check pass.
 - [ ] Complete browser scenario and outside-user signup and return visit have evidence.
-- [ ] Debasmith confirms production stack, environment secrets and separation.
-- [ ] Required PRs are merged and the candidate is fixed by its full SHA.
-- [ ] The reviewed dev-to-main merge passes the production smoke on that exact SHA.
+- [x] Debasmith confirms the production stack and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY.
+- [x] Release PR #181 is merged at dc6e18f1d3a402987c440c57600c53f7671a7068.
+- [x] The reviewed dev-to-main merge passed the production smoke on that exact SHA ([run](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600)).
 - [ ] GitHub Release links the product, design, brief, tests, evaluation and this record.
 - [ ] Brightspace submission includes the release URL and full SHA.
 
-The team decision, production approval and submission are awaiting their owners.
+The team launch decision, remaining verification and submission evidence are
+awaiting their owners.

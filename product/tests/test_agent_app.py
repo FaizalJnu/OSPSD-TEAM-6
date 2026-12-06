@@ -204,7 +204,7 @@ def test_each_run_tells_the_model_the_date_from_the_clock_in_the_conversations_z
 
     (sent,) = agent.model.calls
     assert sent.messages[1].content == f"Current date and time for the user: {expected}."
-    assert PROMPT_VERSION == "system_v2"
+    assert PROMPT_VERSION == "system_v3"
 
 
 def test_system_v1_is_chosen_by_the_constructor_and_runs_without_the_date_line(db_url, api):
@@ -563,7 +563,7 @@ def test_a_failed_run_is_explained_by_its_record_and_holds_no_secrets(db_url, ap
     assert record["error"] == "the model request failed (InternalServerError, 500)"
     assert (record["model"], record["prompt_version"], record["model_calls"]) == (
         "scripted",
-        "system_v2",
+        "system_v3",
         3,
     )
     assert (record["prompt_tokens"], record["completion_tokens"]) == (30, 15)

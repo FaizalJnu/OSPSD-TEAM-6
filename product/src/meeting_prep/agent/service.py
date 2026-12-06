@@ -20,12 +20,13 @@ import json
 import re
 import time
 import weakref
-from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
 from typing import Any
+from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from meeting_prep.agent.api_client import ActionOutcome, ApiClient, ApiError
@@ -43,16 +44,30 @@ from meeting_prep.agent.tools_meeting import meeting_tools
 from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
 
 DEFAULT_LIMITS = Limits(max_steps=8, max_seconds=60, max_total_tokens=6_000)
-PROMPT_VERSION = "system_v2"
+PROMPT_VERSION = "system_v3"
 # The prompts the service can run. system_v1 predates the date line, so it runs
 # without it; that pairing is what the measured date change compares (EVALUATION.md).
-PROMPT_VERSIONS = ("system_v1", "system_v2")
+PROMPT_VERSIONS = ("system_v1", "system_v2", "system_v3")
 _WITHOUT_DATE_LINE = frozenset({"system_v1"})
 MESSAGE_CHARACTERS = 4_000
 # The model sees at most this many conversation messages, the new one included.
 HISTORY_MESSAGES = 20
-# A reply that mentions approving asks the user to approve something (#199).
-_ASKS_FOR_APPROVAL = re.compile(r"\bapprov", re.IGNORECASE)
+# Does a reply ask the user to approve or confirm a proposal (#199, #210)? Sentence by
+# sentence: an approve or confirm verb, followed by what it applies to (it, this, the
+# proposal, the meeting...), in a sentence that is not about a proposal still to come
+# ("once you confirm, I'll prepare it"). A question asking for details never matches.
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
+_APPROVE = re.compile(r"\b(?:approv|confirm)\w*", re.IGNORECASE)
+_PROPOSAL = re.compile(
+    r"\b(?:it|this|that|these|them|proposal|proposed|meeting|changes|above|below)\b",
+    re.IGNORECASE,
+)
+_LATER = re.compile(
+    r"\b(?:once|after|when|before|if|I'll|I will|will (?:prepare|propose|create|make|draft))\b",
+    re.IGNORECASE,
+)
+_ONE_HOUR = re.compile(r"\b(?:1|one)[ -]hour\b", re.IGNORECASE)
+_TRELLO_CARD = re.compile(r"[0-9a-f]{24}")
 NOTHING_TO_APPROVE = (
     "No proposal was made, so there is nothing to confirm yet. "
     "Send the request again and I will prepare one."
@@ -220,6 +235,7 @@ class AgentService:
             added = _answer_open_tool_calls(list(result.messages[len(prompt) :]))
             pending = self.store.pending_proposal(user, conversation_id)
             reply_text = self._checked_text(user, result.final_text, pending, repeated)
+            reply_text = _say_default_end(reply_text, pending, result.steps)
             if reply_text != result.final_text and added and added[-1].role == "assistant":
                 # Save what the user saw, so the next run's history matches it.
                 added[-1] = dataclasses.replace(added[-1], content=reply_text)
@@ -245,17 +261,18 @@ class AgentService:
         pending: Proposal | None,
         repeated: Sequence[Proposal],
     ) -> str | None:
-        """The reply asks for approval only when a pending proposal exists (#199).
+        """The reply asks for approval only when a pending proposal exists (#199, #210).
 
-        Without one, a repeat of an executed proposal says it is done, with its stored
-        outcomes; any other reply that mentions approving is replaced.
+        Without one, a repeat of an executed proposal says in plain words that the
+        meeting exists, with its links; a reply that asks the user to approve or confirm
+        a proposal is replaced. Questions and other answers reach the user unchanged.
         """
         if text is None or pending is not None:
             return text
         if repeated:
             done = repeated[-1]
             return _already_done(done, self.store.outcomes(user, done.id))
-        if _ASKS_FOR_APPROVAL.search(text):
+        if asks_to_approve_a_proposal(text):
             return NOTHING_TO_APPROVE
         return text
 
@@ -366,18 +383,98 @@ class AgentService:
             yield
 
 
+def asks_to_approve_a_proposal(text: str) -> bool:
+    """True if a sentence asks the user to approve or confirm a proposal (see _SENTENCE)."""
+    for sentence in _SENTENCE.findall(text):
+        verb = _APPROVE.search(sentence)
+        if (
+            verb is not None
+            and _PROPOSAL.search(sentence, verb.end()) is not None
+            and _LATER.search(sentence) is None
+        ):
+            return True
+    return False
+
+
 def _already_done(proposal: Proposal, outcomes: Sequence[ActionOutcome]) -> str:
-    """The reply for a repeat of an executed proposal: what already ran, and how it went."""
-    parts = []
-    for outcome in outcomes:
-        run_id = outcome.detail.get("run_id")
-        suffix = f" (run {run_id})" if isinstance(run_id, str) else ""
-        parts.append(f"{outcome.kind} {outcome.status}{suffix}")
-    results = "; ".join(parts) or "no outcome was recorded"
-    return (
-        f"This meeting was already created by proposal {proposal.id}, so nothing new was "
-        f"proposed. Stored outcome: {results}."
+    """The reply for a repeat of an executed meeting, in plain words (#210).
+
+    It names the meeting and links the card, the calendar day and the agenda the way the
+    interface's result card does. No proposal, run or event IDs.
+    """
+    arguments = proposal.actions[0].arguments if proposal.actions else {}
+    title = arguments.get("title")
+    when = _meeting_time(arguments.get("start"), arguments.get("end"))
+    parts = [f'This meeting already exists, so nothing new was proposed: "{title}", {when}.']
+    outcome = outcomes[0] if outcomes else None
+    if outcome is not None and outcome.status != "succeeded":
+        parts.append("Creating it did not finish.")
+    detail = {} if outcome is None else outcome.detail
+    issue_id = _field(detail, "issue", "id")
+    if issue_id is not None and _TRELLO_CARD.fullmatch(issue_id):
+        parts.append(f"Trello card: https://trello.com/c/{issue_id}.")
+    day = _calendar_day(_field(detail, "event", "start"))
+    if day is not None:
+        parts.append(f"Calendar: https://calendar.google.com/calendar/r/day/{day}.")
+    agenda = _field(detail, "agenda", "path")
+    if agenda is not None:
+        parts.append(f"Agenda: /agenda?path={quote(agenda)}.")
+    return " ".join(parts)
+
+
+def _say_default_end(
+    text: str | None, pending: Proposal | None, steps: Sequence[StepRecord]
+) -> str | None:
+    """If this run's pending proposal got the 1-hour default, make sure the reply says so."""
+    if text is None or pending is None or _ONE_HOUR.search(text):
+        return text
+    defaulted = any(
+        step.tool == "propose_review_meeting"
+        and step.result is not None
+        and step.result.get("end_defaulted") is True
+        and step.result.get("proposal_id") == pending.id
+        for step in steps
     )
+    if not defaulted:
+        return text
+    end = pending.actions[0].arguments.get("end")
+    try:
+        until = f", until {datetime.fromisoformat(str(end)):%H:%M}"
+    except ValueError:
+        until = ""
+    return (
+        f"{text} No end time was given, so the meeting is 1 hour{until}. "
+        "Tell me if you want a different end time."
+    )
+
+
+def _field(detail: Mapping[str, object], name: str, key: str) -> str | None:
+    value = detail.get(name)
+    inner = value.get(key) if isinstance(value, dict) else None
+    return inner if isinstance(inner, str) else None
+
+
+def _meeting_time(start: object, end: object) -> str:
+    """'Fri 20 Nov 2026, 15:00 to 15:30 (UTC-05:00)', as the interface shows a meeting."""
+    try:
+        begin = datetime.fromisoformat(str(start))
+        finish = datetime.fromisoformat(str(end))
+    except ValueError:
+        return f"{start} to {end}"
+    offset = begin.strftime("%z")
+    zone = f"UTC{offset[:3]}:{offset[3:]}" if offset else "no time zone"
+    day = begin.strftime("%a %d %b %Y")
+    if finish.date() != begin.date():
+        return f"{day}, {begin:%H:%M} to {finish:%a %d %b} {finish:%H:%M} ({zone})"
+    return f"{day}, {begin:%H:%M} to {finish:%H:%M} ({zone})"
+
+
+def _calendar_day(start: str | None) -> str | None:
+    try:
+        day = datetime.fromisoformat(str(start))
+    except ValueError:
+        return None
+    return f"{day.year}/{day.month}/{day.day}"
 
 
 def _recent(history: list[Message], count: int) -> list[Message]:

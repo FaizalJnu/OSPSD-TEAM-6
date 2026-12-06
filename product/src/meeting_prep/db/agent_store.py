@@ -232,6 +232,27 @@ class AgentStore:
             )
             return None if row is None else _proposal(row)
 
+    def conversation_proposals(
+        self,
+        user: str,
+        conversation_id: str,
+        statuses: Sequence[ProposalStatus],
+        limit: int = 10,
+    ) -> list[Proposal]:
+        """The conversation's newest proposals with these statuses, oldest first (#212)."""
+        with self._session() as session:
+            rows = session.scalars(
+                select(ProposalRow)
+                .where(
+                    ProposalRow.conversation_id == conversation_id,
+                    ProposalRow.user_id == user,
+                    ProposalRow.status.in_(statuses),
+                )
+                .order_by(ProposalRow.created_at.desc())
+                .limit(limit)
+            ).all()
+            return [_proposal(row) for row in reversed(rows)]
+
     def change_status(
         self,
         user: str,

@@ -16,8 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from meeting_prep.agent.api_client import ApiClient, ApiError
 from meeting_prep.agent.proposals import OPERATIONS, REVIEW_MEETING, Action, Proposal
 from meeting_prep.agent.tools import Tool, ToolError, ToolRegistry
+from meeting_prep.run_record import is_meeting_prep_title
 
 DOCUMENT_CHARACTERS = 20_000
+# The most issues GET /v1/issues/open returns in one call; it has no further pages.
+OPEN_ISSUES_MAX = 25
 # A meeting proposed without an end time lasts this long (#210).
 DEFAULT_LENGTH = timedelta(hours=1)
 _TIME = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$"
@@ -89,8 +92,18 @@ def meeting_tools(
     """The tools for one request by ``user``. ``propose`` stores a pending proposal."""
 
     async def list_open_issues(args: ListOpenIssues) -> dict[str, object]:
-        issues = await _read(api.list_open_issues(user, args.limit))
-        return {"issues": [{"id": issue.id, "title": issue.title} for issue in issues]}
+        # Cards Meeting Prep created for earlier meetings are not agenda material (#212).
+        # They are dropped before the limit: while a full page held some, ask for more,
+        # up to what the API returns in one call.
+        wanted = min(args.limit, OPEN_ISSUES_MAX)
+        asked = wanted
+        while True:
+            issues = await _read(api.list_open_issues(user, asked))
+            real = [issue for issue in issues if not is_meeting_prep_title(issue.title)]
+            if len(real) >= wanted or len(issues) < asked or asked >= OPEN_ISSUES_MAX:
+                break
+            asked = min(OPEN_ISSUES_MAX, asked + len(issues) - len(real))
+        return {"issues": [{"id": issue.id, "title": issue.title} for issue in real[:wanted]]}
 
     async def list_upcoming_events(args: ListUpcomingEvents) -> dict[str, object]:
         events = await _read(api.list_upcoming_events(user, args.days))
@@ -151,7 +164,8 @@ def meeting_tools(
         [
             Tool(
                 "list_open_issues",
-                "List the user's open tracker issues, newest first. Read only.",
+                "List the user's open tracker issues, newest first, without the cards "
+                "Meeting Prep created. Read only.",
                 ListOpenIssues,
                 list_open_issues,
             ),

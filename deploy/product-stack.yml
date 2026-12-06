@@ -2,6 +2,7 @@
 # from this file:
 #   meeting-prep-staging  ENV_NAME=staging  PUBLIC_HOST=dsm-staging.packapunch.xyz  (dev)
 #   meeting-prep-prod     ENV_NAME=prod     PUBLIC_HOST=dsm.packapunch.xyz          (main)
+#   meeting-prep-sandbox  ENV_NAME=sandbox  PUBLIC_HOST=dsm-sandbox.packapunch.xyz  (by hand, fakes only)
 # GitHub Actions sets IMAGE_TAG and RELEASE on every deploy. Every other variable is
 # set once in Portainer; deploy/PRODUCT.md lists them.
 

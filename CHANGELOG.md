@@ -51,6 +51,12 @@ and author.
 
 #### Fixed
 
+- **New styles show after a deploy without a hard reload.** After the home page
+  deployed, browsers that had visited before kept the old stylesheet, because
+  static files had no Cache-Control and their URLs never changed. Every link to a
+  stylesheet or script now carries a hash of the file's content, so a changed file
+  has a new URL; that exact URL is cached for a year, and anything else is checked
+  with the server on each use. Pages are never stored. [#220] (@Vikram739)
 - **The agent asks for approval only when there is something to approve.** A reply
   that asked for approval without a proposal showed no approval button. Such a reply
   is now replaced with one that says no proposal was made. Repeating a meeting that
@@ -418,3 +424,4 @@ list the known gaps that 0.1.0 fixed.
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212
 [#216]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/216
+[#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220

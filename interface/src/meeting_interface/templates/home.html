@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block scripts %}<script src="/static/home.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('home.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1 class="greeting">{{ greeting }}</h1>
 <p class="lead">What should we prepare today? Nothing is created until you approve.</p>

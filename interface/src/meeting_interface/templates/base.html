@@ -7,9 +7,9 @@
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
   <title>{% block title %}Meeting Prep{% endblock %}</title>
   {# Not deferred: it applies the saved theme before the page paints, so it never flashes. #}
-  <script src="/static/theme.js"></script>
-  <link rel="stylesheet" href="/static/app.css">
-  <script src="/static/htmx.min.js" defer></script>
+  <script src="{{ static_url('theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ static_url('app.css') }}">
+  <script src="{{ static_url('htmx.min.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body>

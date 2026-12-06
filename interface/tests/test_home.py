@@ -481,7 +481,7 @@ def test_the_header_has_the_email_theme_button_and_sign_out(client):
 def test_the_theme_script_runs_before_paint(client):
     page = client.get("/").text
 
-    assert '<script src="/static/theme.js"></script>' in page
+    assert re.search(r'<script src="/static/theme\.js\?v=[0-9a-f]{10}"></script>', page)
     assert page.index("/static/theme.js") < page.index("/static/app.css")
 
 
@@ -525,5 +525,5 @@ def test_no_template_has_a_style_attribute_or_inline_script():
         assert not re.search(r"\sstyle\s*=", text), template.name
         assert "<style" not in text, template.name
         for tag in re.findall(r"<script\b[^>]*>", text):
-            assert 'src="/static/' in tag, template.name
+            assert "src=\"{{ static_url('" in tag, template.name
         assert not re.search(r"\son[a-z]+\s*=", text), template.name

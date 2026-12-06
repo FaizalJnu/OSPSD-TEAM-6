@@ -36,12 +36,14 @@ from meeting_interface.jobs import add_job_routes
 from meeting_interface.messages import error_help, status_label, step_label
 from meeting_interface.models import Step, StepStatus
 from meeting_interface.session import WebSettings, add_session
+from meeting_interface.static_files import StaticVersions
 
 __all__ = ["WebSettings", "app_from_env", "create_app"]
 
 HERE = Path(__file__).parent
 # Not every system's MIME table knows the self-hosted fonts (static/fonts).
 mimetypes.add_type("font/woff2", ".woff2")
+STATIC_PREFIX = "/static/"
 
 SECURITY_HEADERS = {
     # Only our own scripts and styles run; links from providers cannot load anything.
@@ -66,9 +68,13 @@ def create_app(
     web = web or WebSettings()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    versions = StaticVersions(HERE / "static")
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.globals.update(
-        step_label=step_label, status_label=status_label, sign_in_url=web.sign_in_url
+        step_label=step_label,
+        status_label=status_label,
+        sign_in_url=web.sign_in_url,
+        static_url=versions.url,
     )
 
     @app.middleware("http")
@@ -77,6 +83,21 @@ def create_app(
     ) -> Response:
         response = await call_next(request)
         response.headers.update(SECURITY_HEADERS)
+        return response
+
+    @app.middleware("http")
+    async def cache_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        path = request.url.path
+        if path.startswith(STATIC_PREFIX):
+            name = path.removeprefix(STATIC_PREFIX)
+            version = request.query_params.get("v")
+            response.headers["Cache-Control"] = versions.cache_control(name, version)
+        elif response.headers.get("content-type", "").startswith("text/html"):
+            # Pages are per person and name the current file versions: never reuse one.
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     add_session(app, auth, web)

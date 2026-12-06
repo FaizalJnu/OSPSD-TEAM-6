@@ -47,6 +47,18 @@ If Google says **Google hasn't verified this app** when you connect Calendar, se
 
 ## 3. Ask the agent
 
+The quickest way is the home page. Select **Home** (or the Meeting Prep logo), type
+what you need in **New request**, check the time zone, and select **Ask the agent**.
+The chat opens with the agent's answer. The chips above the box show whether Google
+Calendar and Trello are connected; select one marked **not connected** or
+**needs attention** to fix it. Select a suggestion under the box to start from it.
+
+To let the agent work while you do something else, turn on **Run in the background**
+before you ask. The request appears under **Today** with its status, which updates by
+itself. Select it to see the result and approve it. **See all jobs** opens the Jobs page.
+
+You can also use the chat directly:
+
 1. Select **Ask the agent**.
 2. Check the **Time zone** box. Times you mention are read in that zone.
 3. Type what you need and select **Send**. For example:
@@ -112,12 +124,18 @@ The page always says what happened and what to do next. The common cases:
 
 ## Prepare a meeting by hand
 
-**Prepare by hand** runs the same workflow without the agent: fill in the title, date,
+**Prepare by hand** (also linked at the bottom of the home page) runs the same workflow
+without the agent: fill in the title, date,
 start and end time, time zone and agenda items (one per line), then select
 **Prepare meeting**. The page shows each step: start the run, open the tracker issue,
 book the calendar event, save the agenda, finish. Sending the same form again never
 creates a second issue or event: it finishes whatever did not finish, or says the
 meeting was already prepared.
+
+## Light or dark
+
+Meeting Prep follows your device's light or dark setting. To choose, select the moon or
+sun button at the top right. The page remembers your choice in this browser.
 
 ## Disconnect a provider
 

@@ -43,7 +43,7 @@ Your documents are stored by Meeting Prep, so storage needs no connection.</p>
     <form action="/connections/{{ provider }}/connect" method="post"><button type="submit">{% if c %}Reconnect{% else %}Connect{% endif %}</button></form>
     {% endif %}
     {% if c %}
-    <form action="/connections/{{ provider }}/disconnect" method="post"><button type="submit">Disconnect</button></form>
+    <form action="/connections/{{ provider }}/disconnect" method="post"><button type="submit" class="ghost">Disconnect</button></form>
     {% endif %}
   </div>
 </article>

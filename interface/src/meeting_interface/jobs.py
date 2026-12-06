@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 
 from meeting_interface.agent_client import AgentClient, AgentError
 from meeting_interface.agent_models import Job, Proposal
-from meeting_interface.chat import CHAT_COOKIE
+from meeting_interface.chat import remember_conversation
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
 from meeting_interface.messages import job_failure_text, job_help, job_status_label
 from meeting_interface.session import WebSettings, session_token
@@ -35,6 +35,22 @@ JOB_REFRESH_SECONDS = 3
 def new_idempotency_key() -> str:
     """A fresh key for one submit. The form carries it, so a double submit is one job."""
     return secrets.token_urlsafe(24)
+
+
+# The look of each status pill: wait (three dots), run (moving bar), ready, fail or plain.
+JOB_PILLS = {"queued": "wait", "running": "run", "proposed": "ready", "failed": "fail"}
+
+
+def job_pill(status: str) -> str:
+    return JOB_PILLS.get(status, "plain")
+
+
+def submit_job(agent_as_user: AgentClient, text: str, time_zone: str, idempotency_key: str) -> Job:
+    """Queue a job the way the Jobs page does: a bad key is replaced, an unknown zone falls back."""
+    if not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
+        idempotency_key = new_idempotency_key()
+    zone = time_zone if time_zone in TIME_ZONES else DEFAULT_TIME_ZONE
+    return agent_as_user.submit_job(text, zone, idempotency_key)
 
 
 def local_time(moment: str | None, time_zone: str) -> str:
@@ -55,6 +71,7 @@ def add_job_routes(
     templates.env.globals.update(
         job_status_label=job_status_label,
         job_failure_text=job_failure_text,
+        job_pill=job_pill,
         local_time=local_time,
     )
     secure = (web.public_origin or "").startswith("https://")
@@ -121,11 +138,8 @@ def add_job_routes(
             return page(
                 request, "partials/job_submitted.html", problem="Type a request first.", **context
             )
-        if not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
-            idempotency_key = new_idempotency_key()
-        zone = time_zone if time_zone in TIME_ZONES else DEFAULT_TIME_ZONE
         try:
-            job = agent.as_user(token).submit_job(text, zone, idempotency_key)
+            job = submit_job(agent.as_user(token), text, time_zone, idempotency_key)
         except AgentError as error:
             return page(
                 request,
@@ -179,14 +193,7 @@ def add_job_routes(
             return RedirectResponse(f"/jobs/{job_id}", status_code=303)
         response = RedirectResponse("/chat", status_code=303)
         if job.conversation_id is not None:
-            response.set_cookie(
-                CHAT_COOKIE,
-                job.conversation_id,
-                path="/chat",
-                httponly=True,
-                samesite="lax",
-                secure=secure,
-            )
+            remember_conversation(response, job.conversation_id, secure=secure)
         return response
 
 

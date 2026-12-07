@@ -51,6 +51,14 @@ and author.
 
 #### Fixed
 
+- **The agent's replies give the right weekday.** On staging the agent wrote
+  "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card
+  said "Sat 12 Dec 2026": the model worked out the weekday itself. Before a reply
+  reaches you, every weekday written next to a date is now checked against that
+  date and corrected, for ISO dates with or without a time and offset and for
+  dates with a month name, such as "12 Dec 2026". The agent's calendar events and
+  its proposals now come with their weekday, worked out by Meeting Prep, events in
+  your time zone. Reported on staging. [#228] (@Vikram739)
 - **The agent shows the review card instead of asking in chat.** Once a meeting's
   details were complete, the agent could describe it and ask "Would you like me to
   submit this proposal?" with no card on screen, so there was nothing to approve
@@ -455,3 +463,4 @@ list the known gaps that 0.1.0 fixed.
 [#217]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220
 [#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222
+[#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228

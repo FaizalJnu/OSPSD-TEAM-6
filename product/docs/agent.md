@@ -18,9 +18,9 @@ step counts toward `max_steps`, and the run record logs it as a policy decision.
 | Tool | Preconditions | Effects | Failures |
 |---|---|---|---|
 | `list_open_issues(limit=20)` | A signed-in user. `limit` is 1 to 100. | None. Reads the user's open tracker issues, newest first, through `ApiClient.list_open_issues`. Returns `{"issues": [{"id", "title"}]}`, without the cards Meeting Prep created (titles `Review: <title> [<12 hex characters>]`), so its own cards never become agenda items (#212). They are dropped before the limit: while a full page held some, it asks the API for more, up to 25 (the most `GET /v1/issues/open` returns), so the result is short only when there are not enough real issues. | The API's error code and message, as a tool error (for example `provider_unavailable`). |
-| `list_upcoming_events(days=14)` | A signed-in user. `days` is 1 to 60. | None. Reads the user's calendar events in the next `days` days. Returns `{"events": [{"id", "title", "start", "end"}]}`. | The API's error, as a tool error. |
+| `list_upcoming_events(days=14)` | A signed-in user. `days` is 1 to 60. | None. Reads the user's calendar events in the next `days` days. Returns `{"events": [{"id", "title", "start", "end", "start_local", "end_local"}]}`; the `_local` fields give the time with its weekday in the conversation's time zone, computed in code (#228). | The API's error, as a tool error. |
 | `read_document(path)` | A signed-in user. `path` is 1 to 1024 characters with no control characters. | None. Reads one of the user's stored documents. Returns `{"path", "content", "truncated"}`; content is cut at 20,000 characters. The run record keeps only the content's length. | `not_found` for a path with no document; any other API error, as a tool error. |
-| `propose_review_meeting(title, start, end=None, agenda=[])` | A signed-in user. `title` is 1 to 120 characters after trimming; `start` and `end` are RFC 3339 with an offset and whole seconds; `end` is after `start` and at most 8 hours later, and without it the meeting is 1 hour (in the start's offset); `start` is within the next 365 days; up to 20 agenda items of 1 to 200 characters. | Uses all three verticals: it plans a tracker issue, a calendar event and the agenda document, through one action for the fixed `POST /v1/review-meetings` workflow. It **executes nothing**: it stores a pending proposal and returns `{"proposal_id", "proposal_hash", "status": "pending_approval", "operation", "effects"}`. A pending proposal in the same conversation is superseded. If the user already executed a proposal with the same hash, it stores nothing and returns `{"proposal_id", "status": "already_executed", "note"}`; the service then replies in plain words that the meeting already exists, with its title, day and time and the card, calendar and agenda links the result card uses, and no IDs (#199, #210). Without `end`, the result adds `end` and `end_defaulted: true`, and the service makes sure the reply says the meeting is 1 hour (#210). | `invalid_arguments` for the rules above; `invalid_time` for a start in the past or more than 365 days ahead. |
+| `propose_review_meeting(title, start, end=None, agenda=[])` | A signed-in user. `title` is 1 to 120 characters after trimming; `start` and `end` are RFC 3339 with an offset and whole seconds; `end` is after `start` and at most 8 hours later, and without it the meeting is 1 hour (in the start's offset); `start` is within the next 365 days; up to 20 agenda items of 1 to 200 characters. | Uses all three verticals: it plans a tracker issue, a calendar event and the agenda document, through one action for the fixed `POST /v1/review-meetings` workflow. It **executes nothing**: it stores a pending proposal and returns `{"proposal_id", "proposal_hash", "status": "pending_approval", "operation", "effects", "start_local", "end_local"}`, the last two with the weekday in the start's own offset (#228). A pending proposal in the same conversation is superseded. If the user already executed a proposal with the same hash, it stores nothing and returns `{"proposal_id", "status": "already_executed", "note"}`; the service then replies in plain words that the meeting already exists, with its title, day and time and the card, calendar and agenda links the result card uses, and no IDs (#199, #210). Without `end`, the result adds `end` and `end_defaulted: true`, and the service makes sure the reply says the meeting is 1 hour (#210). | `invalid_arguments` for the rules above; `invalid_time` for a start in the past or more than 365 days ahead. |
 
 The orchestrator validates the same request again when the API service runs it
 (design §1.3, step 0).
@@ -82,6 +82,18 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
   example `Current date and time for the user: Monday 2026-11-23 14:05 in
   America/New_York (UTC-05:00).`). It is not saved with the conversation, so each run
   gets the date of that run.
+* Weekdays are computed in code, never trusted from the model (#228). Each event from
+  `list_upcoming_events` has `start_local` and `end_local` with the weekday in the
+  conversation's time zone (for example `Friday 2026-11-20 15:00 (UTC-05:00)`), and a
+  pending proposal's result has them in the start's own offset, as the review card
+  shows it. Before a reply is saved and returned, every weekday written next to a date
+  is set to that date's weekday (`meeting_prep.agent.weekdays`): ISO dates with or
+  without a time, offset or zone (`2026-12-12 15:00 -05:00 (Monday)` becomes
+  `(Saturday)`) and dates with a month name and a year (`Mon 12 Dec 2026`). The
+  weekday is the one of the calendar date as written, which is the day the reader
+  sees. A date without a year, a weekday not next to a date, and text that is not a
+  real date are left alone. This applies to every prompt version; the prompts are
+  unchanged.
 * Every run writes one `agent_runs` row:
   * every step: the tool, its validated arguments (secret fields masked), its result
     or error, and its duration

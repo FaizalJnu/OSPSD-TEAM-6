@@ -122,6 +122,9 @@ then. It changes nothing, so no approval is needed.
 Measured during launch week (Dec 2 to 6) from the agent's run records and the
 execution outcomes the service stores.
 
+The [traction report](TRACTION.md) records the preliminary staging results and
+the evidence still needed for the final launch-week comparison.
+
 | Scenario | Outcome we measure | Target |
 |---|---|---|
 | 1. Prepare a review | Share of scenario-1 conversations that end in an approved proposal whose three changes all succeed | At least 60% |

@@ -1,6 +1,6 @@
 # Meeting Prep: launch-week traction
 
-Owner: Darsh Shani. Updated December 5, 2026. **Preliminary snapshot.**
+Owner: Darsh Shani. Updated December 6, 2026. **December 5 data snapshot.**
 
 The [brief](BRIEF.md#success-metrics) sets the targets for December 2 to 6.
 The launch announcement pointed to staging, so its usage is reported here.
@@ -12,7 +12,8 @@ Debasmith supplied the December 5 aggregate results in
 [B9 PR #197](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/197).
 The [SQL at revision 3cc8a45](https://github.com/FaizalJnu/OSPSD-TEAM-6/blob/3cc8a4556d8bccfc9e38c8b4739a7e28605aa09e/product/sql/usage.sql)
 defines the counts. The query source was inspected; the database queries were not
-independently rerun for this report. B9 is awaiting merge.
+independently rerun for this report. B9 and this preliminary report are merged
+through #197 and #203. The recorded counts remain the December 5 snapshot.
 
 The queries include teammates and test accounts and have no date filter. These
 results describe the available staging data when the owner ran them, not a final
@@ -51,10 +52,9 @@ zero-tolerance safety guardrails. Security and replay evidence stays in
 
 ## To finalize after launch week
 
-- Debasmith: merge B9, record the query revision, and provide aggregate outputs for
-  Dec 2 to 6 with exact bounds, timezone, account inclusion and sample sizes. The
-  SQL header still recommends production; it needs to match the launch's staging
-  source. Keep production results separate.
+- Debasmith: provide aggregate outputs for Dec 2 to 6 with exact bounds, timezone,
+  account inclusion, query revision and sample sizes. Use staging for the launch
+  audience and keep production results separate.
 - Darsh and Vikram: agree the scenario-1 denominator, verify the required three
   actions, and obtain scenario-2 results or record that they were not measured.
 - Darsh: replace this snapshot with the final comparison and its limitations.

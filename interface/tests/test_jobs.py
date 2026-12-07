@@ -3,10 +3,20 @@
 import re
 from dataclasses import replace
 
+import pytest
 from markupsafe import escape
 
 from meeting_interface.agent_client import AgentError
-from meeting_interface.agent_models import Job, JobError, JobProposal
+from meeting_interface.agent_models import (
+    Job,
+    JobError,
+    JobProposal,
+    Outcome,
+    OutcomeStatus,
+    Proposal,
+)
+from meeting_interface.fake_agent import REVIEW, proposal
+from meeting_interface.jobs import job_state
 from meeting_interface.messages import JOB_FAILURES, JOB_HELP, STOP_REASONS, agent_help
 
 SUBMIT = {
@@ -224,7 +234,8 @@ def test_a_proposed_job_shows_the_chat_proposal_card_with_approve(client, fake_a
     assert 'hx-post="/proposals/p-9/reject"' in page
     assert 'id="thinking"' in page  # Approve's progress note
     assert "Cancel</button>" not in page
-    assert 'hx-get="/jobs/j-1/status"' not in page
+    assert "every 3s" not in page  # it reads the job again only once the proposal is decided
+    assert 'hx-trigger="proposal-decided from:body"' in page
 
 
 def test_approving_a_jobs_proposal_uses_the_chat_route(client, fake_agent):
@@ -243,6 +254,115 @@ def test_an_executed_proposal_shows_what_happened(client, fake_agent):
 
     assert "What happened" in page
     assert "Approve</button>" not in page
+
+
+# --- A decided proposal sets the job's label (#227) ---
+
+DECIDED = [
+    ("executed", OutcomeStatus.SUCCEEDED, "Done"),
+    ("executed", OutcomeStatus.FAILED, "Failed"),
+    ("executed", OutcomeStatus.UNCERTAIN, "Not sure it happened"),
+    ("rejected", None, "Rejected"),
+]
+
+
+def decided(status: str, outcome: OutcomeStatus | None = None) -> tuple[Job, Proposal]:
+    """A proposed job whose proposal is now ``status``, and that proposal in full."""
+    outcomes = [] if outcome is None else [Outcome(0, REVIEW.kind, outcome)]
+    full = proposal("p-9", status, proposal_hash="hash-p-9", outcomes=outcomes)
+    return replace(proposed("j-1"), proposal=JobProposal("p-9", "hash-p-9", status)), full
+
+
+@pytest.mark.parametrize(("status", "outcome", "label"), DECIDED)
+def test_a_decided_proposal_sets_the_job_page_header(client, fake_agent, status, outcome, label):
+    fake_agent.add_job(*decided(status, outcome))
+
+    page = client.get("/jobs/j-1").text
+
+    assert f"<h1>{label}</h1>" in page
+    assert "Ready for your approval" not in page
+    assert "Approve</button>" not in page
+
+
+@pytest.mark.parametrize(("status", "outcome", "label"), DECIDED)
+def test_a_decided_proposal_sets_the_jobs_list_label(client, fake_agent, status, outcome, label):
+    fake_agent.add_job(*decided(status, outcome))
+
+    page = client.get("/jobs").text
+
+    assert f'<span class="status">{label}</span>' in page
+    assert "Ready for your approval" not in page
+
+
+def test_an_undecided_proposal_is_still_ready_for_approval(client, fake_agent):
+    fake_agent.add_job(proposed("j-1"))
+
+    assert "<h1>Ready for your approval</h1>" in client.get("/jobs/j-1").text
+    listed = client.get("/jobs").text
+    assert '<span class="status">Ready for your approval</span>' in listed
+    assert 'data-job-state="proposed"' in listed
+
+
+def test_after_approving_the_job_says_done(client, fake_agent):
+    fake_agent.add_job(proposed("j-1"))
+
+    response = client.post("/proposals/p-9/approve", data={"proposal_hash": "hash-p-9"})
+
+    assert response.headers["HX-Trigger"] == "proposal-decided"  # the job page reads it again
+    page = client.get("/jobs/j-1/status").text
+    assert "<h1>Done</h1>" in page
+    assert "Approve</button>" not in page
+    assert 'hx-trigger="proposal-decided from:body"' not in page
+    assert '<span class="status">Done</span>' in client.get("/jobs").text
+
+
+def test_after_rejecting_the_job_says_rejected(client, fake_agent):
+    fake_agent.add_job(proposed("j-1"))
+
+    client.post("/proposals/p-9/reject")
+
+    assert "<h1>Rejected</h1>" in client.get("/jobs/j-1").text
+
+
+def test_a_failed_approval_leaves_the_job_ready(client, fake_agent):
+    fake_agent.add_job(proposed("j-1"))
+    fake_agent.next_error = AgentError("stale_proposal", "x")
+
+    response = client.post("/proposals/p-9/approve", data={"proposal_hash": "hash-p-9"})
+
+    assert "HX-Trigger" not in response.headers
+    fake_agent.next_error = None
+    assert "<h1>Ready for your approval</h1>" in client.get("/jobs/j-1").text
+
+
+def test_an_executed_proposal_without_its_outcomes_is_not_called_done():
+    executed = decided("executed")[0]
+
+    assert job_state(executed) == "executed"
+    assert job_state(executed, decided("executed")[1]) == "uncertain"  # none reported
+
+
+def test_mixed_outcomes_are_never_called_done():
+    executed, full = decided("executed")
+    ran = [
+        Outcome(0, REVIEW.kind, OutcomeStatus.SUCCEEDED),
+        Outcome(1, REVIEW.kind, OutcomeStatus.FAILED),
+    ]
+
+    assert job_state(executed, replace(full, outcomes=ran)) == "failed"
+    unsure = [*ran, Outcome(2, REVIEW.kind, OutcomeStatus.UNCERTAIN)]
+    assert job_state(executed, replace(full, outcomes=unsure)) == "uncertain"
+
+
+def test_another_proposal_does_not_set_the_label():
+    executed, full = decided("executed", OutcomeStatus.SUCCEEDED)
+
+    assert job_state(executed, replace(full, id="p-other")) == "executed"
+
+
+def test_a_jobs_own_status_wins_until_it_is_proposed():
+    for status in ("queued", "running", "needs_input", "failed", "cancelled", "expired"):
+        assert job_state(job("j-1", status), decided("rejected")[1]) == status
 
 
 def test_a_job_that_answered_offers_the_chat(client, fake_agent):

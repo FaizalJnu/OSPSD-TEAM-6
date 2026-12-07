@@ -10,9 +10,10 @@
 {% else %}
 <ul class="job-list">
   {% for job in jobs %}
-  <li data-job-status="{{ job.status }}">
+  {% set state = job_state(job, (proposals or {}).get(job.id)) %}
+  <li data-job-status="{{ job.status }}" data-job-state="{{ state }}">
     <a href="/jobs/{{ job.id }}">{{ job.text | truncate(80) }}</a>
-    <span class="status">{{ job_status_label(job.status) }}</span>
+    <span class="status">{{ job_status_label(state) }}</span>
     <span class="detail">Submitted {{ local_time(job.created_at, job.time_zone) }}</span>
   </li>
   {% endfor %}

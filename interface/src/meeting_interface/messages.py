@@ -267,6 +267,18 @@ JOB_STATUS_LABELS = {
     "cancelled": "Cancelled",
 }
 
+# Once a proposed job's proposal is decided, its label follows the proposal (#227):
+# its status, and once executed, how its outcomes went.
+JOB_PROPOSAL_LABELS = {
+    "approved": "Approved",
+    "executed": "Approved and run",
+    "rejected": "Rejected",
+    "superseded": "Replaced by a newer proposal",
+    "succeeded": "Done",
+    "failed": "Failed",
+    "uncertain": "Not sure it happened",
+}
+
 
 def job_help(code: str) -> ErrorHelp:
     return JOB_HELP.get(code) or agent_help(code)
@@ -276,5 +288,10 @@ def job_failure_text(code: str) -> str:
     return JOB_FAILURES.get(code) or stop_reason_text(code)
 
 
-def job_status_label(status: str) -> str:
-    return JOB_STATUS_LABELS.get(status, status.replace("_", " ").capitalize())
+def job_status_label(state: str) -> str:
+    """The label for a job's state: its own status, or its decided proposal's (jobs.job_state)."""
+    return (
+        JOB_STATUS_LABELS.get(state)
+        or JOB_PROPOSAL_LABELS.get(state)
+        or state.replace("_", " ").capitalize()
+    )

@@ -25,6 +25,8 @@ from meeting_interface.session import WebSettings, session_token
 CHAT_COOKIE = "chat_conversation"
 # The htmx event a successful send raises on the form; chat.js clears the message box.
 MESSAGE_SENT = "chat-message-sent"
+# Sent after an approval or rejection, so a job page reads its new label (#227).
+PROPOSAL_DECIDED = "proposal-decided"
 TRELLO_CARD = re.compile(r"[0-9a-f]{24}")
 # Does a reply ask for approval (#215)? The same rule as the agent service's
 # asks_to_approve_a_proposal, sentence by sentence: a claim that something awaits approval;
@@ -277,7 +279,9 @@ def add_chat_routes(
                 error=error,
                 help=agent_help(error.code),
             )
-        return fragment(request, "proposal", proposal=proposal)
+        decided = fragment(request, "proposal", proposal=proposal)
+        decided.headers["HX-Trigger"] = PROPOSAL_DECIDED
+        return decided
 
     if documents is None:
         return

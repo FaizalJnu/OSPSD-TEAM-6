@@ -26,6 +26,7 @@ from meeting_interface.jobs import (
     JOB_ID,
     JOBS_SHOWN,
     LIST_REFRESH_SECONDS,
+    executed_proposals,
     new_idempotency_key,
     submit_job,
 )
@@ -145,15 +146,17 @@ def add_home_routes(
         ``watching`` holds the jobs that were waiting or running when the list was
         last shown, so one that is now ready can pop once.
         """
+        agent_as_user = agent.as_user(token)
         try:
             # 20 is the daily job limit, so one page holds all of today's jobs.
-            jobs = agent.as_user(token).list_jobs(JOBS_SHOWN).jobs
+            jobs = agent_as_user.list_jobs(JOBS_SHOWN).jobs
         except AgentError as error:
             return {"today": [], "today_error": error, "today_help": job_help(error.code), **extra}
         shown = todays_jobs(jobs, utc_now(), default_zone())
         active = [job.id for job in shown if job.active]
         return {
             "today": shown,
+            "proposals": executed_proposals(agent_as_user, shown),
             "refresh": bool(active),
             "refresh_seconds": LIST_REFRESH_SECONDS,
             "watching": ",".join(active),

@@ -145,14 +145,23 @@ class FakeAgentClient:
                 may_have_applied=True,
             )
         done = Outcome(0, REVIEW.kind, OutcomeStatus.SUCCEEDED, DEMO_RUN)
-        return proposal(proposal_id, "executed", outcomes=[done])
+        return self._decided(proposal(proposal_id, "executed", outcomes=[done]))
 
     def reject(self, proposal_id: str) -> Proposal:
         self.rejections.append(proposal_id)
         self._raise_if_scripted()
         if self.next_proposal is not None:
             return self.next_proposal
-        return proposal(proposal_id, "rejected")
+        return self._decided(proposal(proposal_id, "rejected"))
+
+    def _decided(self, decided: Proposal) -> Proposal:
+        """Like the agent service: a job shows its proposal's live status once decided."""
+        self._proposals[decided.id] = decided
+        for job_id, job in self.jobs.items():
+            if job.proposal is not None and job.proposal.id == decided.id:
+                moved = replace(job.proposal, status=decided.status)
+                self.jobs[job_id] = replace(job, proposal=moved)
+        return decided
 
     def submit_job(self, text: str, time_zone: str, idempotency_key: str) -> Job:
         self.submitted.append((text, time_zone, idempotency_key))
@@ -200,10 +209,12 @@ class FakeAgentClient:
             self.jobs[job_id] = job
         return job
 
-    def add_job(self, job: Job) -> Job:
-        """Script a job in any state, and register its proposal if it has one."""
+    def add_job(self, job: Job, full: Proposal | None = None) -> Job:
+        """Script a job in any state, and register its proposal (``full``, if given)."""
         self.jobs[job.id] = job
-        if job.proposal is not None and job.proposal.id not in self._proposals:
+        if full is not None:
+            self._proposals[full.id] = full
+        elif job.proposal is not None and job.proposal.id not in self._proposals:
             self._proposals[job.proposal.id] = proposal(
                 job.proposal.id, job.proposal.status, proposal_hash=job.proposal.proposal_hash
             )

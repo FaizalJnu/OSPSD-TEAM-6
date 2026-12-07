@@ -10,13 +10,14 @@
 {% else %}
 <ul class="today-jobs">
   {% for job in today %}
-  {% set pill = job_pill(job.status) %}
+  {% set state = job_state(job, (proposals or {}).get(job.id)) %}
+  {% set pill = job_pill(state) %}
   <li class="job-card{% if job.id == new_id %} new{% endif %}" data-job-status="{{ job.status }}" data-pill="{{ pill }}">
     <span class="job-main">
       <a class="t" href="/jobs/{{ job.id }}">{{ job.text | truncate(120) }}</a>
       <span class="d">Submitted {{ submitted_at(job.created_at) }}</span>
     </span>
-    <span class="st {{ pill }}{% if job.id in popped %} pop{% endif %}">{% if pill in ("run", "ready") %}<i aria-hidden="true"></i>{% endif %}{{ job_status_label(job.status) }}{% if pill == "wait" %}<span aria-hidden="true"> <b>.</b><b>.</b><b>.</b></span>{% endif %}</span>
+    <span class="st {{ pill }}{% if job.id in popped %} pop{% endif %}">{% if pill in ("run", "ready") %}<i aria-hidden="true"></i>{% endif %}{{ job_status_label(state) }}{% if pill == "wait" %}<span aria-hidden="true"> <b>.</b><b>.</b><b>.</b></span>{% endif %}</span>
   </li>
   {% endfor %}
 </ul>

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from meeting_prep.agent.api_client import ApiClient, ApiError
 from meeting_prep.agent.proposals import OPERATIONS, REVIEW_MEETING, Action, Proposal
 from meeting_prep.agent.tools import Tool, ToolError, ToolRegistry
+from meeting_prep.agent.weekdays import local_time
 from meeting_prep.run_record import is_meeting_prep_title
 
 DOCUMENT_CHARACTERS = 20_000
@@ -87,9 +88,18 @@ class ProposeReviewMeeting(_Arguments):
 
 
 def meeting_tools(
-    api: ApiClient, user: str, propose: Propose, now: Callable[[], datetime]
+    api: ApiClient,
+    user: str,
+    propose: Propose,
+    now: Callable[[], datetime],
+    time_zone: str | None = None,
 ) -> ToolRegistry:
-    """The tools for one request by ``user``. ``propose`` stores a pending proposal."""
+    """The tools for one request by ``user``. ``propose`` stores a pending proposal.
+
+    Results that hold a time also give it with its weekday, computed here, so the model
+    never works out a weekday itself (#228): events in ``time_zone`` (the user's), a
+    proposal in its start's own offset, as the review card shows it.
+    """
 
     async def list_open_issues(args: ListOpenIssues) -> dict[str, object]:
         # Cards Meeting Prep created for earlier meetings are not agenda material (#212).
@@ -109,7 +119,15 @@ def meeting_tools(
         events = await _read(api.list_upcoming_events(user, args.days))
         return {
             "events": [
-                {"id": e.id, "title": e.title, "start": e.start, "end": e.end} for e in events
+                {
+                    "id": e.id,
+                    "title": e.title,
+                    "start": e.start,
+                    "end": e.end,
+                    "start_local": local_time(e.start, time_zone),
+                    "end_local": local_time(e.end, time_zone),
+                }
+                for e in events
             ]
         }
 
@@ -144,6 +162,8 @@ def meeting_tools(
             "proposal_hash": proposal.hash,
             "status": "pending_approval",
             "operation": OPERATIONS[REVIEW_MEETING],
+            "start_local": local_time(args.start),
+            "end_local": local_time(end),
             "effects": [
                 "creates a tracker issue",
                 "books a calendar event",

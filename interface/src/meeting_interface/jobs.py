@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from meeting_interface.agent_client import AgentClient, AgentError
-from meeting_interface.agent_models import Job, Proposal
+from meeting_interface.agent_models import Job, OutcomeStatus, Proposal
 from meeting_interface.chat import remember_conversation
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
 from meeting_interface.messages import job_failure_text, job_help, job_status_label
@@ -37,12 +37,67 @@ def new_idempotency_key() -> str:
     return secrets.token_urlsafe(24)
 
 
-# The look of each status pill: wait (three dots), run (moving bar), ready, fail or plain.
-JOB_PILLS = {"queued": "wait", "running": "run", "proposed": "ready", "failed": "fail"}
+# The look of each state's pill: wait (three dots), run (moving bar), ready, done, fail,
+# unsure or plain.
+JOB_PILLS = {
+    "queued": "wait",
+    "running": "run",
+    "proposed": "ready",
+    "succeeded": "done",
+    "failed": "fail",
+    "uncertain": "unsure",
+}
 
 
-def job_pill(status: str) -> str:
-    return JOB_PILLS.get(status, "plain")
+def job_pill(state: str) -> str:
+    return JOB_PILLS.get(state, "plain")
+
+
+def job_state(job: Job, proposal: Proposal | None = None) -> str:
+    """What a job's label and pill show: its own status until its proposal is decided.
+
+    A proposed job then follows its proposal (#227): approved, rejected or superseded,
+    and once executed, how its outcomes went (succeeded, failed or uncertain). The
+    job's own copy of the proposal status is read fresh by the agent service, but only
+    ``proposal``, the full proposal, has the outcomes. An executed proposal without
+    them is just "executed", never shown as done.
+    """
+    if job.status != "proposed" or job.proposal is None:
+        return job.status
+    if proposal is None or proposal.id != job.proposal.id:
+        status, proposal = job.proposal.status, None
+    else:
+        status = proposal.status
+    if status == "pending":
+        return "proposed"
+    if status == "executed" and proposal is not None:
+        return executed_state(proposal)
+    return status
+
+
+def executed_state(proposal: Proposal) -> str:
+    """Succeeded only if every outcome did. One not reported counts as uncertain."""
+    found = {outcome.status for outcome in proposal.outcomes}
+    if not found or OutcomeStatus.UNCERTAIN in found:
+        return OutcomeStatus.UNCERTAIN.value
+    if OutcomeStatus.FAILED in found:
+        return OutcomeStatus.FAILED.value
+    return OutcomeStatus.SUCCEEDED.value
+
+
+def executed_proposals(agent_as_user: AgentClient, jobs: list[Job]) -> dict[str, Proposal]:
+    """The full proposal of each listed job whose proposal ran, by job ID, for its outcomes.
+
+    One that cannot be read is left out, so its job shows "Approved and run".
+    """
+    found: dict[str, Proposal] = {}
+    for job in jobs:
+        if job.status == "proposed" and job.proposal and job.proposal.status == "executed":
+            try:
+                found[job.id] = agent_as_user.get_proposal(job.proposal.id)
+            except AgentError:
+                continue
+    return found
 
 
 def submit_job(agent_as_user: AgentClient, text: str, time_zone: str, idempotency_key: str) -> Job:
@@ -72,6 +127,7 @@ def add_job_routes(
         job_status_label=job_status_label,
         job_failure_text=job_failure_text,
         job_pill=job_pill,
+        job_state=job_state,
         local_time=local_time,
     )
     secure = (web.public_origin or "").startswith("https://")
@@ -81,19 +137,25 @@ def add_job_routes(
 
     def jobs_list(token: str) -> dict[str, object]:
         """The list's context: the jobs, or what went wrong reading them."""
+        agent_as_user = agent.as_user(token)
         try:
-            jobs = agent.as_user(token).list_jobs(JOBS_SHOWN).jobs
+            jobs = agent_as_user.list_jobs(JOBS_SHOWN).jobs
         except AgentError as error:
             return {"jobs": [], "list_error": error, "list_help": job_help(error.code)}
         return {
             "jobs": jobs,
+            "proposals": executed_proposals(agent_as_user, jobs),
             "refresh": any(job.active for job in jobs),
             "refresh_seconds": LIST_REFRESH_SECONDS,
         }
 
     def job_context(token: str, job: Job) -> dict[str, object]:
         """A job and, when it ended with a proposal, that proposal in full."""
-        context: dict[str, object] = {"job": job, "refresh_seconds": JOB_REFRESH_SECONDS}
+        context: dict[str, object] = {
+            "job": job,
+            "proposal": None,
+            "refresh_seconds": JOB_REFRESH_SECONDS,
+        }
         if job.proposal is not None:
             try:
                 proposal: Proposal = agent.as_user(token).get_proposal(job.proposal.id)

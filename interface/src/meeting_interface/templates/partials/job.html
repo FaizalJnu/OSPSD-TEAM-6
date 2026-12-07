@@ -11,8 +11,9 @@
   </div>
 </article>
 {% else %}
-<article id="job" class="job" data-job-status="{{ job.status }}"{% if job.active %} hx-get="/jobs/{{ job.id }}/status" hx-trigger="every {{ refresh_seconds }}s" hx-swap="outerHTML"{% endif %}>
-  <h1>{{ job_status_label(job.status) }}</h1>
+{# Read again while the job waits or runs, and once its pending proposal is decided (#227). #}
+<article id="job" class="job" data-job-status="{{ job.status }}"{% if job.active %} hx-get="/jobs/{{ job.id }}/status" hx-trigger="every {{ refresh_seconds }}s" hx-swap="outerHTML"{% elif proposal and proposal.status == "pending" %} hx-get="/jobs/{{ job.id }}/status" hx-trigger="proposal-decided from:body" hx-swap="outerHTML"{% endif %}>
+  <h1>{{ job_status_label(job_state(job, proposal)) }}</h1>
   <dl class="ids">
     <dt>Request</dt><dd>{{ job.text }}</dd>
     <dt>Submitted</dt><dd>{{ local_time(job.created_at, job.time_zone) }}</dd>

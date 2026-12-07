@@ -11,9 +11,10 @@ from markupsafe import escape
 
 from meeting_interface import home
 from meeting_interface.agent_client import AgentError
-from meeting_interface.agent_models import Job, JobProposal
+from meeting_interface.agent_models import Job, JobProposal, Outcome, OutcomeStatus
 from meeting_interface.chat import CHAT_COOKIE
 from meeting_interface.connections_client import Connection
+from meeting_interface.fake_agent import REVIEW, proposal
 from meeting_interface.home import Chip, connection_chips, greeting, todays_jobs
 from meeting_interface.messages import AGENT_HELP, JOB_HELP, job_help
 
@@ -373,6 +374,34 @@ def test_each_card_has_the_status_pill_text(client, fake_agent):
     assert '<span class="st fail">Failed</span>' in listed
     assert '<span class="st run"><i aria-hidden="true"></i>Running</span>' in listed
     assert '<span class="st wait">Waiting to start<span aria-hidden="true">' in listed
+
+
+@pytest.mark.parametrize(
+    ("status", "outcome", "pill"),
+    [
+        ("executed", OutcomeStatus.SUCCEEDED, '<span class="st done">Done</span>'),
+        ("executed", OutcomeStatus.FAILED, '<span class="st fail">Failed</span>'),
+        (
+            "executed",
+            OutcomeStatus.UNCERTAIN,
+            '<span class="st unsure">Not sure it happened</span>',
+        ),
+        ("rejected", None, '<span class="st plain">Rejected</span>'),
+    ],
+)
+def test_a_decided_proposal_sets_the_pill(client, fake_agent, status, outcome, pill):
+    """Once the job's proposal is decided, its pill follows it, not "ready" (#227)."""
+    outcomes = [] if outcome is None else [Outcome(0, REVIEW.kind, outcome)]
+    fake_agent.add_job(
+        replace(job("j-1", now_iso()), proposal=JobProposal("p-1", "h", status)),
+        proposal("p-1", status, proposal_hash="h", outcomes=outcomes),
+    )
+
+    listed = today_list(client.get("/").text)
+
+    assert pill in listed
+    assert "Ready for your approval" not in listed
+    assert 'data-pill="ready"' not in listed
 
 
 def test_today_refreshes_while_a_job_waits_or_runs(client, fake_agent):

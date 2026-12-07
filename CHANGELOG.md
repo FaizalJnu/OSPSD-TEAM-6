@@ -51,6 +51,14 @@ and author.
 
 #### Fixed
 
+- **The agent's replies give the right weekday.** On staging the agent wrote
+  "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card
+  said "Sat 12 Dec 2026": the model worked out the weekday itself. Before a reply
+  reaches you, every weekday written next to a date is now checked against that
+  date and corrected, for ISO dates with or without a time and offset and for
+  dates with a month name, such as "12 Dec 2026". The agent's calendar events and
+  its proposals now come with their weekday, worked out by Meeting Prep, events in
+  your time zone. Reported on staging. [#228] (@Vikram739)
 - **The agent shows the review card instead of asking in chat.** Once a meeting's
   details were complete, the agent could describe it and ask "Would you like me to
   submit this proposal?" with no card on screen, so there was nothing to approve
@@ -105,6 +113,21 @@ and author.
   connected, and a meeting late in the evening links to its own day, not the next
   day in UTC. The run ID says what it is for. Reported in launch feedback. [#219]
   (@FaizalJnu)
+- **A job's label follows its proposal once you decide.** A background job whose
+  proposal was approved and run still said "Ready for your approval" on its page,
+  in the Jobs list and in the home page's Today list. The label now says "Done",
+  "Failed" or "Not sure it happened" from the proposal's outcomes, or "Rejected",
+  "Approved" or "Replaced by a newer proposal", and only a pending proposal shows
+  "Ready for your approval" and its Approve button. Today's pill changes colour to
+  match, and the job page updates its heading as soon as you approve or reject.
+  [#227] (@Vikram739)
+- **Agent replies keep their formatting in more cases.** A reply whose lines end
+  in a lone carriage return now keeps its line breaks and list items; before,
+  its lines ran together. Image syntax such as `![logo](https://...)` shows as a
+  link labelled with its alt text, without a stray `!`; an image is never shown.
+  Tests now pin the proposal reply from staging, without any asterisks, on the
+  chat page, the reopened chat and the Jobs page, and check that your own
+  messages and job requests appear exactly as typed. [#229] (@Vikram739)
 
 ### Documentation
 
@@ -465,3 +488,6 @@ list the known gaps that 0.1.0 fixed.
 [#219]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220
 [#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222
+[#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
+[#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
+[#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229

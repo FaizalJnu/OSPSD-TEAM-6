@@ -1,8 +1,9 @@
 -- Usage queries for the traction report and the usage page (B9).
 -- Read-only, Postgres. Run all of them:
 --   psql "$DATABASE_URL" -f product/sql/usage.sql
--- Every query counts everyone, teammates and test accounts included. Use the
--- production database for launch numbers; staging is mostly our own testing.
+-- Every query counts everyone, teammates and test accounts included.
+-- The launch announcement pointed at staging, so use staging for launch-week
+-- reporting and report production separately. Queries have no date filter.
 --
 -- Definitions:
 --   scenario 1 conversation  a conversation where the agent proposed changes

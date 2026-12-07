@@ -1,6 +1,6 @@
 # Meeting Prep launch readiness
 
-Editor: Darsh Shani. Updated December 5, 2026.
+Editor: Darsh Shani. Updated December 6, 2026.
 
 This record combines the repository evidence with Debasmith's supplied B4 and B8 rows.
 Observed by an owner means that owner performed the check. Reported means supplied in
@@ -10,7 +10,8 @@ the team handoff. Planned and Estimate identify work and targets awaiting valida
 outside-user data.** The deployment owner reports that user documents share a bucket
 served by the unauthenticated storage API. Separate that access before accepting
 outside-user data. A one-account staging write journey is now recorded; context
-reading, live security checks and outside-user testing remain open. Production
+reading and live security checks remain open. External feedback now reports a
+completed staging workflow; the return visit and disconnect remain unrecorded. Production
 deployment and its smoke check passed on December 4. The team's actual launch
 decision has not been supplied.
 
@@ -22,7 +23,7 @@ decision has not been supplied.
 | Latest deployment checked | The main deployment at full SHA dc6e18f1d3a402987c440c57600c53f7671a7068 passed on December 4, including the serving-revision wait and real-provider smoke check. [Production deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
 | Production | https://dsm.packapunch.xyz. Deployed from main at dc6e18f1d3a402987c440c57600c53f7671a7068 with a successful smoke check. Debasmith reports /health returns 200 with dc6e18f; his December 3 update also confirmed five healthy containers and working Google sign-in. [Evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
 | Release preparation | [PR #181](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181) is merged and [v0.3.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.3.0) is published. Debasmith confirmed meeting-prep-prod and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY in his December 3 update; the setup risk was resolved December 2. [Release record #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) |
-| Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Rollback and restore drills are still pending. |
+| Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md); the authenticated provider check and backup restore remain unrecorded. |
 
 Direct HTTP checks from this Cloud chat remain blocked by its destination policy.
 The separate browser run and supplied screenshots establish the results described
@@ -42,8 +43,8 @@ Numerical targets are proposed for the team's decision and must be confirmed the
 | Safe fixed-workflow replay | Repeating a request preserves one set of provider records | Burst test passed. The lost-response and slow recovery-write regression is fixed in [#176](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176), deployed in the candidate, and its control and delayed case both pass locally. | Vikram |
 | Agent task completion | Proposed at least 95% scenario-1 completion on a release sample, with zero unapproved writes or disclosures | Real Groq with fake providers passed 5/5 scenario-1 runs. A small controlled sample does not establish a production success rate. [EVALUATION.md](EVALUATION.md) | Vikram |
 | Progress and duration | Proposed first progress indication within 2 seconds; normal agent turn within its 60-second bound | The UI working state and loop limits exist. Measure browser progress and complete task duration on staging. | Prateek, Vikram |
-| Operating recovery | Observed alert fire/clear, rollback, kill switch, backup restore and game day | Implementation and pending operational evidence are listed below. | Debasmith, Vikram |
-| Outside user | An outside user follows the guide, completes scenario 1, returns later and disconnects | Guide and Connections page are merged. Actual signup and return visit remain pending. | Darsh |
+| Operating recovery | Observed alert fire/clear, rollback, kill switch, backup restore and game day | [Sandbox game day](GAME_DAY.md) records recovery and image rollback. Provider verification after rollback, alert fire/clear, a live kill-switch drill and backup restore remain unrecorded. | Debasmith, Vikram |
+| Outside user | An outside user follows the guide, completes scenario 1, returns later and disconnects | [Feedback #219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) reports approval creating a card, event and agenda on staging. Guide-only use, a return visit and provider disconnect are not established by that report. | Darsh |
 
 ## Measured load and evaluation
 
@@ -170,7 +171,19 @@ with screenshot evidence. Darsh completed authentication/consent and browser
 automation performed the subsequent checks. The findings include visible proposal
 loss after navigation, missing artifact links and a confusing repeated-request
 reply. A guide-only human usability run is not established by that evidence.
-The outside-user signup and return visit also remain pending.
+Since that run, [#189](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/189) merged
+the navigation, artifact-link and guide fixes, and
+[#200](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/200) merged a fix for the
+repeated approval prompt. These changes still need live follow-up evidence.
+
+External feedback on December 6 adds two reported journeys:
+[Team 2's #215](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215) reached a
+proposal card after an extra request and verified rejection without a new Trello
+card; [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) reports approval
+creating a card, Calendar event and agenda, with no duplicates observed. The
+second tester also reported confusing destinations and result formatting. These
+are the testers' reports, not checks rerun by this record's editor. Neither report
+establishes the full guide-only signup, later return and disconnect check.
 
 Darsh's discovery submission is complete and recorded in
 [Conversation 1: Shini Agarwal, Team 1](DISCOVERY.md#conversation-1-shini-agarwal-team-1).
@@ -201,7 +214,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 |---|---|---|---|
 | Automated deploy on every push to dev and main | Done on dev and main: build, publish, deploy and smoke check. The main run passed at dc6e18f on December 4. | [Dev run 14](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46935417800), [main deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) | Debasmith |
 | Deploy waits for the new release, then gates on the smoke check | Done: the main run's serving-revision wait and real-provider smoke check both passed for dc6e18f. | [Main deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) | Debasmith |
-| Rollback to a previous image | Pending: re-run an earlier deploy job, confirm /health shows the older commit | Pending | Debasmith |
+| Rollback to a previous image | Observed in the sandbox on December 6: /health reported 7ee87c5 after rollback and containers were healthy. The authenticated /health/providers check was not run; no staging/production rollback is recorded. | [Game day rollback and verification](GAME_DAY.md#how-recovery-was-verified) | Debasmith, Vikram |
 | Alert on a user-visible failure, fired and cleared | Pending | Pending | Debasmith |
 | Dashboard | Not built. Container health in Portainer and GET /health/providers only | Pending | Debasmith |
 | Kill switch | Implemented by Vikram; runbook steps documented in merged #187. A live drill is not recorded here. | [Implementation #145](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/145), [kill-switch runbook](RUNBOOK.md#kill-switch) | Vikram, Debasmith |
@@ -215,7 +228,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 |---|---|---|---|
 | Bad release (code) | Errors or broken pages after a deploy | Smoke check fails the deploy run; the run is red and the release is never marked good | Re-run the last good deploy job (rollback) |
 | Container crash | 502 for that path until restart | Docker restarts it; health check marks api and m1 unhealthy and Traefik stops routing to them | Automatic restart; if it loops, read its logs in Portainer and roll back |
-| Missing or wrong setting | That container never starts; its paths return 404/502 | Container restarting in Portainer; the log names the missing variable (never its value) | Fix the stack variable, update the stack |
+| Missing or wrong setting | That container never starts; its paths return 404/502 | Container restarting in Portainer; the log names the missing variable (never its value). The sandbox drill found this while /health stayed ok. | The drill corrected a misspelled stack key and recovered the API at 19:22:33 America/New_York. [Game day](GAME_DAY.md#timeline) |
 | Neon database unavailable | Sign-in and agent requests fail | Signed-in session probe and application errors; a static /health response is insufficient. Alert evidence pending. | Wait for Neon; if data is lost, restore a backup branch (runbook pending) |
 | Google test token expired (7 days, Testing mode) | Milestone 1 calendar step fails | Smoke check's calendar create fails | Re-authorize, replace the host file and CALENDAR_TOKEN_JSON, update the stack (runbook) |
 | Host (nyc) down | Whole site unreachable | Pending: external check | Restart the VM from the OCI console; stacks start on boot |
@@ -227,8 +240,8 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | --- | --- | --- | --- | --- |
 | Shared bucket exposed through the unauthenticated storage service | User documents can bypass signed-in isolation | Dedicated product bucket or authenticated storage, followed by cross-account verification. | Debasmith, Darsh | Before outside-user launch |
 | Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and measure a mitigation with a legitimate control. | Vikram | Launch decision |
-| Alert, dashboard, rollback and restore evidence missing | Detection and recovery remain unmeasured | Record the limitations and complete the operational checks. | Debasmith, Vikram | Team decision |
-| Final launch-week usage evidence incomplete | Current counts include test accounts and have no date filter | B9 is implemented in open [PR #197](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/197), with owner-reported staging results. The [preliminary traction report](TRACTION.md) compares them with the brief; merge the queries and record the final window, definitions and scenario-2 gap. | Debasmith, Darsh | Before Milestone 3 |
+| Alert, dashboard and restore evidence missing; rollback provider check incomplete | Operating evidence remains partial | Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md). Complete the authenticated provider check and remaining operational checks. | Debasmith, Vikram | Team decision |
+| Final launch-week usage evidence incomplete | Current counts include test accounts and have no date filter | B9 is merged in [PR #197](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/197), with owner-reported staging results. The [preliminary traction report](TRACTION.md), merged in #203, compares them with the brief; record the final window, definitions and scenario-2 gap. | Debasmith, Darsh | Before Milestone 3 |
 | Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |

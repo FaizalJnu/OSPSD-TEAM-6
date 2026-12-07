@@ -23,7 +23,8 @@ and author.
 
 - **Configurable shared agent budget.** Operators can set the minute/day token
   budget and provider-minute quota in deployment settings, with startup validation
-  and the existing limits as defaults. [#242] (@noobui-omen)
+  and the existing limits as defaults.
+  [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) (@noobui-omen)
 
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,
@@ -108,6 +109,15 @@ and author.
   as text, and your own messages appear exactly as typed. The message box clears
   once the agent has your message, and keeps it if sending failed. Reported in
   launch feedback. [#217] (@FaizalJnu)
+- **Results say where things went and when, in your time zone.** The Connections
+  page names the board as well as the list new cards go to (lists chosen before
+  this show the list alone until chosen again). The agenda page shows the meeting,
+  its time in your time zone, links to the Trello card and the calendar day, and
+  the agenda items, instead of the raw document with UTC times and IDs; the saved
+  document is still one click away. Calendar links open the Google account you
+  connected, and a meeting late in the evening links to its own day, not the next
+  day in UTC. The run ID says what it is for. Reported in launch feedback. [#219]
+  (@FaizalJnu)
 - **A job's label follows its proposal once you decide.** A background job whose
   proposal was approved and run still said "Ready for your approval" on its page,
   in the Jobs list and in the home page's Today list. The label now says "Done",
@@ -489,9 +499,9 @@ list the known gaps that 0.1.0 fixed.
 [#215]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215
 [#216]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/216
 [#217]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217
+[#219]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220
 [#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222
 [#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
-[#242]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242

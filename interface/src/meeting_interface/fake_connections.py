@@ -38,7 +38,13 @@ class FakeConnectionsClient:
         self._record("choose_list", token, f"{board_id}/{list_id}")
         chosen = next(item for item in LISTS[board_id] if item.id == list_id)
         old = self.connections["trello"]
-        settings = {"board_id": board_id, "list_id": list_id, "list_name": chosen.name}
+        board = next(item for item in BOARDS if item.id == board_id)
+        settings = {
+            "board_id": board_id,
+            "list_id": list_id,
+            "list_name": chosen.name,
+            "board_name": board.name,
+        }
         self.connections["trello"] = Connection(old.provider, old.account, old.status, settings)
 
     def _record(self, operation: str, token: str, argument: str) -> None:

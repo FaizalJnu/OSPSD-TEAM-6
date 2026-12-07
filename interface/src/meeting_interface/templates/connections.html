@@ -29,7 +29,7 @@ Your documents are stored by Meeting Prep, so storage needs no connection.</p>
 
   {% if provider == "trello" and c and c.status == "connected" %}
   {% if c.settings.list_id %}
-  <p>New cards go to the list <strong>{{ c.settings.list_name }}</strong>.</p>
+  <p>New cards go to the list <strong>{{ c.settings.list_name }}</strong>{% if c.settings.board_name %} on the board <strong>{{ c.settings.board_name }}</strong>{% endif %}.</p>
   {% else %}
   <p><strong>Choose a list</strong> for new review cards before running a review.</p>
   {% endif %}

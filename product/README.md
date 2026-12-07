@@ -103,7 +103,7 @@ connected, or that needs reconnecting, returns `503`.
 | `GET /v1/connections/trello/callback` | Checks the one-use request token, connects Trello and redirects to `/connections`. The list is not chosen yet. |
 | `GET /v1/connections/trello/boards` | Returns `boards`, each with `id` and `name`, read with the user's own token. |
 | `GET /v1/connections/trello/boards/{board_id}/lists` | Returns `lists`, each with `id` and `name`. |
-| `PUT /v1/connections/trello/list` | Send `board_id` and `list_id`. Saves the list for new cards and returns `connection`, shaped like an entry of `GET /v1/connections`, with `settings` holding `board_id`, `list_id` and `list_name`. |
+| `PUT /v1/connections/trello/list` | Send `board_id` and `list_id`. Saves the list for new cards and returns `connection`, shaped like an entry of `GET /v1/connections`, with `settings` holding `board_id`, `list_id`, `list_name` and `board_name` (the board's name is left out if it is not among the account's open boards). |
 | `DELETE /v1/connections/trello` | Deletes the token at Trello and removes the connection, returning `204`. A token Trello already refuses is removed too. |
 | `GET /v1/issues/open?limit=10` | Returns `issues` containing `id` and `title`. |
 | `GET /v1/calendar/upcoming?days=14` | Returns `events` containing `id`, `title`, `start`, and `end`. |

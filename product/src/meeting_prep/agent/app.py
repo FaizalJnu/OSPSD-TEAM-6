@@ -39,12 +39,13 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from meeting_prep.agent.api_client import ActionOutcome
+from meeting_prep.agent.budget import BudgetLimits, TokenBudget
 from meeting_prep.agent.http_api import HttpApiClient
 from meeting_prep.agent.jobs import JobStatus, job_grant
 from meeting_prep.agent.model import GroqModel
 from meeting_prep.agent.model import Message as ChatMessage
 from meeting_prep.agent.proposals import Proposal, proposal_view
-from meeting_prep.agent.service import MESSAGE_CHARACTERS, AgentError, AgentService
+from meeting_prep.agent.service import DEFAULT_LIMITS, MESSAGE_CHARACTERS, AgentError, AgentService
 from meeting_prep.agent.worker import JobWorker, build_worker
 from meeting_prep.api.sign_in import AuthError, SessionAuth, agent_principal, validate_origin
 from meeting_prep.config import require
@@ -121,6 +122,9 @@ def forward_credentials(user: str) -> str | None:
 
 
 def create_live_app() -> FastAPI:
+    budget = TokenBudget(
+        BudgetLimits.from_env(os.environ, tokens_per_run=DEFAULT_LIMITS.max_total_tokens)
+    )
     engine = create_engine_for(require(os.environ, "DATABASE_URL"))
     auth = SessionAuth(IdentityStore(engine), require(os.environ, "PUBLIC_ORIGIN"))
     api_url = validate_origin(require(os.environ, "MEETING_API_URL"), "MEETING_API_URL")
@@ -128,6 +132,7 @@ def create_live_app() -> FastAPI:
         AgentStore(engine),
         GroqModel.from_env(),
         HttpApiClient(api_url, forward_credentials),
+        budget=budget,
         writes_paused=ControlStore(engine).writes_paused,
     )
     return create_app(service, auth=auth, worker=build_worker(service, os.environ))

@@ -20,6 +20,20 @@ uv run mypy                              # strict on src/
 
 CI also runs the Postgres migration tests (see Tests).
 
+### Agent token budget
+
+The live agent reads `AGENT_TOKENS_PER_MINUTE` (default 7000),
+`AGENT_TOKENS_PER_DAY` (180000), and `AGENT_PROVIDER_TOKENS_PER_MINUTE` (8000).
+They are shared across users; each run still reserves up to 6000 tokens. The local
+minute budget must fit a run and must not exceed the provider quota; the daily
+budget must also fit a run. Invalid settings stop startup and name the variable.
+Blank settings use the defaults. The deployment stack passes all three to the agent.
+
+The default can admit only about one full scenario-1 turn per minute. The operator
+can raise the budget after confirming the account/model quota. Raising a local
+setting does not increase the provider's allowance. Provider 429s, remaining-token
+feedback, per-user limits and the per-run cap still apply.
+
 ## Run the fixed workflow locally
 
 For a local run with all three in-memory providers, start the API from `product/`:

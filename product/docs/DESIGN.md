@@ -894,9 +894,9 @@ Before execution, the API reloads the stored proposal and approval and checks th
 
 Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging evidence remains pending.
 
-# 12. Running the agent in the background (Planned, extra credit, issue #207)
+# 12. Running the agent in the background (Built, extra credit, issue #207)
 
-Owner: Vikram. Status: Planned. This is the design only; nothing in this section is built yet. Darsh reviews 12.5 (approval and permission recheck). Prateek builds the job page against 12.4.
+Owner: Vikram. Status: Built. The design is PR #208; the jobs, the worker and the read-only job grant are PR #209; the job page is PR #214 (Prateek, against 12.4); the job's label after a decision is #233. Darsh reviews 12.5 (approval and permission recheck). The evaluation planned in 12.8 is done: [EVALUATION.md, Running in the background (#207)](EVALUATION.md#running-in-the-background-207).
 
 ## 12.1 Scope
 
@@ -1037,7 +1037,7 @@ Alternatives rejected: storing the user's session token with the job (a reusable
 
 The four cases from issue #207, each with a scripted-model test on fakes (no network, like 8.9) and the staging check.
 
-| Case | What happens | Tests (Planned, product/tests/test_agent_jobs.py) |
+| Case | What happens | Tests (as planned; the built tests are in product/tests/test_agent_jobs.py and test_job_worker.py, and most have other names) |
 |---|---|---|
 | 1. Duplicate submission and worker restart | Same key and request: the same job, 200. Same key, other request: 409. A worker that stops mid-run leaves the job running; after the lease expires another claim resumes it, and an existing pending proposal is reused, never duplicated | test_a_repeated_submit_returns_the_same_job; test_the_same_key_with_another_request_is_409; test_two_submits_at_once_make_one_job; test_a_job_whose_worker_stopped_is_claimed_after_its_lease; test_a_restarted_job_with_a_pending_proposal_does_not_call_the_model; test_a_job_fails_after_three_attempts |
 | 2. Stale or unauthorized approval | The proposal from a job is approved like any other: a stale hash is 409 stale_proposal, another user's proposal or job is 404, a superseded proposal is 409, execute without a matching approval is 409 approval_required. A job read grant on execute, or after its job ends, is 401 | test_a_job_proposal_needs_the_current_hash; test_another_user_cannot_see_cancel_or_approve_a_job; test_a_job_grant_cannot_execute; test_a_job_grant_expires_with_its_run; test_a_job_grant_reads_only_its_users_data |
@@ -1055,7 +1055,7 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 
 ## 12.8 Evaluation plan and known limitations
 
-**Evaluation (Planned, after the build; results go in docs/EVALUATION.md as a new section):**
+**Evaluation (done; results in [EVALUATION.md, Running in the background (#207)](EVALUATION.md#running-in-the-background-207)):**
 
 - Representative tasks, 3 jobs each with the live model on staging, submitted with the interface closed:
   1. Scenario 1 with a full request (title, day, time, "from my open issues").
@@ -1066,6 +1066,12 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 - Measured per job: time queued, time running, total time to proposed; tokens and model calls (from agent_runs); stop reason; whether the proposal was correct (day, time, agenda from the seeded issues); after approval, that exactly one card, one event and one agenda exist.
 - Targets: every scenario-1 job ends as proposed with a correct proposal; running time under 60 seconds; queue wait no more than one minute per job ahead.
 
+**How it ran, and what differs from this plan (Observed, 2026-12-07):**
+
+- **In-process, not on staging.** A script cannot sign in with Google, and every job route needs a signed-in session. The harness (`scripts/evaluate_agent.py --phase jobs`) runs the real agent app, the real JobWorker with a JOB_GRANT_KEY generated in memory, and the real user API in-process, with the live model and the repository's fakes. Staging was observed by hand.
+- **Ten jobs at once could not be queued.** The per-user limit of 3 open jobs (12.7) refused the 4th and 5th job of each user with 429 job_limit, so the queue was measured on 6 jobs.
+- **Results:** running time met its target (at most 4.21 s). Scenario 1 with a full request proposed correctly 3 of 3 times, and in the queue 6 of 6; "prepare my next review" only 1 of 3 (the others asked a question). The queue wait missed its target for all 6 jobs, by 0.80 to 15.40 s: the budget spaces runs 60 s after the previous run ends, so one every 62.4 to 63.4 s, and the worker polls every 5 s instead of claiming right after a submit (12.3). Every approval made exactly one card, one event and one agenda. One run spent 6,677 tokens, over its 6,000 cap.
+
 **Known limitations:**
 
 - One worker in one process. A redeploy or crash pauses all jobs until the agent container is back; the leases make it safe, not fast.
@@ -1074,6 +1080,14 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 - A job that needs an answer ends; the user continues in the chat, not in the background.
 - A job read grant is valid for up to the 120-second lease of each attempt; the HMAC key is one shared secret for the api and agent containers.
 - Google Calendar connections in testing mode expire after 7 days (brief, assumption 7). A job that finds the connection expired fails with the reconnect message.
+
+# Revision notes, 2026-12-07
+
+Evaluated running the agent in the background (issue #207):
+
+- Section 12 is marked Built, with its pull requests (#208, #209, #214, #233), and links the new evaluation in EVALUATION.md.
+- 12.6: the planned test names are kept; the built tests are in test_agent_jobs.py and test_job_worker.py, and most have other names.
+- 12.8: the evaluation is done. Added how it ran (in-process with the live model and fakes, not on staging), its differences from the plan (6 of 10 queued jobs because of the open-jobs limit), and the results against the targets: running time met; scenario 1 met only with a full request; the queue wait missed.
 
 # Revision notes, 2026-12-05
 

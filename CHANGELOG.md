@@ -148,6 +148,15 @@ and author.
   explains a stack variable that never reaches its container because of a
   misspelled key, and shows how to find the sandbox's previous release.
   [#222] (@Vikram739)
+- The evaluation of running the agent in the background (extra credit), with the
+  live model: 18 jobs, 70,656 tokens. Every job ran in under 5 seconds, and every
+  approval made exactly one card, one event and one agenda. A full request proposed
+  correctly every time, but "prepare my next review" only 1 time in 3. The queue
+  started one job about every 63 seconds, missing its one-minute target, and the
+  limit of 3 open jobs per user refused 4 of 10 jobs submitted at once. A chat
+  message sent while a job ran got "busy". The evaluation script has a new jobs
+  phase, and the design marks background jobs as built.
+  [#207] (@Vikram739)
 
 ## [0.3.0] - 2026-12-04
 

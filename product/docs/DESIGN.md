@@ -702,7 +702,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 | agent/loop.py | The loop, its limits, stop reasons and cancellation | #114 |
 | agent/tools_meeting.py | The four tools (8.5) | #116 |
 | agent/proposals.py | Proposals, approvals and their hash | #116 |
-| agent/prompts/system_v1.md, system_v2.md | The versioned system prompts. The service uses system_v2 (8.4) | #116 |
+| agent/prompts/system_v1.md to system_v4.md | The versioned system prompts. The service uses system_v4 (8.4) | #116, #210, #215 |
 | agent/service.py, agent/app.py | Conversations, runs, execution and the endpoints. FastAPI is imported only in app.py. Since #124, app.py takes the acting user from the verified session (SessionAuth) | #116, #124 |
 | agent/api_client.py | ApiClient: what the agent needs from the user API (three reads and one execute call), with ApiError and the outcome types | #116 |
 | agent/http_api.py | HttpApiClient: the ApiClient over HTTP. It forwards the current user's session token as a Bearer token and never follows redirects | #124 |
@@ -723,7 +723,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 - Defaults per run: 8 steps, 60 seconds, 6,000 tokens.
 - An unknown tool or invalid arguments does not stop the run. The model gets a structured error as the tool's result, and the step counts.
 - Stop reasons: completed, max_steps, timeout, token_limit, cancelled, rate_limited, model_error. A run that stops early still returns 200, with reply null and its stop reason.
-- The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400.
+- The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400. system_v3 adds the 1-hour default when no end time is given (#210). system_v4, the default, tells the model to propose as soon as it knows the title, start and agenda, without asking first, and to point to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). Each run records its version, and the evaluation runs the versions it names.
 
 ## 8.5 Tools
 
@@ -762,6 +762,7 @@ Each tool's preconditions, effects and failures are in product/docs/agent.md.
 | The meeting rules a proposal must meet: title length, RFC 3339 times, end after start and at most 8 hours later, start within the next 365 days, agenda size (tools_meeting.py) | |
 | Which providers and which storage prefix a write uses: the user's own connections and /users/\<user ID\>/ (9, 11.3) | |
 | The outcome of each action, which comes from the API's answer (8.1) | |
+| When a reply may ask for approval: only while a proposal is pending. A reply that asks with nothing pending, in words such as approve, confirm, submit, go ahead or proceed, gets one correction in the run, and is replaced if it still asks. When the run has just proposed a card, a question asking for approval in chat becomes a pointer to that card's buttons (#212, #215). Questions about details pass unchanged | |
 
 ## 8.9 Containing the agent (agent side)
 

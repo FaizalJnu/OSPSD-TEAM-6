@@ -296,11 +296,9 @@ def test_a_reply_that_already_says_one_hour_is_not_repeated(db_url, api):
     assert agent.say(agent.conversation(), "Prepare it.")["reply"] == text
 
 
-def test_the_service_runs_system_v3_which_defaults_the_end_time():
-    from meeting_prep.agent.service import PROMPT_VERSION, PROMPT_VERSIONS, system_prompt
+def test_system_v3_defaults_the_end_time():
+    from meeting_prep.agent.service import system_prompt
 
-    assert PROMPT_VERSION == "system_v3"
-    assert PROMPT_VERSIONS == ("system_v1", "system_v2", "system_v3")
     assert "1 hour" in system_prompt("system_v3")
     assert "1 hour" not in system_prompt("system_v2")  # the evaluated prompts are unchanged
 
@@ -503,3 +501,158 @@ def test_meeting_preps_own_cards_are_not_listed_as_open_issues(db_url, api):
         {"id": "card-2", "title": "Release checklist"},
         {"id": "card-3", "title": "Review: retro notes [draft]"},
     ]
+
+
+# --- Show the card instead of asking in chat (#215) ---
+
+# Team 2's staging test on Dec 6: the agent described the meeting and asked this, with no
+# proposal made, so no card and no Approve or Reject buttons.
+TEAM_2_ASK = "Would you like me to submit this proposal?"
+DESCRIBED = (
+    "Here is the proposed meeting: Sprint 12 review, Fri 20 Nov 2026, 15:00 to 15:30 "
+    "(UTC-05:00). Agenda: Release checklist, Fix login. "
+)
+BUTTONS = "Use the Approve or Reject buttons on the review card; nothing changes until you approve."
+
+
+def test_team_2s_submit_question_is_corrected_into_a_review_card(db_url, api):
+    """Issue #215: "submit this proposal" with nothing pending, so no card was shown."""
+    shown = "Here is the Sprint 12 review. Approve it to go ahead."
+    agent = Agent(
+        db_url,
+        [
+            answer(DESCRIBED + TEAM_2_ASK),
+            call("propose_review_meeting", json.dumps(MEETING), id="call-1"),
+            answer(shown),
+        ],
+        api,
+    )
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "Yes, that agenda is right.")
+
+    assert reply["proposal"] is not None and reply["proposal"]["status"] == "pending"
+    assert reply["reply"] == shown
+    assert agent.model.calls[1].messages[-1].content == CORRECTION
+    saved = [
+        m["content"]
+        for m in agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
+    ]
+    assert DESCRIBED + TEAM_2_ASK not in saved  # the wrong reply is not history
+    assert api.executed() == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        TEAM_2_ASK,
+        DESCRIBED + TEAM_2_ASK,
+        "Shall I submit it?",
+        "Shall I go ahead and create the meeting?",
+        "Should I proceed?",
+        "Do you want me to proceed with this meeting?",
+        "Shall I create it now?",
+        "Would you like me to book this meeting?",
+        "Let me know if you'd like me to go ahead.",
+        "Shall we proceed?",
+    ],
+)
+def test_asking_leave_to_act_with_nothing_pending_is_corrected(db_url, api, text):
+    agent = Agent(db_url, [answer(text), answer(text)], api)
+
+    reply = agent.say(agent.conversation(), "Prepare the review.")
+
+    assert reply["proposal"] is None
+    assert reply["reply"] == COULD_NOT_PREPARE
+    assert agent.model.calls[1].messages[-1].content == CORRECTION
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Should I create a separate card for each issue?",
+        "Would you like me to add the release to the agenda?",
+        "If you want me to create the meeting, what end time should I use?",
+        "Which time should I book: 15:00 or 16:00?",
+        "Once you tell me the title, I'll submit the proposal.",
+        "What should the title be, and shall I include the release in the agenda?",
+        "Should the meeting be 30 minutes or an hour?",
+    ],
+)
+def test_a_question_for_details_is_still_not_corrected(db_url, api, text):
+    agent = Agent(db_url, [answer(text)], api)
+
+    reply = agent.say(agent.conversation(), "Prepare our sprint review for tomorrow at 3pm.")
+
+    assert reply["reply"] == text and reply["proposal"] is None
+    assert len(agent.model.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("asked", "shown"),
+    [
+        (DESCRIBED + TEAM_2_ASK, DESCRIBED + BUTTONS),
+        ("Here it is. Shall I go ahead? Shall I create it?", f"Here it is. {BUTTONS}"),
+        ("Do you approve this meeting?", BUTTONS),
+        ("Here it is.\nLet me know if you want me to proceed.", f"Here it is.\n{BUTTONS}"),
+    ],
+)
+def test_with_a_card_waiting_the_reply_points_to_its_buttons(db_url, api, asked, shown):
+    """Issue #215: a pending card is approved with its buttons, never in chat."""
+    agent = Agent(
+        db_url,
+        [call("propose_review_meeting", json.dumps(MEETING), id="call-1"), answer(asked)],
+        api,
+    )
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    assert reply["proposal"] is not None and reply["proposal"]["status"] == "pending"
+    assert reply["reply"] == shown
+    saved = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
+    assert saved[-1]["content"] == shown  # the model sees what the user saw
+    assert len(agent.model.calls) == 2  # rewritten, not corrected
+
+
+def test_a_card_from_an_earlier_turn_leaves_the_question_unchanged(db_url, api):
+    """The question may be about a new change; the buttons would approve the old card."""
+    asked = "Would you like me to create a new proposal for 16:00?"
+    agent = Agent(db_url, [*_first_run(), answer(asked)], api)
+    conversation = agent.conversation()
+    agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    reply = agent.say(conversation, "Can it start later?")
+
+    assert reply["reply"] == asked
+    assert reply["proposal"] is not None and reply["proposal"]["status"] == "pending"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Here is the Sprint 12 review. Approve it to go ahead.",
+        "The proposal is pending your approval. Please confirm the proposal above.",
+        "Here it is. Nothing changes until you approve it.",
+    ],
+)
+def test_with_a_card_waiting_a_pointer_to_approve_is_kept(db_url, api, text):
+    agent = Agent(
+        db_url,
+        [call("propose_review_meeting", json.dumps(MEETING), id="call-1"), answer(text)],
+        api,
+    )
+
+    assert agent.say(agent.conversation(), "Prepare the Sprint 12 review.")["reply"] == text
+
+
+def test_the_service_runs_system_v4_which_proposes_without_asking():
+    from meeting_prep.agent.service import PROMPT_VERSION, PROMPT_VERSIONS, system_prompt
+
+    assert PROMPT_VERSION == "system_v4"
+    assert PROMPT_VERSIONS == ("system_v1", "system_v2", "system_v3", "system_v4")
+    v4 = system_prompt("system_v4")
+    assert "Approve and Reject buttons" in v4 and "submit" in v4
+    assert "1 hour" in v4  # everything system_v3 says still holds
+    for older in ("system_v1", "system_v2", "system_v3"):
+        assert "Approve and Reject buttons" not in system_prompt(older)

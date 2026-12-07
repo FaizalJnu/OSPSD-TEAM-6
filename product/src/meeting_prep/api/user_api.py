@@ -51,6 +51,7 @@ from meeting_prep.db.connection_store import ConnectionStore
 from meeting_prep.db.control_store import ControlStore
 from meeting_prep.db.identity_store import IdentityStore
 from meeting_prep.db.job_store import JobStore
+from meeting_prep.db.usage import usage_stats
 from meeting_prep.orchestrator import InProcessRunLocks, Orchestrator, ReviewMeetingError
 from meeting_prep.token_cipher import TokenCipher
 
@@ -154,6 +155,10 @@ def build_user_app(
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "commit": release}
+
+    @app.get("/v1/usage")
+    def usage(_principal: Annotated[Principal, Depends(auth.require)]) -> JSONResponse:
+        return _reply(usage_stats(proposals.engine, auth.clock()).body())
 
     @app.get("/v1/issues/open", response_model=OpenIssues)
     def open_issues(

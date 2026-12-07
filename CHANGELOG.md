@@ -21,6 +21,10 @@ and author.
 
 #### Added
 
+- **Configurable shared agent budget.** Operators can set the minute/day token
+  budget and provider-minute quota in deployment settings, with startup validation
+  and the existing limits as defaults. [#242] (@noobui-omen)
+
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,
   list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a
@@ -490,3 +494,4 @@ list the known gaps that 0.1.0 fixed.
 [#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
+[#242]: https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242

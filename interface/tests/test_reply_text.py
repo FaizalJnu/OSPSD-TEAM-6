@@ -129,3 +129,45 @@ def test_the_link_marker_character_cannot_be_smuggled_in():
 def test_nothing_to_show():
     assert render_reply(None) == ""
     assert render_reply("") == ""
+
+
+# The proposal reply from staging in #229, as the agent wrote it.
+STAGING_REPLY = (
+    "**Proposed Sprint Review**\n"
+    "\n"
+    "- **Title:** Demo Sprint Review\n"
+    "- **When:** Tue 8 Dec 2026, 16:00 to 17:00 (America/New_York)\n"
+    "- **Agenda:** Open bugs, *release* check, `review_meeting` demo\n"
+    "\n"
+    "1. Review the card below.\n"
+    "2. Approve it to create the meeting."
+)
+
+
+def test_the_staging_proposal_reply_shows_no_markdown_symbols():
+    html = render_reply(STAGING_REPLY)
+
+    assert html == (
+        "<p><strong>Proposed Sprint Review</strong></p>"
+        "<ul><li><strong>Title:</strong> Demo Sprint Review</li>"
+        "<li><strong>When:</strong> Tue 8 Dec 2026, 16:00 to 17:00 (America/New_York)</li>"
+        "<li><strong>Agenda:</strong> Open bugs, <em>release</em> check, "
+        "<code>review_meeting</code> demo</li></ul>"
+        "<ol><li>Review the card below.</li><li>Approve it to create the meeting.</li></ol>"
+    )
+    assert "*" not in html and "`" not in html
+
+
+def test_lone_carriage_returns_still_break_lines():
+    assert render_reply("- a\r- b") == "<ul><li>a</li><li>b</li></ul>"
+    assert render_reply("one\rtwo") == "<p>one<br>two</p>"
+
+
+def test_image_syntax_is_never_an_image():
+    html = render_reply("![logo](https://example.com/a.png) and ![x](javascript:y)")
+
+    assert "<img" not in html
+    assert html == (
+        '<p><a href="https://example.com/a.png" target="_blank" rel="noopener">logo</a>'
+        " and ![x](javascript:y)</p>"
+    )

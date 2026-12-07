@@ -2,8 +2,9 @@
 
 The model writes Markdown such as **Title:** and "- item". This turns a small part of
 it into HTML: paragraphs and line breaks, bulleted and numbered lists, headings (shown
-as a bold line), bold, italics, inline code, and https links. Everything else stays as
-the text the model wrote.
+as a bold line), bold, italics, inline code, and https links. An image is never shown:
+![alt](https://...) becomes a link labelled with its alt text. Everything else stays
+as the text the model wrote.
 
 The reply is model output, so it is untrusted. Every character is HTML-escaped first;
 the only tags in the result are the ones this module writes, and a link's address must
@@ -21,7 +22,8 @@ _CODE = re.compile(r"`([^`\n]+)`")
 # Matched on escaped text, so an & in the address is already &amp;. A link ends before
 # trailing punctuation: "see https://example.com." links without the full stop.
 _URL = r"https://[^\s<>\"'`]*[^\s<>\"'`.,;:!?)\]]"
-_LABELLED_LINK = re.compile(r"\[([^\[\]\n]+)\]\((" + _URL + r")\)")
+# A leading ! (image syntax) is dropped, so an image is only ever a link (#229).
+_LABELLED_LINK = re.compile(r"!?\[([^\[\]\n]+)\]\((" + _URL + r")\)")
 _BARE_LINK = re.compile(r"(?<![\"=>])(" + _URL + r")")
 _BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
 # Single asterisks only: underscores appear inside names such as review_meeting.
@@ -52,7 +54,9 @@ def render_reply(text: str | None) -> Markup:
         list_tag = ""
 
     # \x00 marks set-aside links in _styled, so the reply itself may not contain one.
-    for line in text.replace("\x00", "").replace("\r\n", "\n").split("\n"):
+    # A lone \r (an old line ending) breaks a line too (#229).
+    lines = text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
+    for line in lines.split("\n"):
         bullet = _BULLET.match(line)
         item = bullet or _NUMBERED.match(line)
         heading = _HEADING.match(line)

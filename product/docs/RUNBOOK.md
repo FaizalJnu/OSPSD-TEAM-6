@@ -8,14 +8,16 @@ On-call backup: Vikram. Reach the team in Slack. If the site is down, check `cur
 
 ## Quick facts
 
-| | Staging | Production |
-|---|---|---|
-| URL | https://dsm-staging.packapunch.xyz | https://dsm.packapunch.xyz |
-| Git branch | `dev` | `main` |
-| Portainer stack | `meeting-prep-staging` | `meeting-prep-prod` |
-| GitHub environment | `product-dev` | `product-main` |
-| Neon branch | `staging` | `production` |
-| Containers | `dsm-staging-*` | `dsm-prod-*` |
+| | Staging | Production | Sandbox |
+|---|---|---|---|
+| URL | https://dsm-staging.packapunch.xyz | https://dsm.packapunch.xyz | https://dsm-sandbox.packapunch.xyz |
+| Git branch | `dev` | `main` | none: the image is set by hand |
+| Portainer stack | `meeting-prep-staging` | `meeting-prep-prod` | `meeting-prep-sandbox` |
+| GitHub environment | `product-dev` | `product-main` | none: the deploy workflow never touches it |
+| Neon branch | `staging` | `production` | `sandbox` |
+| Containers | `dsm-staging-*` | `dsm-prod-*` | `dsm-sandbox-*` |
+
+The sandbox is set up by hand, for game days and load tests, and uses fake providers only. See [Sandbox stack](../../deploy/PRODUCT.md#sandbox-stack-game-day-and-load-tests).
 
 Each stack runs five containers:
 
@@ -41,14 +43,16 @@ unset KEY
 ```
 
 - `/health` shows the running commit in `commit`. Compare it with the latest commit on the branch. It needs no key.
+- `/health` is served by the `m1` container, so it can be ok while the `api`, `web` or `agent` container is down.
 - `/health/providers` shows whether storage, tracker and calendar respond. It needs the environment's `PRODUCT_API_KEY` (from the stack variables) and returns 401 `unauthorized` without it.
 
-Then in Portainer, open the stack and check that every container is running and healthy (`migrate` should show exited with code 0).
+Then in Portainer, open the stack and check that every container is running and healthy (`migrate` should show exited with code 0). Do this every time, even when `/health` is ok.
 
 | Symptom | Likely cause | Go to |
 |---|---|---|
 | 404 on every path | Stack is down, or Traefik has no router for the host | [Stack down](#stack-down) |
 | 502 or 504 | A container is stopped, restarting or unhealthy | [Container crashing](#container-crashing) |
+| `/health` ok, but a container is restarting or unhealthy | That container is failing; `/health` comes from `m1`, so it does not show this | [Container crashing](#container-crashing) |
 | `/health` fine, `/health/providers` shows calendar failing with `invalid_grant` | The Milestone 1 calendar token expired (every 7 days) | [Renew the calendar token](#renew-the-calendar-token) |
 | Sign-in fails with `redirect_uri_mismatch` | Google OAuth client is missing this origin | Ask Darsh to add the redirect URI |
 | Sign-in says access blocked | The user is not on the Google test-user list | Ask Darsh to add them |
@@ -90,15 +94,23 @@ If production is broken after a deploy, roll back first and debug after.
 
 Goes back to the previous image. Takes about two minutes.
 
-1. Find the last good commit: GitHub > Actions > Deploy product, filter by branch, open the last green run before the bad one, copy the full commit SHA.
+1. Find the last good commit: GitHub > Actions > Deploy product, filter by branch, open the last green run before the bad one, copy the full commit SHA. For the sandbox, which GitHub Actions does not deploy, see [Find the previous release for the sandbox](#find-the-previous-release-for-the-sandbox).
 2. Portainer > Stacks > the stack > Editor. In the environment variables set:
    - `IMAGE_TAG` = `sha-<full sha>`
    - `RELEASE` = `<full sha>`
 3. Click **Update the stack** with **Re-pull image** turned on.
 4. Check `curl -sS https://<host>/health` shows the old commit, and `/health/providers` is healthy.
-5. Revert the bad commit in git (pull request with `git revert`). Otherwise the next merge redeploys it.
+5. Staging and production only: revert the bad commit in git (pull request with `git revert`). Otherwise the next merge redeploys it. This step does not apply to the sandbox.
 
 Rolling back the image does not roll back the database. Migrations are meant to be additive, so older code still works on the newer schema. If a migration damaged data, also follow [Restore the database](#restore-the-database).
+
+### Find the previous release for the sandbox
+
+GitHub Actions does not deploy the sandbox, so it has no Deploy product runs of its own.
+
+- The current release is the commit `/health` shows. The stack's `IMAGE_TAG` is `sha-<that commit>`.
+- The previous release is the last green Deploy product run on `dev` before that commit. Copy its full commit SHA.
+- Every `dev` deploy pushed an image tagged `sha-<full sha>`, so that tag exists. Continue with step 2 above.
 
 ### Stack down
 
@@ -110,6 +122,8 @@ Rolling back the image does not roll back the database. Migrations are meant to 
 
 1. Portainer > Containers > the container > Logs. The last lines usually name the problem.
 2. `... is not set`: a stack variable is missing. Add it under the stack's environment variables and update the stack (no re-pull needed).
+
+   If the variable is already in the stack's environment variables, the stack file is not passing it on. Open Portainer > Stacks > the stack > Editor and compare the environment keys with `deploy/product-stack.yml`. A misspelled key means the container never gets the variable. Fix the key and click **Update the stack** (no re-pull needed).
 3. Database connection errors: check Neon is up and that `DATABASE_URL` points at the right branch.
 4. `migrate` exited non-zero: the API will not start. Read the migrate logs. Roll back if the migration came with the latest deploy.
 

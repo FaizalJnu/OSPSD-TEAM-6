@@ -102,7 +102,12 @@ After you approve, the card shows each change:
 | **Not sure** | It may have been created. Check your tracker and calendar before asking again. |
 
 When it is done, the card links to the Trello card, to that day in Google Calendar, and to
-the agenda. Select **Read the agenda** to see the document Meeting Prep stored.
+the agenda. The Calendar link opens the Google account you connected, so the event is
+there even if your browser's default account is another one. Select **Read the agenda**
+to see the meeting, its agenda and its links, with times in your time zone.
+
+The card also shows a **Run** code. It is your reference for that meeting: include it if
+you report a problem.
 
 If the agent asks you to approve but no **Approve** button appears, nothing is waiting
 for approval. Ask it to propose the meeting again, or select **New conversation**.

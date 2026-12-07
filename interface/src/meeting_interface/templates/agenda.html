@@ -8,9 +8,29 @@
   <h2>The agenda could not be read.</h2>
   <p>Check that you are signed in with the account that prepared the meeting, then try again.</p>
 </div>
+{% elif agenda %}
+{# The API's fixed shape (agenda_view.py): local times and named links instead of UTC and IDs. #}
+<article class="agenda-view">
+  <h2>{{ agenda.title }}</h2>
+  <dl class="ids">
+    <dt>When</dt><dd>{{ local_meeting_time(agenda.start, agenda.end, offset) }}</dd>
+    {% set day_url = calendar_day_url(agenda.start, offset, calendar_account) %}
+    <dt>Calendar event</dt><dd>{% if day_url %}<a href="{{ day_url }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% if calendar_account %}<span class="detail">Opens as {{ calendar_account }}, the Google account you connected.</span>{% endif %}{% else %}{{ agenda.event_id }}{% endif %}</dd>
+    <dt>Trello card</dt><dd>{% if card_url(agenda.issue_id) %}<a href="{{ card_url(agenda.issue_id) }}" target="_blank" rel="noopener">Open the card</a>{% else %}{{ agenda.issue_id }}{% endif %}</dd>
+    <dt>Run</dt><dd>{{ agenda.run_id }}<span class="detail">{{ run_reference }}</span></dd>
+  </dl>
+  <h3>Agenda</h3>
+  {% if agenda.items %}<ol>{% for item in agenda.items %}<li>{{ item }}</li>{% endfor %}</ol>{% else %}<p>No agenda items.</p>{% endif %}
+</article>
+{% if not offset %}<p class="note">Times are in UTC. Open the agenda from the chat to see them in your time zone.</p>{% endif %}
+<details>
+  <summary>Show the saved document</summary>
+  <p class="note">Saved as {{ path }}</p>
+  <pre class="agenda">{{ content }}</pre>
+</details>
 {% else %}
-<p class="note">{{ path }}</p>
-<pre class="agenda">{{ content }}</pre>
+<p class="note">Saved as {{ path }}</p>
+<div class="agenda-view">{{ render_reply(content) }}</div>
 {% endif %}
 <p><a href="/chat">Back to the chat</a></p>
 {% endblock %}

@@ -38,14 +38,26 @@ REVIEW = Action(
 )
 
 DEMO_AGENDA = "/meetings/2026-11-27-sprint-review-3f9a1c0d7b2e.md"
+# The demo agenda, in the shape the API service writes (product/src/meeting_prep/agenda.py).
+DEMO_AGENDA_TEXT = (
+    "# Review: Sprint review\n\n"
+    "- When: 2026-11-27T20:00:00Z to 2026-11-27T20:30:00Z\n"
+    "- Calendar event: demo-event\n"
+    "- Tracker issue: 6b10b98b86c2342909a33180\n"
+    "- Run: 3f9a1c0d7b2e\n\n"
+    "## Agenda\n\n"
+    "1. Open bugs\n"
+    "2. Release go or no-go\n"
+)
 DEMO_RUN = {
     "status": "completed",
     "run_id": "3f9a1c0d7b2e",
     "issue": {"id": "6b10b98b86c2342909a33180"},
     "event": {
         "id": "demo-event",
-        "start": "2026-11-27T15:00:00-05:00",
-        "end": "2026-11-27T15:30:00-05:00",
+        # The API answers in UTC, as the real one does (#219).
+        "start": "2026-11-27T20:00:00Z",
+        "end": "2026-11-27T20:30:00Z",
     },
     "agenda": {"path": DEMO_AGENDA},
 }

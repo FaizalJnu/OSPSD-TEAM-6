@@ -37,7 +37,7 @@
 
 {% if run %}
 <dl class="ids">
-  <dt>Run</dt><dd>{{ run.run_id }}</dd>
+  <dt>Run</dt><dd>{{ run.run_id }}<span class="detail">{{ run_reference }}</span></dd>
   {% if run.issue_id %}<dt>Tracker issue</dt><dd>{{ run.issue_id }}</dd>{% endif %}
   {% if run.event_id %}<dt>Calendar event</dt><dd>{{ run.event_id }}{% if run.event_start %} ({{ run.event_start }} to {{ run.event_end }}){% endif %}</dd>{% endif %}
   {% if run.agenda_path %}<dt>Agenda</dt><dd>{{ run.agenda_path }}</dd>{% endif %}

@@ -54,6 +54,7 @@ from meeting_prep.agent.model import Message, ModelClient
 from meeting_prep.agent.proposals import Action, Proposal, approval_matches, proposal_hash
 from meeting_prep.agent.tools import ToolRegistry
 from meeting_prep.agent.tools_meeting import meeting_tools
+from meeting_prep.agent.weekdays import correct_weekdays
 from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
 from meeting_prep.db.job_store import JobStore
 
@@ -307,7 +308,7 @@ class AgentService:
             if self.prompt_version not in _WITHOUT_PROPOSAL_STATE:
                 prompt.append(self._proposal_state(user, conversation_id))
             prompt += [*history, said]
-            registry = meeting_tools(self.api, user, propose, self.now)
+            registry = meeting_tools(self.api, user, propose, self.now, time_zone)
             result = await run(
                 prompt, self.model, registry, self.limits, cancel=cancel, clock=self.clock
             )
@@ -326,6 +327,9 @@ class AgentService:
                 user, result.final_text, pending, repeated, proposed_now=proposed_now
             )
             reply_text = _say_default_end(reply_text, pending, result.steps)
+            if reply_text is not None:
+                # The model writes weekdays itself and gets them wrong (#228).
+                reply_text = correct_weekdays(reply_text)
             last = added[-1] if added else None
             if (
                 reply_text is not None

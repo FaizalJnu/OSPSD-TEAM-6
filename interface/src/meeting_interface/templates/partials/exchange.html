@@ -12,7 +12,7 @@
   {% if error.retry_after %}<p>Try again in about {{ error.retry_after }} seconds.</p>{% endif %}
 </div>
 {% elif reply.text %}
-<div class="message agent"><span class="who">Agent</span><p>{{ reply.text }}</p></div>
+<div class="message agent"><span class="who">Agent</span><div class="text">{{ render_reply(reply.text) }}</div></div>
 {% if not reply.proposal and asks_for_approval(reply.text) %}
 <p class="note" role="status">Nothing is waiting for your approval. Ask the agent to propose the meeting again, or start a new conversation.</p>
 {% endif %}
@@ -24,4 +24,6 @@
 </div>
 {% endif %}
 {% if reply and reply.proposal %}{% with proposal = reply.proposal %}{% include "partials/proposal.html" %}{% endwith %}{% endif %}
+{# The card this proposal replaced is still on the page: redraw it in place, out of band. #}
+{% if replaced %}{% with proposal = replaced, out_of_band = true %}{% include "partials/proposal.html" %}{% endwith %}{% endif %}
 {% endif %}

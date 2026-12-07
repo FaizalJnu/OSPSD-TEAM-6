@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block scripts %}<script src="{{ static_url('chat.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1>Ask the meeting prep agent</h1>
 <p>Ask in your own words, for example "Prepare Friday's sprint review from our open issues".
@@ -11,7 +12,11 @@ Nothing is created until you approve.</p>
 <section id="messages" class="messages" aria-live="polite">
 {% if conversation %}
   {% for line in conversation.messages %}
-  <div class="message {{ 'user' if line.role == 'user' else 'agent' }}"><span class="who">{{ 'You' if line.role == 'user' else 'Agent' }}</span><p>{{ line.content }}</p></div>
+  {% if line.role == 'user' %}
+  <div class="message user"><span class="who">You</span><p>{{ line.content }}</p></div>
+  {% else %}
+  <div class="message agent"><span class="who">Agent</span><div class="text">{{ render_reply(line.content) }}</div></div>
+  {% endif %}
   {% endfor %}
   {% if conversation.pending_proposal %}{% with proposal = conversation.pending_proposal %}{% include "partials/proposal.html" %}{% endwith %}{% endif %}
 {% endif %}

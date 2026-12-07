@@ -35,6 +35,7 @@ from meeting_interface.home import add_home_routes
 from meeting_interface.jobs import add_job_routes
 from meeting_interface.messages import error_help, status_label, step_label
 from meeting_interface.models import Step, StepStatus
+from meeting_interface.reply_text import render_reply
 from meeting_interface.session import WebSettings, add_session
 from meeting_interface.static_files import StaticVersions
 
@@ -75,6 +76,7 @@ def create_app(
         status_label=status_label,
         sign_in_url=web.sign_in_url,
         static_url=versions.url,
+        render_reply=render_reply,
     )
 
     @app.middleware("http")

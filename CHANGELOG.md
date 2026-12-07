@@ -75,6 +75,16 @@ and author.
   meeting this time. Please try again in a minute." instead of asking you to send
   the request again. Cards Meeting Prep created are no longer read back as open
   issues for the agenda. [#212] (@Vikram739)
+- **You can tell which proposal is current, and replies are easier to read.**
+  When you ask for a change, the earlier card turns into "Replaced by a newer
+  proposal" at once and loses its Approve and Reject buttons; the open card is
+  titled "Current proposal". Before, the old card kept its buttons until you
+  reloaded the page (approving it was already refused). The agent's replies now
+  show bold text, lists and https links instead of literal Markdown such as
+  `**Title:**`, in the chat and on the Jobs page; anything else in a reply is shown
+  as text, and your own messages appear exactly as typed. The message box clears
+  once the agent has your message, and keeps it if sending failed. Reported in
+  launch feedback. [#217] (@FaizalJnu)
 
 ### Documentation
 
@@ -430,5 +440,6 @@ list the known gaps that 0.1.0 fixed.
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212
 [#216]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/216
+[#217]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220
 [#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222

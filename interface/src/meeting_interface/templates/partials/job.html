@@ -27,7 +27,7 @@
   {% endif %}
 
   {% if job.reply %}
-  <div class="message agent"><span class="who">Agent</span><p>{{ job.reply }}</p></div>
+  <div class="message agent"><span class="who">Agent</span><div class="text">{{ render_reply(job.reply) }}</div></div>
   {% endif %}
 
   {% if job.status == "failed" and job.error %}

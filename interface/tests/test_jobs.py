@@ -1,6 +1,7 @@
 """A person submits a background job, follows it, approves its proposal or cancels it."""
 
 import re
+from dataclasses import replace
 
 from markupsafe import escape
 
@@ -216,7 +217,7 @@ def test_a_proposed_job_shows_the_chat_proposal_card_with_approve(client, fake_a
     page = client.get("/jobs/j-1").text
 
     assert "Here is your next review. Approve it to go ahead." in page
-    assert "Proposed changes" in page
+    assert "Current proposal" in page
     assert "Fri 27 Nov 2026" in page and "Open bugs" in page
     assert 'name="proposal_hash" value="hash-p-9"' in page
     assert 'hx-post="/proposals/p-9/approve"' in page
@@ -358,3 +359,13 @@ def test_the_local_demo_moves_a_job_one_step_per_read(client, fake_agent):
 
     assert "Ready for your approval" in finished
     assert 'hx-post="/proposals/p-j-1/approve"' in finished
+
+
+def test_a_jobs_reply_formatting_is_rendered(client, fake_agent):
+    fake_agent.add_job(replace(proposed("j-1"), reply="**Title:** Sprint 14\n- Open bugs"))
+
+    page = client.get("/jobs/j-1").text
+
+    assert "<strong>Title:</strong> Sprint 14" in page
+    assert "<li>Open bugs</li>" in page
+    assert "**Title:**" not in page

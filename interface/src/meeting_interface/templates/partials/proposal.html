@@ -1,6 +1,7 @@
-<article class="proposal" id="proposal-{{ proposal.id }}" data-status="{{ proposal.status }}">
-  <h2>{% if proposal.status == "pending" %}Proposed changes{% elif proposal.status == "executed" %}What happened{% elif proposal.status == "rejected" %}Rejected{% elif proposal.status == "superseded" %}Replaced by a newer proposal{% else %}Approved{% endif %}</h2>
-  {% if proposal.supersedes %}<p class="note">This replaces the earlier proposal.</p>{% endif %}
+<article class="proposal" id="proposal-{{ proposal.id }}" data-status="{{ proposal.status }}"{% if out_of_band %} hx-swap-oob="true"{% endif %}>
+  <h2>{% if proposal.status == "pending" %}Current proposal{% elif proposal.status == "executed" %}What happened{% elif proposal.status == "rejected" %}Rejected{% elif proposal.status == "superseded" %}Replaced by a newer proposal{% else %}Approved{% endif %}</h2>
+  {% if proposal.status == "superseded" %}<p class="note">Nothing here will be created. Approve the current proposal instead.</p>
+  {% elif proposal.supersedes %}<p class="note">This replaces the earlier proposal.</p>{% endif %}
 
   {% for action in proposal.actions %}
   <div class="action">

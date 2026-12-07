@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from meeting_interface.agent_client import AgentClient, AgentError
-from meeting_interface.agent_models import Conversation, Proposal
+from meeting_interface.agent_models import Conversation, MessageReply, Proposal
 from meeting_interface.documents_client import DocumentsClient, DocumentsError
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
 from meeting_interface.messages import agent_help, stop_reason_text
@@ -23,6 +23,8 @@ from meeting_interface.models import Run
 from meeting_interface.session import WebSettings, session_token
 
 CHAT_COOKIE = "chat_conversation"
+# The htmx event a successful send raises on the form; chat.js clears the message box.
+MESSAGE_SENT = "chat-message-sent"
 TRELLO_CARD = re.compile(r"[0-9a-f]{24}")
 ASKS_FOR_APPROVAL = re.compile(r"\bapprov", re.IGNORECASE)
 
@@ -65,6 +67,22 @@ def calendar_day_url(start: str | None) -> str | None:
 
 def asks_for_approval(text: str | None) -> bool:
     return text is not None and ASKS_FOR_APPROVAL.search(text) is not None
+
+
+def replaced_proposal(agent_as_user: AgentClient, reply: MessageReply) -> Proposal | None:
+    """The proposal the new one replaced, as the agent service now has it (#217).
+
+    Its card is still on the page with Approve and Reject. The exchange redraws it in
+    place from this, so the page shows it as replaced. If it cannot be read, the card
+    stays as it was; approving it is still refused as superseded.
+    """
+    new = reply.proposal
+    if new is None or new.supersedes is None or new.supersedes == new.id:
+        return None
+    try:
+        return agent_as_user.get_proposal(new.supersedes)
+    except AgentError:
+        return None
 
 
 def remember_conversation(response: Response, conversation_id: str, *, secure: bool) -> None:
@@ -165,9 +183,17 @@ def add_chat_routes(
                 help=agent_help(error.code),
             )
         response = fragment(
-            request, "exchange", text=text, conversation_id=conversation_id, reply=reply
+            request,
+            "exchange",
+            text=text,
+            conversation_id=conversation_id,
+            reply=reply,
+            replaced=replaced_proposal(agent_as_user, reply),
         )
         remember_conversation(response, conversation_id, secure=secure)
+        # The agent has the message, so chat.js clears the box. After an error it stays,
+        # so the person can send it again.
+        response.headers["HX-Trigger"] = MESSAGE_SENT
         return response
 
     @app.post("/proposals/{proposal_id}/approve", response_class=HTMLResponse)

@@ -7,18 +7,21 @@ never covers changes they did not see; the agent service and the API check it.
 
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from meeting_interface.agenda_view import parse_agenda
 from meeting_interface.agent_client import AgentClient, AgentError
 from meeting_interface.agent_models import Conversation, MessageReply, Proposal
+from meeting_interface.connections_client import ConnectionsClient, ConnectionsError
 from meeting_interface.documents_client import DocumentsClient, DocumentsError
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
-from meeting_interface.messages import agent_help, stop_reason_text
+from meeting_interface.messages import RUN_REFERENCE, agent_help, stop_reason_text
 from meeting_interface.models import Run
 from meeting_interface.session import WebSettings, session_token
 
@@ -51,6 +54,8 @@ _LATER = re.compile(
     r"\b(?:once|after|when|before|if|I'll|I will|will (?:prepare|propose|create|make|draft))\b",
     re.IGNORECASE,
 )
+# A UTC offset such as -05:00, as the agent writes it in a proposal's times.
+UTC_OFFSET = re.compile(r"[+-](?:[01]\d|2[0-3]):[0-5]\d")
 
 
 def meeting_time(start: object, end: object) -> str:
@@ -81,12 +86,64 @@ def card_url(issue_id: str | None) -> str | None:
     return f"https://trello.com/c/{issue_id}"
 
 
-def calendar_day_url(start: str | None) -> str | None:
+def _moment(value: object) -> datetime | None:
     try:
-        day = datetime.fromisoformat(str(start))
+        return datetime.fromisoformat(str(value))
     except ValueError:
         return None
-    return f"https://calendar.google.com/calendar/r/day/{day.year}/{day.month}/{day.day}"
+
+
+def _zone(offset: str | None) -> timezone | None:
+    if offset is None or not UTC_OFFSET.fullmatch(offset):
+        return None
+    sign = -1 if offset.startswith("-") else 1
+    return timezone(sign * timedelta(hours=int(offset[1:3]), minutes=int(offset[4:6])))
+
+
+def proposal_offset(proposal: Proposal) -> str | None:
+    """The UTC offset the meeting was proposed in, such as '-05:00'.
+
+    The API answers with the meeting's times in UTC (#219). The proposal keeps the
+    offset of the person's time zone, so pages show times in it.
+    """
+    for action in proposal.actions:
+        moment = _moment(action.arguments.get("start"))
+        if moment is not None and moment.utcoffset() is not None:
+            return moment.isoformat()[-6:]
+    return None
+
+
+def in_offset(value: object, offset: str | None) -> datetime | None:
+    """The time, moved to the offset when one is given; as written otherwise."""
+    moment = _moment(value)
+    zone = _zone(offset)
+    if moment is None or zone is None or moment.utcoffset() is None:
+        return moment
+    return moment.astimezone(zone)
+
+
+def local_meeting_time(start: object, end: object, offset: str | None) -> str:
+    """meeting_time in the person's offset: '... 16:00 to 16:30 (UTC-05:00)', not UTC."""
+    begin, finish = in_offset(start, offset), in_offset(end, offset)
+    if begin is None or finish is None:
+        return meeting_time(start, end)
+    return meeting_time(begin.isoformat(), finish.isoformat())
+
+
+def calendar_day_url(
+    start: str | None, offset: str | None = None, account: str | None = None
+) -> str | None:
+    """Google Calendar on the meeting's day, as the connected account when known (#219).
+
+    The day is taken in the person's offset: a 20:00 New York meeting is the next day in
+    UTC. Without authuser, Google opens the browser's default account, which may not be
+    the one Meeting Prep wrote to.
+    """
+    day = in_offset(start, offset)
+    if day is None:
+        return None
+    url = f"https://calendar.google.com/calendar/r/day/{day.year}/{day.month}/{day.day}"
+    return f"{url}?{urlencode({'authuser': account})}" if account else url
 
 
 def asks_for_approval(text: str | None) -> bool:
@@ -160,9 +217,13 @@ def add_chat_routes(
     agent: AgentClient,
     web: WebSettings,
     documents: DocumentsClient | None = None,
+    connections: ConnectionsClient | None = None,
 ) -> None:
     templates.env.globals.update(
         meeting_time=meeting_time,
+        local_meeting_time=local_meeting_time,
+        proposal_offset=proposal_offset,
+        run_reference=RUN_REFERENCE,
         stop_reason_text=stop_reason_text,
         run_of=run_of,
         card_url=card_url,
@@ -176,6 +237,23 @@ def add_chat_routes(
 
     def fragment(request: Request, name: str, **context: object) -> HTMLResponse:
         return templates.TemplateResponse(request, f"partials/{name}.html", context)
+
+    def calendar_account(token: str) -> str | None:
+        """The Google account the person connected for Calendar, to name in links."""
+        if connections is None:
+            return None
+        try:
+            summaries = connections.summaries(token)
+        except ConnectionsError:
+            return None
+        return next(
+            (
+                c.account
+                for c in summaries
+                if c.provider == "google_calendar" and c.status == "connected"
+            ),
+            None,
+        )
 
     @app.get("/chat", response_class=HTMLResponse)
     def chat(request: Request) -> HTMLResponse:
@@ -277,13 +355,15 @@ def add_chat_routes(
                 error=error,
                 help=agent_help(error.code),
             )
-        return fragment(request, "proposal", proposal=proposal)
+        account = calendar_account(token) if proposal.outcomes else None
+        return fragment(request, "proposal", proposal=proposal, calendar_account=account)
 
     if documents is None:
         return
 
     @app.get("/agenda", response_class=HTMLResponse)
-    def agenda(request: Request, path: str = "") -> HTMLResponse:
+    def agenda(request: Request, path: str = "", offset: str = "") -> HTMLResponse:
+        """The saved agenda, with times in the offset the meeting was proposed in."""
         token = session_token(request)
         if token is None:
             return templates.TemplateResponse(
@@ -294,6 +374,16 @@ def add_chat_routes(
             problem = None
         except DocumentsError as error:
             content, problem = None, error
+        parsed = parse_agenda(content) if content is not None else None
         return templates.TemplateResponse(
-            request, "agenda.html", {"path": path, "content": content, "problem": problem}
+            request,
+            "agenda.html",
+            {
+                "path": path,
+                "content": content,
+                "problem": problem,
+                "agenda": parsed,
+                "offset": offset if UTC_OFFSET.fullmatch(offset) else None,
+                "calendar_account": calendar_account(token) if parsed else None,
+            },
         )

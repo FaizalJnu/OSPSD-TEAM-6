@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from meeting_interface.api_client import API_UNREACHABLE, BAD_RESPONSE
 from meeting_interface.models import StepStatus
 
+# Shown next to a run ID, which otherwise reads as an unexplained code (#219).
+RUN_REFERENCE = "Your reference for this meeting. Include it if you report a problem."
+
 # design §1.3: the five steps, in order.
 STEP_LABELS = {
     "claim_run": "Start the run",

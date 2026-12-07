@@ -18,6 +18,7 @@ from meeting_interface.agent_models import (
 from meeting_interface.fake_agent import REVIEW, proposal
 from meeting_interface.jobs import job_state
 from meeting_interface.messages import JOB_FAILURES, JOB_HELP, STOP_REASONS, agent_help
+from tests.test_reply_text import STAGING_REPLY
 
 SUBMIT = {
     "text": "prepare my next review",
@@ -489,3 +490,31 @@ def test_a_jobs_reply_formatting_is_rendered(client, fake_agent):
     assert "<strong>Title:</strong> Sprint 14" in page
     assert "<li>Open bugs</li>" in page
     assert "**Title:**" not in page
+
+
+def test_the_staging_reply_shows_no_markdown_on_the_job_page(client, fake_agent):
+    fake_agent.add_job(replace(proposed("j-1"), reply=STAGING_REPLY))
+
+    page = client.get("/jobs/j-1").text
+
+    assert "<strong>Proposed Sprint Review</strong>" in page
+    assert "<li><strong>Title:</strong> Demo Sprint Review</li>" in page
+    assert "**" not in page
+
+
+def test_a_jobs_reply_cannot_add_markup(client, fake_agent):
+    hostile = '<script>alert(1)</script> **<img src=x onerror="y">**'
+    fake_agent.add_job(replace(proposed("j-1"), reply=hostile))
+
+    page = client.get("/jobs/j-1").text
+
+    assert "<script>alert(1)" not in page and "<img" not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+
+
+def test_the_jobs_request_is_shown_as_typed(client, fake_agent):
+    fake_agent.add_job(replace(proposed("j-1"), text="call it **Sprint 14**"))
+
+    page = client.get("/jobs/j-1").text
+
+    assert "call it **Sprint 14**" in page

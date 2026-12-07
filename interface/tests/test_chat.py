@@ -7,6 +7,7 @@ from meeting_interface.agent_client import AgentError
 from meeting_interface.agent_models import MessageReply, Proposal
 from meeting_interface.fake_agent import FakeAgentClient, proposal
 from meeting_interface.messages import STOP_REASONS
+from tests.test_reply_text import STAGING_REPLY
 
 FIRST = {"conversation_id": "", "time_zone": "America/New_York", "text": "prep my Friday review"}
 
@@ -222,3 +223,26 @@ def test_a_repeated_proposal_redraws_nothing(client, fake_agent):
     page = client.post("/chat/messages", data=FIRST).text
 
     assert page.count('id="proposal-p-1"') == 1
+
+
+def test_the_staging_reply_shows_no_markdown_in_the_chat_or_its_history(client, fake_agent):
+    say(fake_agent, STAGING_REPLY)
+
+    sent = client.post("/chat/messages", data=FIRST).text
+    reopened = client.get("/chat").text
+
+    for page in (sent, reopened):
+        assert "<strong>Proposed Sprint Review</strong>" in page
+        assert "<li><strong>Title:</strong> Demo Sprint Review</li>" in page
+        assert "**" not in page
+
+
+def test_the_persons_message_stays_as_typed_when_the_chat_is_reopened(client, fake_agent):
+    say(fake_agent, "Noted.")
+    client.post("/chat/messages", data={**FIRST, "text": "call it **Sprint 14**\n- <b>x</b>"})
+
+    page = client.get("/chat").text
+
+    assert "call it **Sprint 14**" in page
+    assert "<strong>Sprint 14</strong>" not in page
+    assert "&lt;b&gt;x&lt;/b&gt;" in page and "<li>" not in page

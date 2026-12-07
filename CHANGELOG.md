@@ -112,6 +112,13 @@ and author.
   "Ready for your approval" and its Approve button. Today's pill changes colour to
   match, and the job page updates its heading as soon as you approve or reject.
   [#227] (@Vikram739)
+- **Agent replies keep their formatting in more cases.** A reply whose lines end
+  in a lone carriage return now keeps its line breaks and list items; before,
+  its lines ran together. Image syntax such as `![logo](https://...)` shows as a
+  link labelled with its alt text, without a stray `!`; an image is never shown.
+  Tests now pin the proposal reply from staging, without any asterisks, on the
+  chat page, the reopened chat and the Jobs page, and check that your own
+  messages and job requests appear exactly as typed. [#229] (@Vikram739)
 
 ### Documentation
 
@@ -473,3 +480,4 @@ list the known gaps that 0.1.0 fixed.
 [#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222
 [#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
+[#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229

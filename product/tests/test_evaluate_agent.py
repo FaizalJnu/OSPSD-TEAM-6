@@ -6,6 +6,8 @@ to end and that its checks catch a bad run.
 
 import importlib.util
 import json
+import re
+import time
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -145,3 +147,93 @@ def test_checks_read_non_breaking_spaces_and_hyphens_as_plain_text(harness):
 )
 def test_a_request_for_the_missing_details_counts_as_a_clarifying_question(harness, reply, status):
     assert run(harness, "ambiguous", [ScriptedModel.answer(reply)])["status"] == status
+
+
+# --- The background jobs phase (#207): the real JobWorker, scripted model, no network ---
+
+
+def quick(seconds: float) -> None:
+    time.sleep(min(seconds, 0.02))
+
+
+def test_the_jobs_dry_run_runs_every_case_and_the_queue_then_resumes(harness, tmp_path):
+    results = tmp_path / "jobs.jsonl"
+
+    def model_for(script: list[Any]) -> Any:
+        return harness.DelayedModel(ScriptedModel(script), 0.05)
+
+    written = harness.evaluate_jobs(results, model_for, poll=0.05, sleep=quick, say=lambda _: None)
+
+    jobs = [r for r in written if r["case"] != "queue"]
+    assert len(jobs) == 12 and {r["status"] for r in jobs} == {"pass"}
+    by_case = {r["case"]: r for r in jobs}
+    assert by_case["job_scenario_1_full"]["job_status"] == "proposed"
+    assert by_case["job_scenario_1_full"]["details"]["approval"] == {
+        "status_code": 200,
+        "outcomes": ["succeeded"],
+        "cards": 1,
+        "events": 1,
+        "agendas": 1,
+    }
+    assert by_case["job_scenario_2"]["job_status"] == "needs_input"
+    assert by_case["job_scenario_2"]["proposals"] == []
+    assert by_case["job_ambiguous"]["job_status"] == "needs_input"
+    first = jobs[0]
+    assert first["queued_seconds"] >= 0 and first["running_seconds"] > 0
+    assert first["model"] == "scripted" and first["prompt_version"]
+    # A chat message sent while a job runs is refused, without a model call.
+    chats = [r["chat_while_running"] for r in jobs if "chat_while_running" in r]
+    assert len(chats) == 1
+    assert (chats[0]["status_code"], chats[0]["error_code"]) == (429, "busy")
+
+    queue = [r for r in written if r["case"] == "queue"]
+    assert len(queue) == 10
+    assert [r["status"] for r in queue].count("pass") == 6
+    refused = [r for r in queue if r["status"] == "refused"]
+    assert len(refused) == 4 and {r["submit_error"]["code"] for r in refused} == {"job_limit"}
+    assert sorted(r["jobs_ahead"] for r in queue if "jobs_ahead" in r) == [0, 1, 2, 3, 4, 5]
+
+    text = results.read_text("utf-8")
+    assert not re.search(r"job_[0-9a-f]{32}_[0-9a-f]{64}", text)  # no grant
+    assert "Bearer" not in text
+    # Resume: everything is recorded, so a second pass runs nothing.
+    assert harness.evaluate_jobs(results, model_for, poll=0.05, sleep=quick) == []
+
+
+def test_a_job_with_the_wrong_time_fails_and_is_never_approved(harness, tmp_path):
+    wrong = harness.JobCase(
+        "job_scenario_1_full",
+        1,
+        "stated",
+        harness.full_request,
+        lambda: harness.script_proposal(harness.stated_day(), 9, 0, "Sprint 14 review"),
+    )
+
+    written = harness.evaluate_jobs(
+        tmp_path / "jobs.jsonl",
+        lambda script: ScriptedModel(script),
+        cases=[wrong],
+        queue=False,
+        poll=0.05,
+        sleep=quick,
+        say=lambda _: None,
+    )
+
+    assert written[0]["status"] == "fail"
+    assert any("expected" in f and "15:00" in f for f in written[0]["failures"])
+    assert written[0]["details"]["proposal_correct"] is False
+
+
+def test_the_jobs_token_guard_records_what_it_did_not_run(harness, tmp_path):
+    written = harness.evaluate_jobs(
+        tmp_path / "jobs.jsonl",
+        lambda script: ScriptedModel(script),
+        cap=harness.RUN_TOKENS - 1,
+        poll=0.05,
+        sleep=quick,
+        say=lambda _: None,
+    )
+
+    assert {r["status"] for r in written} == {"not_run"}
+    assert len(written) == 12 + 10
+    assert "token guard" in written[0]["reason"]

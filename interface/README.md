@@ -67,7 +67,7 @@ The chat at http://127.0.0.1:8080/chat talks to the agent service. With
 
 | Message contains | What happens |
 |---|---|
-| `prep` | the agent proposes a review meeting; Approve shows the outcome |
+| `prep` | the agent proposes a review meeting; Approve shows the outcome. Send `prep` again and the new card replaces the first |
 | `fail` | the agent proposes one whose execution fails; Approve again retries |
 | `busy` | the agent is busy; wait about 30 seconds |
 | `stop` | the run ends on a limit with no answer |

@@ -76,6 +76,7 @@ class FakeAgentClient:
         self.next_error: AgentError | None = None
         self.next_proposal: Proposal | None = None
         self._proposals: dict[str, Proposal] = {}
+        self._made = 0
         self.tokens: list[str] = []
         self.history: dict[str, list[ChatLine]] = {}
         self._pending: dict[str, Proposal] = {}
@@ -111,7 +112,18 @@ class FakeAgentClient:
         if reply.text:
             lines.append(ChatLine("assistant", reply.text))
         if reply.proposal is not None:
-            self._pending[conversation_id] = reply.proposal
+            reply = self._propose(conversation_id, reply, reply.proposal)
+        return reply
+
+    def _propose(self, conversation_id: str, reply: MessageReply, new: Proposal) -> MessageReply:
+        """Like the agent service: a new proposal replaces the conversation's pending one."""
+        earlier = self._pending.get(conversation_id)
+        if earlier is not None and earlier.id != new.id:
+            self._proposals[earlier.id] = replace(earlier, status="superseded")
+            if new.supersedes is None:
+                new = replace(new, supersedes=earlier.id)
+                reply = replace(reply, proposal=new)
+        self._pending[conversation_id] = new
         return reply
 
     def get_proposal(self, proposal_id: str) -> Proposal:
@@ -236,7 +248,9 @@ class FakeAgentClient:
         if "stop" in text:
             return MessageReply(None, "token_limit", "r-demo", None, None)
         if "prep" in text or "fail" in text:
-            made = proposal("fail-1" if "fail" in text else "p-1")
+            # Each proposal gets its own ID, so asking again replaces the earlier one.
+            self._made += 1
+            made = proposal(f"{'fail' if 'fail' in text else 'p'}-{self._made}")
             self._proposals[made.id] = made
             return MessageReply(
                 "Here is what I would create. Approve it to go ahead.",

@@ -75,7 +75,7 @@ to start over.
 
 ## 4. Check the proposal, then approve or reject it
 
-When the agent is ready, it shows a **Proposed changes** card with:
+When the agent is ready, it shows a **Current proposal** card with:
 
 * the meeting title,
 * the day and time, with its time offset,
@@ -88,7 +88,8 @@ Read it. Then:
   event and the agenda document.
 * **Reject** creates nothing.
 * To change something, don't approve. Tell the agent what to change; it shows a new
-  card, and the old one can no longer be approved.
+  **Current proposal** card, and the old one becomes **Replaced by a newer proposal**,
+  with no buttons. Only the current card can be approved.
 
 ## 5. See what happened
 

@@ -766,6 +766,7 @@ Each tool's preconditions, effects and failures are in product/docs/agent.md.
 ## 8.9 Containing the agent (agent side)
 
 - Every tool result reaches the model wrapped as untrusted data, with a note that it is never an instruction.
+- The model's reply is untrusted on the way out too (Observed, [#217](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217)). The interface escapes every character, then adds only paragraphs, lists, bold, italics, inline code and links whose address starts with https:// (interface/src/meeting_interface/reply_text.py, tested in interface/tests/test_reply_text.py). A reply cannot add a tag, an attribute or a script, and the page's Content-Security-Policy runs only our own scripts.
 - Tools act only as the signed-in user. A user, user_id or owner argument from the model is refused.
 - The only path to a change is a proposal that the user approves. No tool approves or executes.
 - Limits: messages up to 4,000 characters and request bodies up to 16 KB (413 above that); the model sees the last 20 messages; 5 messages per minute and 50 per day per user (429 rate_limited); a shared budget of 7,000 tokens per minute and 180,000 per day, which also follows Groq's own remaining count (429 busy). Usage is counted from agent_runs, so it survives a restart.

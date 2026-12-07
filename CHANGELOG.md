@@ -104,6 +104,14 @@ and author.
   as text, and your own messages appear exactly as typed. The message box clears
   once the agent has your message, and keeps it if sending failed. Reported in
   launch feedback. [#217] (@FaizalJnu)
+- **A job's label follows its proposal once you decide.** A background job whose
+  proposal was approved and run still said "Ready for your approval" on its page,
+  in the Jobs list and in the home page's Today list. The label now says "Done",
+  "Failed" or "Not sure it happened" from the proposal's outcomes, or "Rejected",
+  "Approved" or "Replaced by a newer proposal", and only a pending proposal shows
+  "Ready for your approval" and its Approve button. Today's pill changes colour to
+  match, and the job page updates its heading as soon as you approve or reject.
+  [#227] (@Vikram739)
 
 ### Documentation
 
@@ -463,4 +471,5 @@ list the known gaps that 0.1.0 fixed.
 [#217]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220
 [#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222
+[#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228

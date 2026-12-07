@@ -168,6 +168,18 @@ release) and Newsreader (headings, from the `@fontsource/newsreader` npm package
 latin subset), both under the SIL Open Font License. They and their licenses are in
 `static/fonts/`.
 
+### Caching
+
+Templates link static files with `static_url("app.css")`, which gives
+`/static/app.css?v=<hash>`: the first 10 hex characters of the file's sha256,
+computed once when the app starts (`static_files.py`). A file that changes in a
+deploy gets a new URL, so browsers fetch it without a hard reload. A request whose
+`?v=` matches the current hash gets `Cache-Control: public, max-age=31536000,
+immutable`. Any other static request (no `?v=`, an old `?v=`, or a font linked from
+`app.css`) gets `no-cache`, so the browser revalidates with the ETag and gets a 304
+when nothing changed. HTML pages and fragments get `no-store`. A template must never
+write a plain `/static/...` link; `tests/test_static_cache.py` checks every page.
+
 ## Connections
 
 `/connections` shows Google Calendar and Trello: connected as which account, needs
@@ -189,6 +201,7 @@ src/meeting_interface/
   form.py        Form fields to the API body: RFC 3339 times with the zone's offset
   messages.py    Step names, next-step text for each error code, and stop reasons
   home.py        Home page: greeting, connection chips, POST /ask, and Today's jobs
+  static_files.py  Content hashes for static links (static_url) and their Cache-Control
   chat.py        Chat, approve and reject routes; meeting_time formatting
   jobs.py        Jobs page: submit, list, follow and cancel background jobs
   session.py     Who is signed in (middleware), sign-out, WebSettings

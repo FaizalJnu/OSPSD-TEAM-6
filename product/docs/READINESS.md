@@ -206,7 +206,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Dashboard | Not built. Container health in Portainer and GET /health/providers only | Pending | Debasmith |
 | Kill switch | Implemented by Vikram; runbook steps documented in merged #187. A live drill is not recorded here. | [Implementation #145](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/145), [kill-switch runbook](RUNBOOK.md#kill-switch) | Vikram, Debasmith |
 | Backup restored into a disposable Neon branch, health and row counts checked | Pending | Game-day record pending | Debasmith |
-| Game day (Vikram recovers using only the runbook) | Pending | Game-day record pending | Debasmith, Vikram |
+| Game day (Vikram recovers using only the runbook) | Done on December 6, 2026 | [Game day record](GAME_DAY.md) | Debasmith, Vikram |
 | Storage deploy race fixed (B1) | Done: wait step finds the new container healthy, smoke check passes | [Storage run 15](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/46820013849), [PR #153](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/153) | Debasmith |
 
 ### Failure map

@@ -89,6 +89,12 @@ and author.
   request that ends with a pending proposal the user approves later, the worker,
   the job routes, the recovery cases and the evaluation plan. Planned, design only.
   [#207] (@Vikram739)
+- The game day record: Debasmith broke the sandbox, and Vikram fixed it and rolled
+  it back using only the runbook, in about 3.5 and 2.5 minutes. The runbook now
+  covers the sandbox, says that `/health` can be ok while a container is down,
+  explains a stack variable that never reaches its container because of a
+  misspelled key, and shows how to find the sandbox's previous release.
+  [#222] (@Vikram739)
 
 ## [0.3.0] - 2026-12-04
 
@@ -425,3 +431,4 @@ list the known gaps that 0.1.0 fixed.
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212
 [#216]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/216
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220
+[#222]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/222

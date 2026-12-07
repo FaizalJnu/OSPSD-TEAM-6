@@ -35,12 +35,13 @@
       <span class="status">{% if outcome.status.value == "succeeded" %}Done{% elif outcome.status.value == "failed" %}Failed{% else %}Not sure{% endif %}</span>
       {% if outcome.status.value == "uncertain" %}<span class="detail">It may have happened. Check the tracker and calendar before asking again.</span>{% endif %}
       {% set run = run_of(outcome.detail) %}
+      {% set offset = proposal_offset(proposal) %}
       {% if run %}
       <dl class="ids">
-        <dt>Run</dt><dd>{{ run.run_id }}</dd>
+        <dt>Run</dt><dd>{{ run.run_id }}<span class="detail">{{ run_reference }}</span></dd>
         {% if run.issue_id %}<dt>Trello card</dt><dd>{% if card_url(run.issue_id) %}<a href="{{ card_url(run.issue_id) }}" target="_blank" rel="noopener">Open the card</a>{% else %}{{ run.issue_id }}{% endif %}</dd>{% endif %}
-        {% if run.event_id %}<dt>Calendar event</dt><dd>{% if calendar_day_url(run.event_start) %}<a href="{{ calendar_day_url(run.event_start) }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% else %}{{ run.event_id }}{% endif %}</dd>{% endif %}
-        {% if run.agenda_path %}<dt>Agenda</dt><dd><a href="/agenda?path={{ run.agenda_path | urlencode }}">Read the agenda</a></dd>{% endif %}
+        {% if run.event_id %}{% set day_url = calendar_day_url(run.event_start, offset, calendar_account) %}<dt>Calendar event</dt><dd>{% if day_url %}<a href="{{ day_url }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% if calendar_account %}<span class="detail">Opens as {{ calendar_account }}, the Google account you connected.</span>{% endif %}{% else %}{{ run.event_id }}{% endif %}</dd>{% endif %}
+        {% if run.agenda_path %}<dt>Agenda</dt><dd><a href="/agenda?path={{ run.agenda_path | urlencode }}{% if offset %}&amp;offset={{ offset | urlencode }}{% endif %}">Read the agenda</a></dd>{% endif %}
       </dl>
       {% elif outcome.detail.run_id %}<span class="detail">Run {{ outcome.detail.run_id }}</span>{% endif %}
     </li>

@@ -188,7 +188,10 @@ def test_done_shows_the_card_event_and_agenda_with_links(client, fake_agent):
 
     assert f'href="https://trello.com/c/{CARD}"' in page
     assert 'href="https://calendar.google.com/calendar/r/day/2026/12/4"' in page
-    assert 'href="/agenda?path=/meetings/2026-12-04-sprint-review-f4429ea476c0.md"' in page
+    assert (
+        'href="/agenda?path=/meetings/2026-12-04-sprint-review-f4429ea476c0.md&amp;offset=-05%3A00"'
+        in page
+    )
     assert "f4429ea476c0" in page
 
 
@@ -220,7 +223,9 @@ def test_the_agenda_is_read_with_the_session(client, fake_documents):
     page = client.get("/agenda", params={"path": "/meetings/a.md"}).text
 
     assert fake_documents.calls == [(TOKEN, "/meetings/a.md")]
-    assert "# Sprint review" in page
+    # Not in the API's shape: shown formatted as it is (#219), never as raw Markdown.
+    assert "<strong>Sprint review</strong>" in page
+    assert "# Sprint review" not in page
     assert "&lt;b&gt;Open bugs&lt;/b&gt;" in page
     assert TOKEN not in page
 

@@ -25,7 +25,7 @@ from meeting_interface.config import load_settings
 from meeting_interface.connections import add_connection_routes
 from meeting_interface.connections_client import ConnectionsClient, HttpConnectionsClient
 from meeting_interface.documents_client import DocumentsClient, HttpDocumentsClient
-from meeting_interface.fake_agent import DEMO_AGENDA, FakeAgentClient
+from meeting_interface.fake_agent import DEMO_AGENDA, DEMO_AGENDA_TEXT, FakeAgentClient
 from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
@@ -103,7 +103,7 @@ def create_app(
         return response
 
     add_session(app, auth, web)
-    add_chat_routes(app, templates, agent, web, documents)
+    add_chat_routes(app, templates, agent, web, documents, connections)
     add_job_routes(app, templates, agent, web)
     add_home_routes(app, templates, agent, web, connections)
     if connections is not None:
@@ -188,7 +188,7 @@ def app_from_env() -> FastAPI:
             sign_in_url="/dev/sign-in",
         )
         documents = FakeDocumentsClient()
-        documents.files[DEMO_AGENDA] = "# Sprint review\n\n1. Open bugs\n2. Release go or no-go\n"
+        documents.files[DEMO_AGENDA] = DEMO_AGENDA_TEXT
         auth = FakeAuthClient()
         app = create_app(
             FakeApiClient(),

@@ -392,6 +392,7 @@ def test_the_list_picker_reads_the_users_boards_and_lists_and_saves_the_choice(s
         "board_id": board_id,
         "list_id": lists[1]["id"],
         "list_name": "Done",
+        "board_name": "Sprint",
     }
     assert _summary(rig, setup.alice) == connection
 

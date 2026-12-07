@@ -26,7 +26,31 @@ CHAT_COOKIE = "chat_conversation"
 # The htmx event a successful send raises on the form; chat.js clears the message box.
 MESSAGE_SENT = "chat-message-sent"
 TRELLO_CARD = re.compile(r"[0-9a-f]{24}")
-ASKS_FOR_APPROVAL = re.compile(r"\bapprov", re.IGNORECASE)
+# Does a reply ask for approval (#215)? The same rule as the agent service's
+# asks_to_approve_a_proposal, sentence by sentence: a claim that something awaits approval;
+# an approve or confirm verb followed by what it applies to; or a request for leave to act
+# ("Would you like me to submit this proposal?", "Shall I go ahead?"). A sentence about a
+# proposal still to come ("once you confirm, I'll prepare it") and a question asking for
+# details never match.
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
+_CLAIMS_PENDING = re.compile(
+    r"\b(?:pending|awaiting|waiting for)\s+(?:your\s+)?(?:approval|confirmation)\b", re.IGNORECASE
+)
+_APPROVE = re.compile(r"\b(?:approv|confirm)\w*", re.IGNORECASE)
+_PROPOSAL = re.compile(
+    r"\b(?:it|this|that|these|them|proposal|proposed|meeting|changes|above|below)\b",
+    re.IGNORECASE,
+)
+_ASKS_LEAVE = re.compile(
+    r"\b(?:(?:shall|should|can|may) (?:I|we)|(?:like|want)(?: me)? to)\b", re.IGNORECASE
+)
+_GO_AHEAD = re.compile(r"\b(?:submit|proceed|go ahead)\w*", re.IGNORECASE)
+_MAKE = re.compile(r"\b(?:create|book)\b", re.IGNORECASE)
+_LET_ME_KNOW = re.compile(r"\b(?:let me know|tell me) if\b", re.IGNORECASE)
+_LATER = re.compile(
+    r"\b(?:once|after|when|before|if|I'll|I will|will (?:prepare|propose|create|make|draft))\b",
+    re.IGNORECASE,
+)
 
 
 def meeting_time(start: object, end: object) -> str:
@@ -66,7 +90,32 @@ def calendar_day_url(start: str | None) -> str | None:
 
 
 def asks_for_approval(text: str | None) -> bool:
-    return text is not None and ASKS_FOR_APPROVAL.search(text) is not None
+    """True if a sentence of the reply asks the person to approve something."""
+    return text is not None and any(
+        _CLAIMS_PENDING.search(sentence) is not None
+        or _asks_approval(sentence)
+        or _asks_leave_to_act(sentence)
+        for sentence in _SENTENCE.findall(text)
+    )
+
+
+def _asks_approval(sentence: str) -> bool:
+    verb = _APPROVE.search(sentence)
+    return (
+        verb is not None
+        and _PROPOSAL.search(sentence, verb.end()) is not None
+        and _LATER.search(sentence) is None
+    )
+
+
+def _asks_leave_to_act(sentence: str) -> bool:
+    leave = _ASKS_LEAVE.search(sentence)
+    if leave is None or _LATER.search(_LET_ME_KNOW.sub("", sentence)) is not None:
+        return False
+    if _GO_AHEAD.search(sentence, leave.end()) is not None:
+        return True
+    make = _MAKE.search(sentence, leave.end())
+    return make is not None and _PROPOSAL.search(sentence, make.end()) is not None
 
 
 def replaced_proposal(agent_as_user: AgentClient, reply: MessageReply) -> Proposal | None:

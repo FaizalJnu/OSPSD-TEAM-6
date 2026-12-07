@@ -51,6 +51,17 @@ and author.
 
 #### Fixed
 
+- **The agent shows the review card instead of asking in chat.** Once a meeting's
+  details were complete, the agent could describe it and ask "Would you like me to
+  submit this proposal?" with no card on screen, so there was nothing to approve
+  or reject. A reply that asks to submit, go ahead, proceed, or create the meeting
+  while no card is waiting is now corrected inside the same run, so the agent
+  proposes the meeting and its card appears; questions about details still reach
+  you unchanged. When the reply comes with a new card, such a question is replaced
+  by a pointer to its Approve and Reject buttons. The agent's new prompt,
+  `system_v4`, tells it to propose as soon as it knows the title, time and agenda.
+  The chat's "Nothing is waiting for your approval" note now recognises the same
+  requests. Reported in launch feedback. [#215] (@FaizalJnu)
 - **New styles show after a deploy without a hard reload.** After the home page
   deployed, browsers that had visited before kept the old stylesheet, because
   static files had no Cache-Control and their URLs never changed. Every link to a
@@ -439,6 +450,7 @@ list the known gaps that 0.1.0 fixed.
 [#207]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/207
 [#210]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/210
 [#212]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/212
+[#215]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215
 [#216]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/216
 [#217]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217
 [#220]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220

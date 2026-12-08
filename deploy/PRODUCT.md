@@ -77,6 +77,8 @@ Done once by hand. Everything after this is automatic.
 | `GOOGLE_SIGNIN_CLIENT_ID`, `GOOGLE_SIGNIN_CLIENT_SECRET` | yes | Google Web OAuth client (Darsh) |
 | `TRELLO_APP_KEY`, `TRELLO_APP_SECRET` | yes | Our Trello app (Vikram). The user API won't start without the secret |
 | `GROQ_API_KEY` | yes | The agent's model |
+| `AGENT_TOKENS_PER_MINUTE`, `AGENT_TOKENS_PER_DAY` | per environment | Shared agent admission budget. Defaults: 7000/minute and 180000/day; each run reserves 6000. Both must fit a run. |
+| `AGENT_PROVIDER_TOKENS_PER_MINUTE` | matches the model account | Actual provider quota used for remaining-token headroom. Default 8000; the local minute budget must not exceed it. Confirm the quota before raising the settings. |
 | `JOB_GRANT_KEY` | no | Signs background jobs' read-only grants; at least 32 characters, the same on the agent and the API. One per environment. Without it, background jobs stay queued and expire |
 | `USER_STORAGE_PROVIDER` | yes | `team6-s3` once the product bucket exists, else empty |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | yes | The product bucket |

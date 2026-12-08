@@ -25,6 +25,7 @@
       {{ nav_link("/jobs", "Jobs", path.startswith("/jobs")) }}
       {{ nav_link("/prepare", "Prepare by hand", path == "/prepare") }}
       {{ nav_link("/connections", "Connections", path.startswith("/connections")) }}
+      {{ nav_link("/usage", "Usage", path.startswith("/usage")) }}
     </nav>
     <div class="acct">
       {% if request.state.user %}

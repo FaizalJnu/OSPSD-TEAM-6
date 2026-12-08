@@ -122,8 +122,9 @@ then. It changes nothing, so no approval is needed.
 Measured during launch week (Dec 2 to 6) from the agent's run records and the
 execution outcomes the service stores.
 
-The [traction report](TRACTION.md) records the preliminary staging results and
-the evidence still needed for the final launch-week comparison.
+The [traction report](TRACTION.md) records the dated staging cohort results and
+the remaining measurement limits. The [retrospective](RETROSPECTIVE.md) connects
+those results with the changes, incident and release follow-ups.
 
 | Scenario | Outcome we measure | Target |
 |---|---|---|
@@ -228,4 +229,7 @@ short, scenario 2 is cut first.
 * Getting started: [interface/GETTING_STARTED.md](../../interface/GETTING_STARTED.md)
 * Discovery notes: [DISCOVERY.md](DISCOVERY.md)
 * Launch readiness record: [READINESS.md](READINESS.md)
+* Traction report: [TRACTION.md](TRACTION.md)
+* Retrospective: [RETROSPECTIVE.md](RETROSPECTIVE.md)
+* Storage incident postmortem: [POSTMORTEM.md](POSTMORTEM.md)
 * Agent tools and their contracts: [agent.md](agent.md)

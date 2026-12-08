@@ -246,7 +246,9 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
-| GitHub denies project creation for the connected account | The brief lacks a public project board link | Faizal creates and links the public board. Both milestones and launch-feedback label now exist. | Faizal, Darsh | Before submission |
+
+Resolved on December 8: the public [project board](https://github.com/users/FaizalJnu/projects/1)
+exists, and the [brief](BRIEF.md#plan-and-tracker) links it with both milestones.
 
 Resolved: production stack and deployment settings confirmation, as of December 2,
 reported by Debasmith on December 3. The main deployment and real-provider smoke

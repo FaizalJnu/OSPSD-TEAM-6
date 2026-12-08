@@ -154,6 +154,10 @@ and author.
   and the product brief updated from both conversations: a new evidence quote, the
   approval test result, and the finding that neither team tracks work in Trello or
   Google Calendar. [#195] (@Vikram739)
+- The third discovery conversation (Leon Liu, Team 2) in the discovery notes, and
+  the product brief updated from all three: a new evidence quote, and the finding
+  that Team 2 also tracks work on GitHub rather than Trello but schedules with Google
+  Calendar. [#235] (@FaizalJnu)
 - The design for running the agent in the background (extra credit): a job per
   request that ends with a pending proposal the user approves later, the worker,
   the job routes, the recovery cases and the evaluation plan. Planned, design only.
@@ -516,4 +520,5 @@ list the known gaps that 0.1.0 fixed.
 [#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
+[#235]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/235
 [#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237

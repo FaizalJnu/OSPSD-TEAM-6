@@ -554,7 +554,10 @@ in the same process", but the worker only polls.
    the cap. The budget reserves 6,000 tokens for a run in flight, so this run used
    677 more than was reserved. That is still within the 1,000-token headroom under
    Groq's 8,000 per minute (`budget.py`). This is the first time a run was seen over
-   its cap.
+   its cap. **Fixed in #247:** the loop now counts each call's prompt against the cap
+   and stops with `token_limit` before a call whose prompt would not fit
+   (`docs/agent.md`, Limits). Not re-measured: the numbers above are from before
+   #247.
 
 The two `job_scenario_1_next` failures mean that with only "prepare my next review",
 a background job usually ends with a question, not a proposal. The user then answers

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Usage · Meeting Prep{% endblock %}
+{% block content %}
+<h1>Usage</h1>
+<p class="lead">How Meeting Prep is being used, counted across everyone. Counts only: no names, messages or meetings.</p>
+
+{% if signed_out %}
+<p class="error" role="alert">Sign in to see usage. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+{% elif help %}
+<div class="error" role="alert">
+  <h2>{{ help.title }}</h2>
+  <p><strong>What to do:</strong> {{ help.next_step }}</p>
+</div>
+{% else %}
+<section class="stats" aria-label="Summary">
+  <div hx-get="/usage/live" hx-trigger="every 30s" hx-swap="innerHTML">
+    {% include "partials/usage_live.html" %}
+  </div>
+  <div class="stat">
+    <p class="stat-label">Requests that ended in an approved change</p>
+    {% if usage.requests %}
+    <p class="stat-value" data-stat="approved-percent">{{ usage.approved_percent | round | int }}%</p>
+    <p class="note">{{ usage.approved_requests }} of {{ usage.requests }} requests</p>
+    {% else %}
+    <p class="stat-value" data-stat="approved-percent">–</p>
+    <p class="note">No requests yet</p>
+    {% endif %}
+  </div>
+  <div class="stat">
+    <p class="stat-label">People who have used the agent</p>
+    <p class="stat-value" data-stat="people">{{ usage.people }}</p>
+    <p class="note">{{ usage.returning_people }} came back on another day</p>
+  </div>
+</section>
+
+<section class="usage-chart">
+  <h2>Conversations started per day</h2>
+  <p class="note">The last {{ usage.days | length }} days, in UTC. Point at a day for its numbers.</p>
+  <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="chart-desc">
+    <desc id="chart-desc">Bar chart of conversations started per day; the same numbers are in the table below.</desc>
+    <line class="axis" x1="{{ chart.left }}" x2="{{ chart.width }}" y1="{{ chart.height - chart.bottom }}" y2="{{ chart.height - chart.bottom }}"></line>
+    <line class="grid" x1="{{ chart.left }}" x2="{{ chart.width }}" y1="{{ chart.top }}" y2="{{ chart.top }}"></line>
+    <text class="tick" x="{{ chart.left - 6 }}" y="{{ chart.top + 4 }}" text-anchor="end">{{ top }}</text>
+    <text class="tick" x="{{ chart.left - 6 }}" y="{{ chart.height - chart.bottom + 4 }}" text-anchor="end">0</text>
+    {% for b in bars %}
+    <g class="day">
+      <title>{{ b.title }}</title>
+      <rect class="hit" x="{{ b.slot_x }}" y="0" width="{{ b.slot_width }}" height="{{ chart.height - chart.bottom }}"></rect>
+      {% if b.height > 0 %}<rect class="bar" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}" rx="4"></rect>{% endif %}
+      {% if b.show_label %}<text class="tick" x="{{ b.label_x }}" y="{{ chart.height - 6 }}" text-anchor="{{ b.anchor }}">{{ b.label }}</text>{% endif %}
+    </g>
+    {% endfor %}
+  </svg>
+  <details>
+    <summary>Show as a table</summary>
+    <table class="usage-table">
+      <thead><tr><th>Day</th><th>Conversations</th><th>People</th></tr></thead>
+      <tbody>
+        {% for b in bars %}{% set d = usage.days[loop.index0] %}
+        <tr><td>{{ b.label }}</td><td>{{ d.conversations }}</td><td>{{ d.people }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

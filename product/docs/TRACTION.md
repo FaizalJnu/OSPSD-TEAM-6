@@ -1,78 +1,84 @@
 # Meeting Prep: launch-week traction
 
-Owner: Darsh Shani. Updated December 8, 2026. **All-account staging cohort report.**
+Owner: Darsh Shani. Updated December 8, 2026.
+**Primary results exclude team and TA accounts, using the owner's private filter.**
 
-The [brief](BRIEF.md#success-metrics) defines the targets. The launch announcement
-pointed to staging, so this report uses staging and keeps production separate.
+The [brief](BRIEF.md#success-metrics) defines the targets. The
+[launch post, December 3](https://nyu-cwf8604.slack.com/archives/C0C13TUUZJ5/p1796303391246719)
+sent testers to staging. Staging and production are reported separately.
 
 ## Source and measurement window
 
-Debasmith supplied the results in
-[PR #243](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/243), extracted on
-**December 7 at 20:40 America/New_York**. The
-[query revision 323e358](https://github.com/FaizalJnu/OSPSD-TEAM-6/blob/323e3585cf40771e7f2a04fc8532d7df194aad3e/product/sql/launch_week.sql)
-is submitted in that open PR. Its source was inspected; the database was not
-independently queried for this report.
+Debasmith supplied the aggregates in his December 8 team message, with the
+all-account results also recorded in merged
+[PR #243](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/243).
+The [query revision 323e358](https://github.com/FaizalJnu/OSPSD-TEAM-6/blob/323e3585cf40771e7f2a04fc8532d7df194aad3e/product/sql/launch_week.sql)
+uses the same definitions as B9. The query source was inspected; the database
+queries and private exclusion list were not independently audited for this report.
+No account email addresses are included here.
 
 The window is **December 2, 00:00 inclusive to December 7, 00:00 exclusive,
-America/New_York** (December 2, 05:00 to December 7, 05:00 UTC). Everyone is counted,
-including teammates and test accounts. Days and calendar weeks use New York time.
+America/New_York** (December 2, 05:00 to December 7, 05:00 UTC). Days and calendar
+weeks use New York time. Reported extraction times are listed with each cohort.
 
 - Users and requests come from agent runs started in the window.
 - Scenario 1 includes conversations created in the window that reached a proposal.
   Conversations that never reached a proposal are outside that denominator.
-- Approval and outcome timestamps are not capped at the end of the window.
-  Conversation outcomes and the approval-time sample reflect the extraction time.
-  This is a cohort report, not a frozen December 6 closing-state measurement.
+- Approval and outcome timestamps are not capped at the window end. Outcomes are
+  measured at extraction, so later completions may be included. This is a cohort
+  report, not a frozen December 6 closing-state measurement.
 
-## Reported staging results
+## Reported results
 
-| Measure | Result |
-| --- | --- |
-| Active users | 7 |
-| Returning users, active on at least two New York dates | 2 |
-| Requests, meaning agent runs | 30 |
-| Requests ending in an approved change | 7 of 30, 23.3% |
-| Scenario-1 conversations with a proposal | 9 |
-| Completed / failed after approval / abandoned / in progress | 7 / 0 / 2 / 0 |
-| Users with two completed reviews in one calendar week | 1 |
-| Median first message to approval | 2 minutes 12 seconds, sample of 7 approved conversations |
+| Measure | Staging: team/TA excluded | Staging: all accounts | Production: team/TA excluded |
+| --- | --- | --- | --- |
+| Extracted, as reported | Dec 8, 01:21 | Dec 7, 20:40 | Dec 8, 01:20 |
+| Active accounts | 2 | 7 | 0 |
+| Returning accounts, active on at least two New York dates | 0 | 2 | 0 |
+| Requests, meaning agent runs | 5 | 30 | 0 |
+| Requests ending in an approved change | 1 of 5, 20% | 7 of 30, 23.3% | 0; no percentage denominator |
+| Scenario-1 conversations with a proposal | 2 | 9 | 0 |
+| Completed / abandoned | 1 / 1 | 7 / 2 | 0 / 0 |
+| Users with two completed reviews in one calendar week | 0 | 1 | 0 |
+| Median first message to approval | 6 minutes 33 seconds, n=1 | 2 minutes 12 seconds, n=7 | No approval sample, n=0 |
 
-Completed means approval was stored and all proposed actions have succeeded
-outcomes. The agent's only permitted write is the fixed review-meeting workflow,
-which creates the Trello card, Calendar event and agenda. These counts describe
-saved execution outcomes, not a fresh check that each provider object still exists.
+The all-account extract also reports zero failed-after-approval and zero
+in-progress scenario-1 conversations. The production report says all counts are
+zero; its median is undefined, rather than a zero-second approval time.
+
+Completed means approval was stored and every proposed action has a succeeded
+outcome. The only permitted agent write is the fixed workflow creating the Trello
+card, Calendar event and agenda. These are saved execution outcomes, not fresh
+checks that the provider objects still exist. Accounts are not necessarily unique
+people, and the private filter is described only as team/TA-excluded.
 
 ## Comparison with the brief
 
-| Brief metric | Target | Reported result | Assessment |
+The primary comparison uses the **team/TA-excluded staging cohort**.
+
+| Brief metric | Target | Filtered result | Assessment |
 | --- | --- | --- | --- |
-| Scenario-1 conversations ending in an approved, successful proposal | At least 60% | 7 of 9, 77.8% | Above target for the reported cohort; the outcome-cutoff limitation above applies. |
-| Median first-message-to-approval time | At most 3 minutes | 2 minutes 12 seconds, n=7 | Below the threshold for the reported approval sample. |
-| Users preparing a second review in the same week | At least 3 | 1 | Below target. Approval weeks are measured at extraction, including any later approvals. |
+| Scenario-1 conversations ending in an approved, successful proposal | At least 60% | 1 of 2, 50% | Below target for the reported cohort. |
+| Median first-message-to-approval time | At most 3 minutes | 6 minutes 33 seconds, n=1 | Above the target time; only one approval was measured. |
+| Users preparing a second review in the same week | At least 3 | 0 | Below target. |
 | Scenario-2 questions answered with a complete reply and no tool error | At least 80% | Not measured by this query | No measured result available. |
 
-The request approval share, 23.3%, uses 30 agent runs. It is different from the
-77.8% completion rate among nine proposed conversations. Neither is an
-outside-user-only conversion rate.
+The 20% request approval share uses five agent runs. The 50% completion rate uses
+two proposed conversations. The all-account completion rate is 7/9, or 77.8%, but
+that includes internal accounts and is not the primary outside-team result.
 
-## What remains unknown
+## Interpretation and limits
 
-The team-excluded and final-window production extracts have not been supplied in
-the repository evidence. Production's older December 5 snapshot of one user and
-zero runs is not used as a final launch-week count. No staging/production totals
-are combined, and the seven active accounts are not described as seven outsiders.
+The filtered sample shows one completed workflow and no returning accounts. It
+does not meet the three measured scenario-1 targets, and is too small to establish
+repeat adoption among outside project leads. Production has no measured activity
+in the filtered launch-window extract; its counts are not added to staging.
 
-The sample shows completed use, but repeat use fell short of the brief's target.
-It does not establish adoption among outside project leads. The confirmed storage
-exposure in [POSTMORTEM.md](POSTMORTEM.md) also means completion counts cannot stand
-in for the brief's safety guardrails.
+The post-week extraction and unbounded approval/outcome timestamps remain limits
+of the query. Scenario-2 usage and time-at-cutoff results are not available.
+Completion counts also do not establish the brief's safety guardrails: the storage
+exposure and remaining access checks are recorded in [POSTMORTEM.md](POSTMORTEM.md)
+and [READINESS.md](READINESS.md).
 
-## Remaining reporting work
-
-- Debasmith: supply the team-excluded and production outputs, and confirm whether
-  the reported completions occurred before the window closed or afterward.
-- Faizal: review the query in #243.
-- Vikram: supply scenario-2 usage evidence or retain the explicit unmeasured result.
-- Darsh: incorporate those results and close [#202](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/202)
-  when its remaining reporting criteria are met.
+The merged usage page (#238) counts days in UTC; this report counts days in New
+York time. Its live totals should not be substituted for this fixed-window report.

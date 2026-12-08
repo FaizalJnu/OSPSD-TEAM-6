@@ -21,6 +21,11 @@ and author.
 
 #### Added
 
+- **Configurable shared agent budget.** Operators can set the minute/day token
+  budget and provider-minute quota in deployment settings, with startup validation
+  and the existing limits as defaults.
+  [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) (@noobui-omen)
+
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,
   list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a
@@ -48,8 +53,19 @@ and author.
   new header, follows your device's light or dark setting, and has a button that
   switches and remembers the theme. Fonts are served by Meeting Prep itself, and
   animations stop when your device asks for reduced motion. [#216] (@Vikram739)
+- **The Usage page.** A new Usage page in the menu shows, for any signed-in person,
+  how many people are active right now (refreshing every 30 seconds), the share of
+  requests that ended in an approved change, how many people have used the agent and
+  how many came back, and a chart of conversations started per day over the last 14
+  days, with the same numbers as a table. It shows counts only, never a name or a
+  message. The user API has a new `GET /v1/usage` route for it. [#237] (@prateeks99)
 
 #### Fixed
+
+- **Connection errors explain the next step.** The agent now receives the user
+  API's connection guidance, including choosing a Trello list or reconnecting,
+  instead of a generic failure.
+  [#241](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/241) (@noobui-omen)
 
 - **The agent's replies give the right weekday.** On staging the agent wrote
   "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card
@@ -500,3 +516,4 @@ list the known gaps that 0.1.0 fixed.
 [#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
+[#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237

@@ -92,7 +92,7 @@ can reduce that capacity. Clarification turns consume the same shared budget.
 
 This is a planning estimate, not a proven hard cap: the background evaluation
 recorded a 6,677-token run, tracked in [#247](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247).
-Open #242 adds configuration, with the current defaults preserved; it does not fix
+Merged #242 adds configuration, with the current defaults preserved; it does not fix
 that overrun or increase the provider's allowance.
 
 The proposal sample used roughly 4200 to 4500 tokens. The 5 requests/s GET test does
@@ -200,6 +200,11 @@ It includes her written replies and role/tool clarifications received December 2
 She owns backend/database work in a team with rotating coordination. These notes
 are written feedback, not an observed workflow or outside-user product test.
 
+Shreyas's Team 4 conversation is also recorded in DISCOVERY.md. Faizal's Leon Liu
+(Team 2) conversation is submitted in open #253. The remaining discovery slots
+name Debasmith and Prateek, plus a pending team discussion; they do not make
+Darsh's completed submission outstanding.
+
 Darsh's outbound review of Team 3's Course Autopilot is complete and posted in
 [their issue #182](https://github.com/Shreyas191/OSPSD-Team-3/issues/182), following
 the December 7 to 8 check. It verified the course workflow across all three real
@@ -257,13 +262,15 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Storage exposure contained as reported; durable separation unverified | Re-enabling public storage against the shared bucket would restore the bypass | Keep public storage and its workflow off. Give any grading storage service its own empty bucket, separate product storage, and verify both public and signed-in paths. [Postmortem](POSTMORTEM.md) | Debasmith, Faizal, Darsh | Before more outside-user data |
 | Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and measure a mitigation with a legitimate control. | Vikram | Launch decision |
 | Alert, dashboard and restore evidence missing; rollback provider check incomplete | Operating evidence remains partial | Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md). Complete the authenticated provider check and remaining operational checks. | Debasmith, Vikram | Team decision |
-| Final launch-week reporting inputs incomplete | All-account cohort results cannot establish outside-user adoption or a strict closing-state result | The [traction report](TRACTION.md) uses #243's dated results: 7 active accounts, 30 requests, 7/9 completed proposed conversations and a 2:12 median across 7 approvals. Team-excluded/production extracts, the outcome cutoff and scenario-2 evidence remain open. | Debasmith, Darsh, Vikram | Before Milestone 3 |
+| Launch-week sample is small; scenario-2 and closing-state results are unmeasured | The measured usage does not establish sustained outside-team adoption | The [traction report](TRACTION.md) records the owner-supplied team/TA-excluded staging results: 2 active accounts, 5 requests, 1/2 completed conversations and a 6:33 median across 1 approval. Filtered production counts are zero. All-account data is separate, and the outcome-cutoff limit remains explicit. | Darsh, Vikram | Milestone 3 |
 | Agent run can exceed its planned token reservation | A run can spend more than the admission budget reserved | #247 tracks the measured 6,677-token run. Verify the loop fix and rerun its control before relying on a strict 6,000-token cap. | Vikram | Before final capacity claim |
 | Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
-| GitHub denies project creation for the connected account | The brief lacks a public project board link | Faizal creates and links the public board. Both milestones and launch-feedback label now exist. | Faizal, Darsh | Before submission |
+
+Resolved on December 8: the public [project board](https://github.com/users/FaizalJnu/projects/1)
+exists, and the [brief](BRIEF.md#plan-and-tracker) links it with both milestones.
 
 Resolved: production stack and deployment settings confirmation, as of December 2,
 reported by Debasmith on December 3. The main deployment and real-provider smoke

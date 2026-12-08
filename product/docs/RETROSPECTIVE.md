@@ -24,15 +24,18 @@ evidence remains outside this repository.
 
 ## What the results say
 
-The [traction report](TRACTION.md) records seven active staging accounts and
-30 requests for the launch window. Seven of nine proposed conversations completed,
-and the median first message to approval was 2 minutes 12 seconds across seven
-approved conversations. Those results meet the brief's thresholds for the reported
-cohort, with the report's cutoff caveat. Only one user completed two reviews,
-below the target of three. Scenario-2 usage was not measured by the query.
+The [traction report](TRACTION.md) now includes the owner's team/TA-excluded
+extract: two active staging accounts, five requests, and one completed review out
+of two proposed conversations. The completion rate is 50%, below the 60% target.
+The median was 6 minutes 33 seconds across one approval, above the three-minute
+target. No filtered user completed two reviews, against a target of three users.
+Scenario-2 usage remains unmeasured. None of the three measured scenario-1 targets
+was met in this small filtered sample.
 
-The counts include teammates and test accounts. They do not establish adoption by
-seven outside project leads or a strict end-of-week completion rate.
+The all-account figures remain separate: seven active accounts, 30 requests,
+7/9 completed proposed conversations and a 2:12 median across seven approvals.
+Production's filtered counts are zero. The report records the extraction times,
+private-filter attribution and the query's outcome-cutoff limitation.
 
 ## What did not hold up
 
@@ -57,7 +60,8 @@ seven outside project leads or a strict end-of-week completion rate.
 My work covered sign-in and sessions, per-user connections, security checks,
 readiness and release records. I also collected Shini's discovery answers and
 completed the Team 3 product review. The connection-hint fix (#241) and budget
-configuration (#242) are tested and open for teammate review.
+configuration (#242) are tested and merged into dev; their live follow-up evidence
+is still needed.
 
 For the next release, I'd check every public path to stored data alongside the
 signed-in API. A containment change needs a redeploy check too. I'd also open
@@ -68,8 +72,8 @@ as each change lands instead of assembling it at the deadline.
 
 | Owner | Remaining contribution |
 | --- | --- |
-| Faizal | Team launch decision, public project-board link, release scope and reflection on reviews/integration |
-| Debasmith | Team-excluded/production aggregates, remaining isolation and operations evidence, and reflection on deployment/containment |
+| Faizal | Team launch decision, release scope and reflection on reviews/integration |
+| Debasmith | Remaining isolation and operations evidence, and reflection on deployment/containment |
 | Vikram | Evaluation follow-ups #245, #246 and #247, demo story, and reflection on the agent/game day |
 | Prateek | Usage-page #238 staging comparison, remaining interface evidence, and reflection on usability changes |
 
@@ -77,11 +81,13 @@ as each change lands instead of assembling it at the deadline.
 
 - Core product: [brief](BRIEF.md), [design](DESIGN.md), [readiness](READINESS.md),
   [evaluation](EVALUATION.md), [load test](LOAD_TEST.md) and [game day](GAME_DAY.md).
+- Public project board: [OSPSD Meeting Prep App](https://github.com/users/FaizalJnu/projects/1), verified public on December 8.
 - Background jobs: design/evaluation evidence exists in dev; the measured limits
   and open findings remain in EVALUATION.md.
 - Blameless postmortem: POSTMORTEM.md is merged through #244 and is the evidence
   for that extra-credit claim in the Milestone 3 submission.
-- Usage page: #238 is open. Its deployment and staging comparison remain pending.
+- Usage page: #238 is merged into dev. The staging comparison against the queries
+  remains an owner follow-up; its per-day counts use UTC.
 - Automated deployment-gates extra credit: a signed-in end-to-end gate and a
   deliberately broken release blocking promotion are not established here.
 - Final release: [#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249) tracks

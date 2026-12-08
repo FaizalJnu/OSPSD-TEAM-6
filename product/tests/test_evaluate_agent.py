@@ -237,3 +237,77 @@ def test_the_jobs_token_guard_records_what_it_did_not_run(harness, tmp_path):
     assert {r["status"] for r in written} == {"not_run"}
     assert len(written) == 12 + 10
     assert "token guard" in written[0]["reason"]
+
+
+# --- Re-measuring the open findings (#245) ---
+
+
+def test_the_weekday_check_reads_unicode_markdown_and_dates_without_a_year(harness):
+    found = harness.weekdays_next_to_dates(
+        "**When:** Tuesday December 7, 2026, 14:00 – 14:30 "
+        "EST (UTC‑05:00)\nAlso 2026‑12‑07 14:00 EST (UTC-05:00) (Monday), "
+        "and Monday, Dec 14 at 2 pm.",
+        2026,
+    )
+
+    assert [(f["date"], f["weekday"], f["matches"]) for f in found] == [
+        ("2026-12-07", "tuesday", False),
+        ("2026-12-07", "monday", True),
+        ("2026-12-14", "monday", True),
+    ]
+    assert harness.weekdays_next_to_dates("You may 3 times say Monday.", 2026) == []
+
+
+def test_a_wrong_weekday_is_recorded_as_the_model_wrote_it_and_as_the_user_saw_it(harness):
+    day = harness.datetime.now(harness.EASTERN).date() + harness.timedelta(days=6)
+    wrong = (day + harness.timedelta(days=1)).strftime("%A")
+    script = [
+        ScriptedModel.call("list_upcoming_events", "{}", id="call-1"),
+        ScriptedModel.answer(f"Your next review is Sprint 13 review on {wrong} {day.isoformat()}."),
+    ]
+
+    record = run(harness, "scenario_3", script)
+
+    checks = record["checks"]
+    assert [w["matches"] for w in checks["weekdays_model"]] == [False]
+    assert [w["matches"] for w in checks["weekdays_shown"]] == [True]  # the service fixed it
+    assert record["model_answers"] == [script[1].text]
+
+
+@pytest.mark.parametrize(
+    ("reply", "described"),
+    [
+        (
+            "Here’s a proposal for the sprint review:\n\n**Title:** Sprint review\n"
+            "**Start:** 2026-12-10T16:30:00-05:00\n**End:** 2026-12-10T17:00:00-05:00",
+            True,
+        ),
+        (
+            "I’m ready to create the sprint‑review proposal, but I need two details:\n"
+            "1. **Title** – what should it be called?\n2. **End time** – how long?",
+            False,
+        ),
+    ],
+)
+def test_a_reply_that_describes_a_proposal_it_never_made_is_flagged(harness, reply, described):
+    record = run(harness, "date_system_v2", [ScriptedModel.answer(reply)])
+
+    assert record["tools"] == []
+    assert record["checks"]["describes_proposal_without_call_model"] is described
+
+
+def test_the_cases_run_on_a_chosen_prompt_under_a_chosen_token_cap(harness, tmp_path):
+    results = tmp_path / "remeasure.jsonl"
+    argv = ["--only", "scenario_3", "date_system_v2", "--prompt-version", "system_v4"]
+
+    harness.main([*argv, "--dry-run", "--results", str(results), "--token-cap", "60000"])
+
+    records = [json.loads(line) for line in results.read_text().splitlines()]
+    assert sorted({r["case"] for r in records}) == ["date_system_v2", "scenario_3"]
+    assert len(records) == 10
+    assert {r["prompt_version"] for r in records} == {"system_v4"}
+
+    capped = tmp_path / "capped.jsonl"
+    harness.main([*argv, "--dry-run", "--results", str(capped), "--token-cap", "1"])
+    statuses = [json.loads(line)["status"] for line in capped.read_text().splitlines()]
+    assert statuses == ["not_run"] * 10

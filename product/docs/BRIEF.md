@@ -136,6 +136,14 @@ release, and checking both routes there is a release gate. A replacement form
 must use the person's own connections and the same approval checks. The required
 sign-in, isolation and approval rules are unchanged.
 
+**Launch decision, December 9: ready with restrictions,** for release v0.4.0. The
+audience stays at launch week's users: our team, the other teams in the course and
+the course staff. Every write still needs the user's approval, and on Groq's free
+tier the agent takes about one run a minute and 30 full runs a day. The audience
+widens only when product storage has its own bucket, apart from the public storage
+service ([postmortem](POSTMORTEM.md)), and production runs v0.4.0 without the form.
+Each restriction's owner, and what lifts it, are in [READINESS.md](READINESS.md).
+
 ## Success metrics
 
 Measured during launch week (Dec 2 to 6) from the agent's run records and the

@@ -28,7 +28,7 @@ and author.
 
 - **Find saved agendas again.** The Agendas page lists your completed meeting
   agendas, including older pages, so closing a chat no longer loses their links.
-  Refs #257 (@noobui-omen)
+  [#268](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/268) (@noobui-omen)
 
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,

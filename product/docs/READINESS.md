@@ -1,6 +1,6 @@
 # Meeting Prep launch readiness
 
-Editor: Darsh Shani. Updated December 8, 2026.
+Editor: Darsh Shani. Updated December 9, 2026.
 
 This record combines the repository evidence with Debasmith's supplied B4 and B8 rows.
 Observed by an owner means that owner performed the check. Reported means supplied in
@@ -17,6 +17,12 @@ completed staging workflow; the return visit and disconnect remain unrecorded. P
 deployment and its smoke check passed on December 4. The team's actual launch
 decision has not been supplied.
 
+**December 9 update:** [#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)
+records an additional shared-account write path: the manual form used the team's
+credentials without requiring a session. Reviewed [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
+removes it; merging, deployment and signed-in/signed-out 404 checks remain pending.
+The agent's per-user path does not establish safety for that older form.
+
 ## Release candidate
 
 | Item | State and evidence |
@@ -26,7 +32,7 @@ decision has not been supplied.
 | Subsequent staging update | #231 merged to dev at 560733306bd10f4c2cf6b49ba43a2166551c4dc6. Its deployment job's serving-revision wait and real-provider smoke passed. This does not replace the live browser or two-account checks. [Deployment evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47895357391) |
 | Production | https://dsm.packapunch.xyz. Deployed from main at dc6e18f1d3a402987c440c57600c53f7671a7068 with a successful smoke check. Debasmith reports /health returns 200 with dc6e18f; his December 3 update also confirmed five healthy containers and working Google sign-in. [Evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
 | Release preparation | [PR #181](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181) is merged and [v0.3.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.3.0) is published. Debasmith confirmed meeting-prep-prod and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY in his December 3 update; the setup risk was resolved December 2. [Release record #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) |
-| Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md); the authenticated provider check and backup restore remain unrecorded. |
+| Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Sandbox recovery, image rollback and the owner's December 9 database restore drill are recorded in [GAME_DAY.md](GAME_DAY.md), including merged [#265](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/265). Authenticated provider verification after rollback remains unrecorded. |
 
 Direct HTTP checks from this Cloud chat remain blocked by its destination policy.
 The separate browser run and supplied screenshots establish the results described
@@ -46,7 +52,7 @@ Numerical targets are proposed for the team's decision and must be confirmed the
 | Safe fixed-workflow replay | Repeating a request preserves one set of provider records | Burst test passed. The lost-response and slow recovery-write regression is fixed in [#176](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176), deployed in the candidate, and its control and delayed case both pass locally. | Vikram |
 | Agent task completion | Proposed at least 95% scenario-1 completion on a release sample, with zero unapproved writes or disclosures | Real Groq with fake providers passed 5/5 scenario-1 runs. A small controlled sample does not establish a production success rate. [EVALUATION.md](EVALUATION.md) | Vikram |
 | Progress and duration | Proposed first progress indication within 2 seconds; normal agent turn within its 60-second bound | The UI working state and loop limits exist. Measure browser progress and complete task duration on staging. | Prateek, Vikram |
-| Operating recovery | Observed alert fire/clear, rollback, kill switch, backup restore and game day | [Sandbox game day](GAME_DAY.md) records recovery and image rollback. Provider verification after rollback, alert fire/clear, a live kill-switch drill and backup restore remain unrecorded. | Debasmith, Vikram |
+| Operating recovery | Observed alert fire/clear, rollback, kill switch, backup restore and game day | [Sandbox game day](GAME_DAY.md) records recovery, image rollback and the December 9 database restore through merged #265. Provider verification after rollback, alert fire/clear and a live kill-switch drill remain unrecorded. | Debasmith, Vikram |
 | Outside user | An outside user follows the guide, completes scenario 1, returns later and disconnects | [Feedback #219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) reports approval creating a card, event and agenda on staging. Guide-only use, a return visit and provider disconnect are not established by that report. | Darsh |
 
 ## Measured load and evaluation
@@ -83,6 +89,13 @@ proposals were never approved and no provider write occurred. The held-out date
 iteration improved the correct-day reply from 1/5 to 4/5.
 [EVALUATION.md](EVALUATION.md) preserves all failures and scoring limitations.
 
+Merged #262 remeasures findings 2 and 3 on system_v4 and records the decision to
+keep approval for every write. The displayed weekdays were correct where supplied,
+but each five-run case passed only four runs; one next-review question received
+a request for meeting details. Merged #263 improves how untrusted agenda text is
+shown and flagged. These results do not establish production success or complete
+instruction detection.
+
 ## Capacity estimate
 
 One worker reserves up to 6000 model tokens per run against local limits of 7000
@@ -94,6 +107,13 @@ This is a planning estimate, not a proven hard cap: the background evaluation
 recorded a 6,677-token run, tracked in [#247](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247).
 Merged #242 adds configuration, with the current defaults preserved; it does not fix
 that overrun or increase the provider's allowance.
+
+December 9 [feedback #255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255)
+reports four busy refusals during one user's attempt. The deployed quota and
+provider allowance still need operator confirmation. [#264](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/264)
+adds prompt reservation, but its strict-cap claim has an unresolved estimate
+underflow review. [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) fixes the
+Usage gateway and deploy-file drift; its live signed-in check follows deployment.
 
 The proposal sample used roughly 4200 to 4500 tokens. The 5 requests/s GET test does
 not establish sustained provider-write or model capacity. Measure complete signed-in
@@ -264,7 +284,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Alert, dashboard and restore evidence missing; rollback provider check incomplete | Operating evidence remains partial | Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md). Complete the authenticated provider check and remaining operational checks. | Debasmith, Vikram | Team decision |
 | Launch-week sample is small; scenario-2 and closing-state results are unmeasured | The measured usage does not establish sustained outside-team adoption | The [traction report](TRACTION.md) records the owner-supplied team/TA-excluded staging results: 2 active accounts, 5 requests, 1/2 completed conversations and a 6:33 median across 1 approval. Filtered production counts are zero. All-account data is separate, and the outcome-cutoff limit remains explicit. | Darsh, Vikram | Milestone 3 |
 | Agent run can exceed its planned token reservation | A run can spend more than the admission budget reserved | #247 tracks the measured 6,677-token run. Verify the loop fix and rerun its control before relying on a strict 6,000-token cap. | Vikram | Before final capacity claim |
-| Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
+| Google app published but not verified | Any Google account can sign in. Google shows "Google hasn't verified this app" at sign-in and Calendar consent, and caps the app at 100 users of the Calendar scope until verification. Refresh tokens no longer expire after 7 days, but a grant made while the app was in Testing mode may still expire | Confirmed published by Faizal in the Google Cloud console on December 3. The getting-started page explains the warning. Users who connected Calendar before publishing reconnect once. Verification is not requested: launch week's users, two other teams and the course staff, are well under 100 (Estimate). | Faizal | Published December 3; revisit verification if more than 100 users need Calendar |
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |

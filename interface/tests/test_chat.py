@@ -53,7 +53,8 @@ def test_proposal_card_shows_the_exact_changes(client):
     assert "Release go or no-go" in page
     assert "Fri 27 Nov 2026" in page
     assert "15:00" in page and "15:30" in page
-    assert "POST /v1/review-meetings" in page
+    assert "POST /v1/review-meetings" not in page
+    assert "tracker issue, a calendar event, and the agenda document" in page
     assert 'name="proposal_hash" value="hash-p-1"' in page
     assert 'hx-post="/proposals/p-1/approve"' in page
     assert 'hx-post="/proposals/p-1/reject"' in page

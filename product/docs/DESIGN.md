@@ -555,7 +555,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 **Logging.** The api runs uvicorn without access logs and its Traefik router has access logging off, because OAuth callback URLs carry one-time codes.
 
-**Renewals.** The Google test account's refresh token lasts 7 days while the OAuth app is in Testing mode; renew it before Demo Day (Dec 9) by re-running the authorize step and replacing both the host file and CALENDAR_TOKEN_JSON. The Trello token expires 2026-12-23. CONNECTION_TOKEN_KEY accepts a comma-separated list, newest first, so it can rotate without disconnecting users.
+**Renewals.** The Google OAuth app was published on December 3, 2026 (11.1), so refresh tokens issued after that no longer expire after 7 days. A Google test account token issued before then still lasts 7 days: renew it by re-running the authorize step and replacing both the host file and CALENDAR_TOKEN_JSON. A token issued after publishing does not need this renewal. The Trello token expires 2026-12-23. CONNECTION_TOKEN_KEY accepts a comma-separated list, newest first, so it can rotate without disconnecting users.
 
 ## 4.5 Observability
 
@@ -866,6 +866,8 @@ Scenario 1 is "prepare a review meeting" (product/docs/assumption-groq-budget.md
 
 Users sign in through Google's Web OAuth client. The API uses PKCE, browser-bound state, and a verified Google ID token and nonce. Sessions are stored server-side, with only a hash of the session token in the database. Production cookies are Secure, HttpOnly, and SameSite. The API and agent check the session on each request.
 
+The Google OAuth app is published (In production) and not verified (Observed by Faizal in the Google Cloud console, December 3, 2026). Any Google account can sign in; it no longer has to be on a test-user list. Google shows "Google hasn't verified this app" at sign-in and at Calendar consent, and caps the app at 100 users of the Calendar scope until it is verified. Refresh tokens issued after publishing no longer expire after 7 days. A Calendar grant made while the app was in Testing mode still expires, and that user reconnects once. The consent screen links the privacy policy, [PRIVACY.md](PRIVACY.md). We did not request verification: it takes days to weeks, and launch week's users, two other teams and the course staff, are well under 100 (Estimate). We revisit this if more than 100 users need Calendar.
+
 Sessions expire eight hours after sign-in. Sign-out revokes the current session, so replaying its token fails in both services. A session on a lost device can remain valid until expiry. Early revocation requires operator assistance because the current interface has no device-management or sign-out-all feature. Provider connections remain stored across sign-outs.
 
 ## 11.2 Provider connections
@@ -1089,6 +1091,13 @@ Recorded that the meeting service is live in production since release v0.3.0 (#2
 - 4.2: the first two production deploys and their smoke checks added to the evidence.
 - 4.4, Where values live: production's PORTAINER_STACK_ID and PRODUCT_API_KEY are in the product-main environment; staging's are still repository secrets.
 - Open questions 3 and 10: closed for the meeting service.
+
+# Revision notes, 2026-12-09
+
+Recorded that the Google sign-in app is published (#183, #271):
+
+- 11.1: any Google account can sign in; the unverified-app warning, the 100-user cap on the Calendar scope, and refresh tokens that no longer expire after 7 days. Verification is not requested, with the condition for revisiting it.
+- 4.4, Renewals: only tokens issued while the app was in Testing mode still need the 7-day renewal.
 
 # Revision notes, 2026-12-07
 

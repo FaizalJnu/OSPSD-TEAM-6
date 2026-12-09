@@ -42,7 +42,7 @@ access from outside the team.
 | HW1 to HW2 | The storage service is built and deployed without sign-in, as the HW1 scope asked, on Faizal's OCI bucket. |
 | Dec 1 to 2 | The product is deployed to staging and production. To ship by the deadline, it reuses the same bucket and keys, keeping each user's files under `users/<user ID>/`. |
 | Dec 2 | READINESS.md records the risk ("shared bucket exposed through the unauthenticated storage service", owners Debasmith and Darsh, due "before outside-user launch"). PRIVACY.md gets the known-limitation notice. |
-| Dec 2 | Production isn't ready in time, so the launch post points testers to staging. Outside testers use staging from Dec 2 to 6. |
+| Dec 3, 08:09 | Production isn't ready in time, so the [launch post](https://nyu-cwf8604.slack.com/archives/C0C13TUUZJ5/p1796303391246719) in the course Slack points testers to staging. Outside testers use staging until Dec 6. |
 | Dec 6 | A Team 5 tester asks on Slack for their agenda to be deleted. The app has no way to do it. |
 | Dec 7, 07:24 | Faizal asks whether the infra work includes isolating the bucket so user A can't see user B's files. |
 | Dec 7, 07:29 | Debasmith deletes the tester's 2 files by hand with the S3 CLI. |

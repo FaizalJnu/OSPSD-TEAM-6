@@ -15,7 +15,7 @@ push to dev or main
   -> .github/workflows/deploy-product.yml
        test:   pytest in product/ and interface/ (fakes, no credentials)
        build:  product/Dockerfile and interface/Dockerfile -> ghcr.io/.../{product,web}:sha-<commit>
-       deploy: Portainer API sets IMAGE_TAG=sha-<commit> and RELEASE=<commit> on the stack
+       deploy: Portainer applies this revision's stack file, IMAGE_TAG=sha-<commit> and RELEASE=<commit>
                migrate runs `python -m meeting_prep.db upgrade`, then api, m1, agent and web start
        wait:   GET /health until it reports the new commit
        smoke:  product/scripts/smoke_check.py (Milestone 1 journey, effects read back, cleanup)
@@ -23,6 +23,16 @@ push to dev or main
 
 Pull requests only test, build and validate the stack file. They never receive
 deployment credentials.
+
+The update uses `deploy/product-stack.yml` from the checked-out revision, not the
+old copy in Portainer. `product/scripts/product_stack_update.py` keeps the stack's existing
+environment variables and replaces only `IMAGE_TAG` and `RELEASE`. Routing and
+service environment wiring therefore ship with the images. Local changes to the
+Portainer file must also be made in the repository to survive the next deploy.
+
+The signed-in Usage page calls `/v1/usage`, which must route to `api`, rather than
+fall through to `web`. After deployment, sign in and check `/usage` and its live
+counter. This checks the deployed gateway as well as the application.
 
 ## What runs
 

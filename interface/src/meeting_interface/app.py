@@ -25,7 +25,7 @@ from meeting_interface.chat import add_chat_routes
 from meeting_interface.config import load_settings
 from meeting_interface.connections import add_connection_routes
 from meeting_interface.connections_client import ConnectionsClient, HttpConnectionsClient
-from meeting_interface.documents_client import DocumentsClient, HttpDocumentsClient
+from meeting_interface.documents_client import DocumentsClient, HttpDocumentsClient, SavedAgenda
 from meeting_interface.fake_agent import DEMO_AGENDA, DEMO_AGENDA_TEXT, FakeAgentClient
 from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
@@ -197,6 +197,14 @@ def app_from_env() -> FastAPI:
         )
         documents = FakeDocumentsClient()
         documents.files[DEMO_AGENDA] = DEMO_AGENDA_TEXT
+        documents.saved = [
+            SavedAgenda(
+                DEMO_AGENDA,
+                "Sprint review",
+                "2026-11-27T15:00:00-05:00",
+                "2026-11-27T15:30:00-05:00",
+            )
+        ]
         auth = FakeAuthClient()
         app = create_app(
             FakeApiClient(),

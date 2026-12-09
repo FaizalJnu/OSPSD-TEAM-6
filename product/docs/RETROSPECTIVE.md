@@ -130,14 +130,27 @@ Supplied December 9:
 - **Next time:** evaluate the agent before launch and make deployment fail when a
   required key is missing.
 
+## Prateek's reflection
+
+Supplied December 9:
+
+- **Shipped:** the web interface: sign-in, Calendar/Trello Connections with a list
+  picker, chat and approval screens, the getting-started guide, interface smoke
+  and security tests, and the Usage page for traction.
+- **Went wrong:** real users found lost chat, missing result links and approval
+  prompts without buttons. #189 addressed the interface gaps after launch week
+  had already started; the agent's proposal-card fix followed in #230.
+- **Next time:** have someone outside the team use staging a week earlier, and
+  release each fix to production promptly so production does not lag dev.
+
 ## Inputs still needed
 
 | Owner | Remaining contribution |
 | --- | --- |
-| Faizal | Team launch decision, release scope and reflection on reviews/integration |
+| Faizal | Team launch decision and release scope; he will add his own reflection directly to this PR |
 | Debasmith | Remaining isolation and operations evidence, and reflection on deployment/containment |
 | Vikram | Token-cap follow-up #247 and demo evidence; his reflection is recorded above and #245 is remeasured through #262 |
-| Prateek | Usage-page #238 staging comparison, remaining interface evidence, and reflection on usability changes |
+| Prateek | Usage-page #238 staging comparison and remaining interface evidence; his reflection is recorded above |
 
 ## Evidence and release
 

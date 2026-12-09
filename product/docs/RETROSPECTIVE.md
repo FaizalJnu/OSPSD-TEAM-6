@@ -1,6 +1,6 @@
 # Meeting Prep retrospective
 
-Editor: Darsh Shani. Updated December 8, 2026. Draft for Milestone 3.
+Editor: Darsh Shani. Updated December 9, 2026. Draft for Milestone 3.
 Other owners' personal reflections and the team's release decision remain open.
 
 ## What we delivered
@@ -42,7 +42,7 @@ supported the problem of collecting scattered status, but not our choice of tool
 | 3. Our users already use Trello and Google Calendar | Not supported by the two merged discovery conversations. Both teams use GitHub; Shini's team schedules in WhatsApp. Our integrations do not fit their existing workflow. |
 | 4. Retries never create duplicates | Passes controlled tests. The #219 reviewer saw no duplicates in one completed workflow, but did not report a forced-failure replay. The remaining live resume check is still a gate in [readiness](READINESS.md). |
 | 5. Groq's free tier is enough | About one full turn per minute across users and jobs proved restrictive. #242 makes limits configurable without raising the provider quota. A run also exceeded the intended 6,000-token cap ([#247](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247)). |
-| 6. The model reads dates and times correctly | Mixed. The #219 meeting landed at the requested time, but [#228](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228) found a correct date described with the wrong weekday. #232 added a code check; the current-prompt remeasurement remains in [#245](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/245). |
+| 6. The model reads dates and times correctly | Mixed. #228 found a wrong weekday beside a correct date; #232 added a code check. The small remeasurement in [#262](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/262) found correct weekdays wherever supplied, but one of five next-review replies asked for meeting details instead of answering. |
 | 7. Users reconnect Calendar weekly | Still unverified as a usable arrangement. We have no observed expired-grant/reconnect journey. Closing #183 does not establish the current Google console mode or grant lifetime. |
 
 Dayana's December 6 written reply was supplied by Prateek on December 8. None of
@@ -54,6 +54,14 @@ users apart, but a public storage service could read the same bucket. Stopping i
 containers did not survive redeployment. The [blameless postmortem](POSTMORTEM.md)
 records the exposure, containment and follow-ups. Incomplete logs cannot rule out
 earlier outside access. Private storage and the access checks remain pending.
+
+December 9 exposed a second boundary failure: **Prepare by hand** accepted
+signed-out submissions and used the team's provider credentials. Team 1's card
+landed on the team's board, even though the agent used the person's connections.
+[#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) removes that form. The
+removal is reviewed but still needs merging and production verification. The
+board being private does not prevent writes to the wrong account. We must check
+every entry point, including older pages, against identity and approval rules.
 
 ## What did users do that we did not expect?
 
@@ -77,9 +85,10 @@ We kept one approval for the card, event and agenda together. We also kept the
 Trello creation marker: removing it would break retry lookup. Meeting details in
 that description need a partner-package change, requested in
 [Team 4 #187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187).
-The planted-issue finding in
-[#246](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246) is still open; clearer
-presentation does not resolve unsafe proposal content.
+[#263](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/263) now quotes agenda text and
+flags suspicious items. The warning is heuristic; it does not prove all hostile
+content is detected. The brief's decision, recorded in #262, keeps approval for
+every write.
 
 ## What would we change about how we planned the work?
 
@@ -108,13 +117,26 @@ completed the Team 3 product review. The connection-hint fix (#241) and budget
 configuration (#242) are tested and merged into dev; their live follow-up evidence
 is still needed.
 
+## Vikram's reflection
+
+Supplied December 9:
+
+- **Shipped:** home page and dark theme (#218), cache busting (#221), game day and
+  runbook (#223), agent reply fixes (#232, #233, #234), and the background-jobs
+  evaluation (#236).
+- **Went wrong:** browsers kept old CSS after the redesign until #221. Background
+  jobs failed until `JOB_GRANT_KEY` was set. Evaluation found the token overrun
+  (#247) and planted issue titles shown as ordinary agenda items (#246).
+- **Next time:** evaluate the agent before launch and make deployment fail when a
+  required key is missing.
+
 ## Inputs still needed
 
 | Owner | Remaining contribution |
 | --- | --- |
 | Faizal | Team launch decision, release scope and reflection on reviews/integration |
 | Debasmith | Remaining isolation and operations evidence, and reflection on deployment/containment |
-| Vikram | Evaluation follow-ups #245, #246 and #247, demo story, and reflection on the agent/game day |
+| Vikram | Token-cap follow-up #247 and demo evidence; his reflection is recorded above and #245 is remeasured through #262 |
 | Prateek | Usage-page #238 staging comparison, remaining interface evidence, and reflection on usability changes |
 
 ## Evidence and release
@@ -122,7 +144,10 @@ is still needed.
 See the [design](DESIGN.md), [readiness record](READINESS.md),
 [evaluation](EVALUATION.md), [load test](LOAD_TEST.md), [game day](GAME_DAY.md) and
 public [project board](https://github.com/users/FaizalJnu/projects/1).
-The [postmortem](POSTMORTEM.md) is merged. Background-job evidence and its limits
+The [postmortem](POSTMORTEM.md), merged through
+[#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244), is explicitly claimed
+under extra credit in the [Milestone 3 submission record](MILESTONE_3.md#extra-credit-claims).
+Background-job evidence and its limits
 are in evaluation; the merged usage page still needs its live query comparison.
 A signed-in deployment gate and deliberately broken release blocking promotion
 are not established. [#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249)

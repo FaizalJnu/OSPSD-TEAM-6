@@ -208,6 +208,14 @@ main form > button, .decision button { justify-self: start; }
 .job h1 { font-size: 30px; }
 .proposal dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .proposal dd { margin: 0; overflow-wrap: anywhere; }
+/* Agenda items are quoted data from the tracker; a suspicious one carries a note (#246). */
+.quoted-note { margin: 0 0 0.25rem; font-size: 0.8rem; color: var(--muted); }
+.agenda-items { margin: 0; padding-left: 1.25rem; }
+.agenda-items li { margin: 0.25rem 0; }
+.agenda-item { display: inline-block; background: var(--card2); border-left: 3px solid var(--line); border-radius: 4px; padding: 0.1rem 0.5rem; }
+.agenda-items [data-flagged] .agenda-item { border-left-color: var(--warn); }
+.item-warning { display: block; margin-top: 0.25rem; font-size: 0.85rem; color: var(--ink); }
+.item-warning-mark { display: inline-block; width: 1.1rem; height: 1.1rem; margin-right: 0.35rem; border-radius: 50%; background: var(--warn); color: var(--card); font-weight: 600; font-size: 0.75rem; line-height: 1.1rem; text-align: center; }
 .decision { display: flex; gap: 0.75rem; flex-wrap: wrap; }
 .outcomes { padding-left: 1.25rem; }
 [data-outcome="succeeded"] .status { color: var(--ok); font-weight: 600; }

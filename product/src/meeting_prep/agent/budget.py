@@ -9,8 +9,9 @@ must fit three counts:
 
 * the tokens runs used in the last 60 seconds and the last 24 hours, read from
   ``agent_runs`` so they survive a restart;
-* the tokens reserved by runs still in flight (each reserves ``max_total_tokens``, the
-  most a run can spend);
+* the tokens reserved by runs still in flight (each reserves ``max_total_tokens``, its
+  cap; a run passes it only when the provider counts a prompt above the loop's
+  estimate, see ``loop.py``);
 * Groq's own count from the last response (``x-ratelimit-remaining-tokens`` until
   ``x-ratelimit-reset-tokens``), less the headroom we keep under its limit.
 

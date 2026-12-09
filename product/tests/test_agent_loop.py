@@ -344,8 +344,9 @@ def spends(completion: int, tool: str | None = None) -> ScriptStep:
     """A model turn that wants ``completion`` tokens, and a tool call when ``tool`` is named.
 
     The prompt it reports is the plain estimate of what it was sent, which never passes
-    the loop's own estimate. Its reply stops at ``max_tokens``, cut off ("length"), as the
-    provider's does.
+    the loop's own estimate: these tests show the accounting when the estimate holds.
+    ``undercounted`` covers a provider that counts more. Its reply stops at
+    ``max_tokens``, cut off ("length"), as the provider's does.
     """
 
     async def step(sent: ScriptedCall) -> ModelResponse:
@@ -531,3 +532,65 @@ def test_tool_names_are_unique_and_well_formed():
 def test_limits_must_be_positive(limits):
     with pytest.raises(ValueError):
         Limits(**limits)
+
+
+# --- When the provider counts more prompt than the loop estimated (review of #264) ---
+
+
+def undercounted(spent: int, cap: int, extra: int) -> ScriptStep:
+    """A model double that honors ``max_tokens`` but counts ``extra`` more prompt tokens.
+
+    The loop's estimate of the prompt is what it left out of ``max_tokens``: the cap less
+    the ``spent`` tokens and ``max_tokens``. The double reports that plus ``extra``, uses
+    every output token it was allowed, and asks for a tool, so the loop would go on.
+    """
+
+    async def step(sent: ScriptedCall) -> ModelResponse:
+        estimate = cap - spent - sent.max_tokens
+        usage = Usage(estimate + extra, sent.max_tokens)
+        made = (ToolCall("over", "lookup", '{"issue_id": "7"}'),)
+        return ModelResponse(None, made, usage, "scripted", "tool_calls")
+
+    return step
+
+
+def test_a_first_prompt_counted_above_the_estimate_passes_the_cap_by_that_much_and_stops():
+    """Darsh's counterexample: the estimate is not an upper bound, and max_tokens limits
+    only the completion. The run can pass the cap by the prompt's undercount, no more,
+    records the provider's own counts, and makes no further model call."""
+    model = ScriptedModel([undercounted(0, 6_000, 854), answer("never")])
+
+    result = run_script(model, limits=Limits(max_steps=8, max_total_tokens=6_000))
+
+    assert model.calls[0].max_tokens == 6_000 - FIRST_PROMPT
+    assert len(model.calls) == 1  # nothing left: the second call is never made
+    assert result.stop_reason == "token_limit" and len(result.steps) == 1
+    assert result.prompt_tokens == FIRST_PROMPT + 854  # the provider's count, not clamped
+    assert result.total_tokens == 6_000 + 854  # over the cap by exactly the undercount
+
+
+def test_a_later_prompt_counted_above_the_estimate_passes_the_cap_by_that_much_and_stops():
+    first = call("lookup", '{"issue_id": "7"}', prompt=FIRST_PROMPT, completion=5)
+    spent = FIRST_PROMPT + 5
+    model = ScriptedModel([first, undercounted(spent, 6_000, 300), answer("never")])
+
+    result = run_script(model, limits=Limits(max_steps=8, max_total_tokens=6_000))
+
+    assert len(model.calls) == 2 and result.stop_reason == "token_limit"
+    assert result.total_tokens == 6_000 + 300
+
+
+def test_an_undercount_that_still_fits_is_absorbed_by_the_next_calls_count():
+    """Each later estimate starts from the provider's count, so one undercount that
+    stays under the cap does not carry over to the next call."""
+    over = call("lookup", '{"issue_id": "7"}', prompt=FIRST_PROMPT + 50, completion=10)
+    model = ScriptedModel([over, answer("ok")])
+
+    result = run_script(model, limits=Limits(max_steps=8, max_total_tokens=6_000))
+
+    first, second = model.calls
+    counted = Counted(len(PROMPT) + 1, FIRST_PROMPT + 50 + 10 + MESSAGE_OVERHEAD)
+    assert second.max_tokens == (
+        6_000 - (FIRST_PROMPT + 50 + 10) - prompt_estimate(second.messages, second.tools, counted)
+    )
+    assert result.stop_reason == "completed" and result.total_tokens <= 6_000

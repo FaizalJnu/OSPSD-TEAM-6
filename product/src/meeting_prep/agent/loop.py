@@ -4,10 +4,18 @@ Each turn the loop checks, in order, the cancel token, the wall-time limit and t
 token budget, then calls the model with a timeout of the remaining time. The token
 budget covers the call's prompt as well as its output: the loop estimates the prompt
 (``prompt_estimate``) and gives the call what is left after it as ``max_tokens``. If
-not even one output token is left, the run stops with ``token_limit`` before the call,
-so a run never spends more than ``max_total_tokens`` (#247). Text is the final answer.
-Tool calls run in the order the model returned them; each is one step, checked against
-the cancel token and ``max_steps`` first.
+not even one output token is left, the run stops with ``token_limit`` before the call.
+
+What this guarantees (#247): a run stays within ``max_total_tokens`` whenever the
+provider counts each prompt at or under the loop's estimate and each reply within
+``max_tokens``. The estimate is not an upper bound: the provider renders the prompt
+with its own chat template and preamble, which cannot be counted before the call. If
+the provider counts a prompt higher, the run can pass the cap by at most that
+difference, on the call that passes it; the next check then finds no tokens left, so
+the loop makes no further model call. The result carries the provider's own counts.
+
+Text is the final answer. Tool calls run in the order the model returned them; each is
+one step, checked against the cancel token and ``max_steps`` first.
 
 An unknown tool, invalid arguments, or a handler's error is not a stop: the model gets
 a structured error as the tool's result, and the step counts. The loop stops with one
@@ -49,10 +57,12 @@ StopReason = Literal[
 
 Clock = Callable[[], float]
 
-# The prompt estimate errs high. A token of the model's tokenizer (o200k) is about four
-# bytes of English or JSON, so two bytes per token leaves room for text that tokenizes
-# worse. Each message adds the chat template's role and channel tokens, and each
-# request the provider's own preamble.
+# The prompt estimate aims high, but it is a heuristic, not a bound. A token of the
+# model's tokenizer (o200k) is about four bytes of English or JSON, so two bytes per
+# token leaves room for text that tokenizes worse; text can still tokenize at up to one
+# token per byte. Each message adds the chat template's role and channel tokens, and
+# each request the provider's own preamble; neither is published, so these are
+# allowances, not counts.
 BYTES_PER_TOKEN = 2
 MESSAGE_OVERHEAD = 16
 REQUEST_OVERHEAD = 128
@@ -63,8 +73,8 @@ class Counted:
     """The provider's count of the conversation's first ``messages`` messages.
 
     ``tokens`` is the last call's prompt tokens plus its completion tokens and one
-    message's overhead: at least what those messages and the tools cost in the next
-    prompt. The completion counts its reasoning, which the next prompt leaves out.
+    message's overhead. The completion counts its reasoning, which the next prompt
+    leaves out, so the reply usually costs less there; that is expected, not shown.
     """
 
     messages: int
@@ -72,7 +82,7 @@ class Counted:
 
 
 def estimate_tokens(messages: Sequence[Message], tools: Sequence[ToolSpec] = ()) -> int:
-    """A high estimate of what ``messages`` and ``tools`` add to a prompt, in tokens."""
+    """An estimate, meant to be high, of what ``messages`` and ``tools`` add to a prompt."""
     size = 0
     for message in messages:
         texts = [message.role, message.content or "", message.tool_call_id or ""]
@@ -88,7 +98,7 @@ def estimate_tokens(messages: Sequence[Message], tools: Sequence[ToolSpec] = ())
 def prompt_estimate(
     messages: Sequence[Message], tools: Sequence[ToolSpec], counted: Counted | None
 ) -> int:
-    """A high estimate of the next call's prompt tokens.
+    """An estimate, meant to be high, of the next call's prompt tokens. Not a bound.
 
     With ``counted``, the provider's own count of the conversation so far plus an
     estimate of only the messages added since. Without it (a run's first call), an

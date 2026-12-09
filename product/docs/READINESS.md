@@ -19,9 +19,14 @@ decision has not been supplied.
 
 **December 9 update:** [#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)
 records an additional shared-account write path: the manual form used the team's
-credentials without requiring a session. Reviewed [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
-removes it; merging, deployment and signed-in/signed-out 404 checks remain pending.
-The agent's per-user path does not establish safety for that older form.
+credentials without requiring a session. [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
+removes the form from `dev`. Its tests show `/prepare` and `POST /runs` return 404
+signed in and signed out, and the interface no longer reads PRODUCT_API_KEY, so it
+can act only as the signed-in person. The deploy smoke check is now the only caller
+of the Milestone 1 service. Production keeps serving the form until the next
+release; deploying it and repeating both 404 checks on production remain pending.
+The board has been private since December 9, but the 8 cards the form created are still
+on it until the board owner deletes them.
 
 ## Release candidate
 
@@ -49,7 +54,7 @@ Numerical targets are proposed for the team's decision and must be confirmed the
 | Identity and approval | Invalid or revoked sessions and changed approvals cause zero writes; a valid control succeeds | [#124](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/124) and [#132](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/132) provide controlled tests. Repeat the two-account checks on staging. | Darsh |
 | Isolation | Every exposed route prevents one account from reaching another account's data | User-API isolation tests are merged. Public storage was stopped as reported in [POSTMORTEM.md](POSTMORTEM.md), and its workflow is verified disabled. **Durable bucket separation and live access verification are still pending.** | Debasmith, Darsh |
 | Steady HTTP traffic | Proposed p95 below 1 second and zero unexpected responses for the measured GET mix | At 1 and 5 requests/s, measured p95 was 50.0 and 49.0 ms with all responses 200. These are GET measurements from one client. [LOAD_TEST.md](LOAD_TEST.md) | Vikram, Debasmith |
-| Safe fixed-workflow replay | Repeating a request preserves one set of provider records | Burst test passed. The lost-response and slow recovery-write regression is fixed in [#176](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176), deployed in the candidate, and its control and delayed case both pass locally. | Vikram |
+| Safe fixed-workflow replay | Repeating a request preserves one set of provider records | Burst test passed. The lost-response and slow recovery-write regression is fixed in [#176](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176), deployed in the candidate, and its control and delayed case both pass locally. After [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259), no page calls this workflow; the deploy smoke check is its only caller. | Vikram |
 | Agent task completion | Proposed at least 95% scenario-1 completion on a release sample, with zero unapproved writes or disclosures | Real Groq with fake providers passed 5/5 scenario-1 runs. A small controlled sample does not establish a production success rate. [EVALUATION.md](EVALUATION.md) | Vikram |
 | Progress and duration | Proposed first progress indication within 2 seconds; normal agent turn within its 60-second bound | The UI working state and loop limits exist. Measure browser progress and complete task duration on staging. | Prateek, Vikram |
 | Operating recovery | Observed alert fire/clear, rollback, kill switch, backup restore and game day | [Sandbox game day](GAME_DAY.md) records recovery, image rollback and the December 9 database restore through merged #265. Provider verification after rollback, alert fire/clear and a live kill-switch drill remain unrecorded. | Debasmith, Vikram |
@@ -287,6 +292,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
+| Production still serves the removed form; its cards remain on the team's review board | Until the release, anyone, signed in or not, can still create cards with the team's Trello account on production. The 8 cards hold the titles people typed into the form. | Release [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) and check that `/prepare` and `POST /runs` return 404 on production, signed in and signed out. The board owner deletes the 8 cards and records the result. | Darsh (release), Faizal (cards) | Release |
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
 
 Resolved on December 8: the public [project board](https://github.com/users/FaizalJnu/projects/1)
@@ -305,6 +311,7 @@ v0.4.0. The version and final scope are confirmed when the release is prepared.
 
 - [ ] The team records ready, ready with restrictions, or not ready, with owners for each limitation.
 - [ ] Bucket isolation mitigation and the two-account check pass.
+- [ ] Production returns 404 for `/prepare` and `POST /runs`, signed in and signed out, and the form's cards are deleted from the team's review board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)).
 - [ ] Complete browser scenario and outside-user signup and return visit have evidence.
 - [x] Debasmith confirms the production stack and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY.
 - [x] Release PR #181 is merged at dc6e18f1d3a402987c440c57600c53f7671a7068.

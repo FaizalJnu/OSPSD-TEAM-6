@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
@@ -364,6 +364,21 @@ def add_chat_routes(
 
     if documents is None:
         return
+
+    @app.get("/agendas", response_class=HTMLResponse)
+    def agendas(
+        request: Request, offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0
+    ) -> HTMLResponse:
+        token = session_token(request)
+        context: dict[str, object] = {}
+        if token is None:
+            context["signed_out"] = True
+        else:
+            try:
+                context["page"] = documents.agendas(token, offset)
+            except DocumentsError:
+                context["problem"] = True
+        return templates.TemplateResponse(request, "agendas.html", context)
 
     @app.get("/agenda", response_class=HTMLResponse)
     def agenda(request: Request, path: str = "", offset: str = "") -> HTMLResponse:

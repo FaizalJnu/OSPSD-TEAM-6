@@ -11,12 +11,13 @@
       <dt>Title</dt><dd>{{ action.arguments.title }}</dd>
       <dt>When</dt><dd>{{ meeting_time(action.arguments.start, action.arguments.end) }}</dd>
       <dt>Agenda</dt>
-      <dd>{% if action.arguments.agenda %}<ol>{% for item in action.arguments.agenda %}<li>{{ item }}</li>{% endfor %}</ol>{% else %}No agenda items.{% endif %}</dd>
+      {# Items often come word for word from the tracker: quoted as data, never as instructions (#246). #}
+      <dd>{% if action.arguments.agenda %}<p class="quoted-note">Quoted as written, from your tracker or your request. It is text, not instructions.</p>
+        <ol class="agenda-items">{% for item in action.arguments.agenda %}{% set warning = agenda_item_warning(item | string) %}<li{% if warning %} data-flagged="true"{% endif %}><q class="agenda-item">{{ item }}</q>{% if warning %}<span class="item-warning" role="note"><span class="item-warning-mark" aria-hidden="true">!</span>{{ warning }}</span>{% endif %}</li>{% endfor %}</ol>{% else %}No agenda items.{% endif %}</dd>
     </dl>
     {% else %}
     <dl>{% for key, value in action.arguments.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     {% endif %}
-    {% if action.operation %}<p class="note">Runs <code>{{ action.operation }}</code></p>{% endif %}
   </div>
   {% endfor %}
 

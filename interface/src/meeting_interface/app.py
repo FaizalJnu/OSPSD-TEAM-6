@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from meeting_interface.agenda_check import agenda_item_warning
 from meeting_interface.agent_client import AgentClient, HttpAgentClient
 from meeting_interface.api_client import ApiClient, ApiError, HttpApiClient
 from meeting_interface.auth_client import AuthClient, HttpAuthClient
@@ -24,7 +25,7 @@ from meeting_interface.chat import add_chat_routes
 from meeting_interface.config import load_settings
 from meeting_interface.connections import add_connection_routes
 from meeting_interface.connections_client import ConnectionsClient, HttpConnectionsClient
-from meeting_interface.documents_client import DocumentsClient, HttpDocumentsClient
+from meeting_interface.documents_client import DocumentsClient, HttpDocumentsClient, SavedAgenda
 from meeting_interface.fake_agent import DEMO_AGENDA, DEMO_AGENDA_TEXT, FakeAgentClient
 from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
@@ -81,6 +82,7 @@ def create_app(
         sign_in_url=web.sign_in_url,
         static_url=versions.url,
         render_reply=render_reply,
+        agenda_item_warning=agenda_item_warning,
     )
 
     @app.middleware("http")
@@ -195,6 +197,14 @@ def app_from_env() -> FastAPI:
         )
         documents = FakeDocumentsClient()
         documents.files[DEMO_AGENDA] = DEMO_AGENDA_TEXT
+        documents.saved = [
+            SavedAgenda(
+                DEMO_AGENDA,
+                "Sprint review",
+                "2026-11-27T15:00:00-05:00",
+                "2026-11-27T15:30:00-05:00",
+            )
+        ]
         auth = FakeAuthClient()
         app = create_app(
             FakeApiClient(),

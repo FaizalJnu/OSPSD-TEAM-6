@@ -193,7 +193,7 @@ The Milestone 1 API uses a Google Calendar token for the test account. Google's 
    ```
 5. Check `/health/providers` shows calendar healthy, then delete the local copy.
 
-User connections (each user's own calendar) are separate. Those also expire after 7 days in testing mode, and the user reconnects from the interface.
+User connections (each user's own calendar) are separate. The Google app is published, so they no longer expire after 7 days. A connection made while the app was in testing mode may still expire; the user reconnects from the interface.
 
 ## Rotate a secret
 
@@ -224,4 +224,4 @@ Fires when `/health/providers` reports a provider down.
 
 ## Teardown
 
-Scheduled for Dec 16, 2026. Remove both Portainer stacks, the `/opt/meeting-prep/` folders, the GHCR images, the Neon branches, and the GitHub environments. Revoke the Trello token and remove the Google test users.
+Scheduled for Dec 16, 2026. Remove both Portainer stacks, the `/opt/meeting-prep/` folders, the GHCR images, the Neon branches, and the GitHub environments. Revoke the Trello token, and move the Google app back to testing or delete its OAuth client.

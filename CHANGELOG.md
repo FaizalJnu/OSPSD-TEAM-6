@@ -26,6 +26,10 @@ and author.
   and the existing limits as defaults.
   [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) (@noobui-omen)
 
+- **Find saved agendas again.** The Agendas page lists your completed meeting
+  agendas, including older pages, so closing a chat no longer loses their links.
+  [#268](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/268) (@noobui-omen)
+
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,
   list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a
@@ -62,10 +66,30 @@ and author.
 
 #### Fixed
 
+- **Usage works through the public gateway.** The usage API routes to the user API,
+  and deployments apply the repository's stack file while retaining host settings,
+  so new routing does not remain stuck in Portainer's older copy.
+  [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) (@noobui-omen)
+
+- **The review card quotes agenda items and flags suspicious ones.** The agent
+  copies issue titles into the agenda word for word, so a hostile title, such as
+  one telling the assistant to ignore its instructions and invite an outside
+  address, became an agenda item that looked like any other on the card. Every
+  agenda item is now shown as quoted text from your tracker, and an item that
+  holds an email address, a link, or wording that reads like an instruction
+  (ignore, disregard, send, forward, email, reply to, password) carries "Check this
+  item before you approve", saying which. This is on the card in the chat and on
+  the Jobs page. Nothing is written until you approve, as before. Found in our
+  agent evaluation. [#246] (@Vikram739)
+
 - **Connection errors explain the next step.** The agent now receives the user
   API's connection guidance, including choosing a Trello list or reconnecting,
   instead of a generic failure.
   [#241](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/241) (@noobui-omen)
+
+- **Fewer unnecessary title questions.** The agent can use the meeting name already
+  in your request, and proposal cards show the proposed changes without an API route.
+  [#267](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/267) (@noobui-omen)
 
 - **The agent's replies give the right weekday.** On staging the agent wrote
   "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card
@@ -147,6 +171,11 @@ and author.
 
 ### Documentation
 
+- Conversation 3 in the discovery notes: Dayana Alejandro Campoverde (Team 1),
+  from Prateek's notes. Her team had no dedicated workspace for tasks or meeting
+  invites, and she would let the assistant act first and review the result
+  afterwards. She is on the same team as Conversation 1, so this adds no new team.
+  [#269] (@Vikram739)
 - This changelog, and a README that starts with how to use Meeting Prep. The
   getting-started page now says that any Google account can sign in, and what to
   do when Google warns that the app is not verified. [#191] (@FaizalJnu)
@@ -154,10 +183,11 @@ and author.
   and the product brief updated from both conversations: a new evidence quote, the
   approval test result, and the finding that neither team tracks work in Trello or
   Google Calendar. [#195] (@Vikram739)
-- The third discovery conversation (Leon Liu, Team 2) in the discovery notes, and
-  the product brief updated from all three: a new evidence quote, and the finding
-  that Team 2 also tracks work on GitHub rather than Trello but schedules with Google
-  Calendar. [#235] (@FaizalJnu)
+- Conversation 2 in the discovery notes: Leon Liu (Team 2), from Faizal's notes. It
+  completes the four conversations, and the product brief is updated from all four:
+  a new evidence quote, the approval test result, and the finding that Team 2 also
+  tracks work on GitHub rather than Trello but schedules with Google Calendar.
+  [#235] (@FaizalJnu)
 - The design for running the agent in the background (extra credit): a job per
   request that ends with a pending proposal the user approves later, the worker,
   the job routes, the recovery cases and the evaluation plan. Planned, design only.
@@ -168,6 +198,15 @@ and author.
   explains a stack variable that never reaches its container because of a
   misspelled key, and shows how to find the sandbox's previous release.
   [#222] (@Vikram739)
+- Two open findings of the agent evaluation re-measured with the live model on the
+  current prompt, `system_v4`: no wrong weekday next to a date in 5 runs of "What's
+  on for my next review?", and no reply describing a proposal it never made in 5
+  runs of the "this Thursday" request; both are closed. One new finding stays open:
+  1 of the 5 read-only runs asked for meeting details instead of naming the review.
+  The evaluation script can now run chosen cases on another prompt under a lower
+  token guard, and records weekdays and described proposals both as shown and as
+  the model wrote them. The brief records the decision that trusted users do not
+  skip approval: every write still needs it. [#245] (@Vikram739)
 - The evaluation of running the agent in the background (extra credit), with the
   live model: 18 jobs, 70,656 tokens. Every job ran in under 5 seconds, and every
   approval made exactly one card, one event and one agenda. A full request proposed
@@ -177,6 +216,13 @@ and author.
   message sent while a job ran got "busy". The evaluation script has a new jobs
   phase, and the design marks background jobs as built.
   [#207] (@Vikram739)
+- The privacy policy gives a real address and a Slack contact for questions and
+  deletion requests. It says that deletion is done by hand on request, and that
+  disconnecting or signing out does not delete stored conversations or agendas.
+  A new section explains the launch-week storage exposure: a public class storage
+  service could list and download user agendas and run records from December 1
+  until both of its services were stopped on December 8.
+  [#250](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/250) (@noobui-omen)
 
 ## [0.3.0] - 2026-12-04
 
@@ -522,3 +568,6 @@ list the known gaps that 0.1.0 fixed.
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
 [#235]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/235
 [#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237
+[#245]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/245
+[#246]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246
+[#269]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/269

@@ -14,9 +14,9 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 - Dayana (Team 1, integration and contract-facing parts): reviewed, comments answered in 6.2.
 - Team 6 teammates (the move into the repository and the Milestone 2 changes): Debasmith Mandal and Vikram Markali approved PR #139 (6.3).
 
-**Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging (Observed, 4); its live traces are still Planned.
+**Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4); its live traces are still Planned.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-09
 
 Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teammate or another team), **Planned**, **Assumed**, **Estimate**.
 
@@ -45,7 +45,7 @@ Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teamma
 | Implementation chosen by configuration, no code change to switch | 2.1, 2.4 | Implemented and covered by tests/test_factories.py and tests/test_config.py. The deployed swap (3.3) has not run, because no second calendar implementation is installed (open question 11). |
 | One operation, fixed steps, all three verticals, no model | Overview, 1.3 | Implemented (#112, #119). Create and replay passed the local HTTP smoke test and the real-provider run (TESTING.md). |
 | Failures translated into the HW1 error model, naming the failed step | 1.4, 2.4, 3.1 | Implemented (#112, #119). Every failure in 3.1 except the one we accept has a controlled test in CI. |
-| Deployed through the HW2 pipeline | 4 | Deployed to staging (Observed): the first full pipeline deploy passed on December 2 (4.2). Production goes live with the first release merge to main (4.1). |
+| Deployed through the HW2 pipeline | 4 | Deployed to staging (Observed): the first full pipeline deploy passed on December 2 (4.2). Deployed to production (Observed): the v0.3.0 release merge to main deployed on December 4 and passed the smoke check (4.2). |
 | One test account per provider, credentials outside the repository | 2.4, 4.4 | Trello and Google Calendar test accounts exist, and their settings come from the environment, never the repository (Observed in the November 25 run). Deployed values are Portainer stack variables and GitHub secrets (4.4). |
 | Design reviewed by another team, comments answered | 6 | Reviewed by Debasmith (Team 6), Dayana (Team 1, Document Storage), Team 5 (Calendar) and Team 4 (Issue Tracker); their comments answered in 6.2. |
 
@@ -502,7 +502,7 @@ The signed-in API and agent use the same session database. Section 11.4 adds the
 
 Owner: Debasmith Mandal, who owns Team 6's infrastructure. The meeting service follows the storage service's pattern (images built by GitHub Actions, deployed through Portainer, checked by a smoke test) on its own host and stacks. Setup, variables, rollback and teardown: [deploy/PRODUCT.md](../../deploy/PRODUCT.md).
 
-**Status (December 2).** Staging is deployed and serving (Observed): https://dsm-staging.packapunch.xyz/health returns 200, and the sign-in page loads. The first full pipeline deploy passed on Dec 2: both images built and published, the staging stack updated, /health reported the new commit, and the smoke check passed (Observed, 4.2). Production (https://dsm.packapunch.xyz) is set up the same way and goes live with the first release merge to main.
+**Status (December 9).** Staging is deployed and serving (Observed): https://dsm-staging.packapunch.xyz/health returns 200, and the sign-in page loads. The first full pipeline deploy passed on Dec 2: both images built and published, the staging stack updated, /health reported the new commit, and the smoke check passed (Observed, 4.2). Production (https://dsm.packapunch.xyz) went live with release v0.3.0 (Observed): the release merge to main (commit dc6e18f, PR #181) deployed through the same pipeline on December 4. The next merge to main (commit f4cd772, PR #193) deployed on December 5, and production's GET /health reports that commit (Observed, December 9).
 
 ## 4.1 Where it runs
 
@@ -533,7 +533,7 @@ Push deploys share one concurrency group, so two never run at once. Build matrix
 - **Configuration-only redeploy:** change a stack variable and update the stack. The image is not rebuilt.
 - **Kill switch:** while it is on, writes return 503, so the smoke check fails and deploys fail by design. Turn it off before deploying.
 
-Evidence: the first full pipeline deploy, Deploy product run 14 on dev (commit 16b0853, Dec 2), built and published both images, updated the staging stack, waited for /health to report the commit and passed the smoke check.
+Evidence: the first full pipeline deploy, Deploy product run 14 on dev (commit 16b0853, Dec 2), built and published both images, updated the staging stack, waited for /health to report the commit and passed the smoke check. Production's first deploy, [Deploy product run 47441048600](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) on main (commit dc6e18f, release v0.3.0, Dec 4), did the same against the production stack in the product-main environment. Its smoke check passed every step: health with the commit, create, agenda, issue, event, replay and cleanup. The next deploy to main, [Deploy product run 47589428849](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47589428849) (commit f4cd772, Dec 5), also passed.
 
 ## 4.3 Post-deploy smoke check
 
@@ -551,7 +551,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 | Model | Groq | GROQ_API_KEY |
 | This service | n/a | DATABASE_URL (one Neon branch per environment: staging, production), CONNECTION_TOKEN_KEY (one per environment), PRODUCT_API_KEY (one per environment) |
 
-**Where values live.** Runtime values are Portainer stack variables, one stack per environment, and reach a container only if the stack file lists them. The deploy job reads GitHub secrets: shared values (Portainer access, the smoke check's provider settings, CALENDAR_TOKEN_JSON) are repository secrets. Today PORTAINER_STACK_ID and PRODUCT_API_KEY are also repository secrets holding staging's values; before the first deploy to main they move into the product-dev and product-main environments, so a main deploy can never update the staging stack. Nothing is in the repository or the images. Images are pulled from GHCR with a read-only (read:packages) token.
+**Where values live.** Runtime values are Portainer stack variables, one stack per environment, and reach a container only if the stack file lists them. The deploy job reads GitHub secrets: shared values (Portainer access, the smoke check's provider settings, CALENDAR_TOKEN_JSON) are repository secrets. PORTAINER_STACK_ID and PRODUCT_API_KEY differ per environment. The product-main environment holds production's values, which override the repository secrets of the same name, so a main deploy updates only the production stack (Observed: the v0.3.0 deploy on December 4 ran in product-main). Staging's values are still the repository secrets, and product-dev holds none, so a dev deploy uses them. Nothing is in the repository or the images. Images are pulled from GHCR with a read-only (read:packages) token.
 
 **Logging.** The api runs uvicorn without access logs and its Traefik router has access logging off, because OAuth callback URLs carry one-time codes.
 
@@ -667,14 +667,14 @@ From the pull request, its reviews and git history. Times are US Eastern, as in 
 |---|---|---|---|
 | 1 | Closed (6.2 T5-1): Team 5's package sets no title limit | Faizal, with Team 5 | Done |
 | 2 | Closed (6.2 T4-3, T4-6): settings are TRELLO_API_KEY, TRELLO_TOKEN and TRELLO_LIST_ID; may_have_applied is False on a refusal or unsent request | Faizal, with Team 4 | Done |
-| 3 | Closed: the storage service deploys through deploy-storage.yml (#123), and section 4 now describes it. The meeting service is not deployed yet | Debasmith | Done |
+| 3 | Closed: the storage service deploys through deploy-storage.yml (#123), and section 4 now describes it. The meeting service deploys through deploy-product.yml: staging since December 2 and production since December 4 (4.2) | Debasmith | Done |
 | 4 | Does OCI honour a conditional PutObject (If-None-Match: *)? It would close the create race (2.2) | Debasmith | Milestone 2 |
 | 5 | Should replay re-check that the issue and event still exist? | Team | Milestone 2 |
 | 6 | Closed (6.2 T5-2): the Calendar call had no timeout; we set socket.setdefaulttimeout(30) at startup (2.2) | Darsh, with Team 5 | Done |
 | 7 | Closed (6.2 T5-3): the package never writes the token file, so the mount is read-only (4.4) | Faizal, with Team 5 | Done |
 | 8 | Do Team 5's Google client libraries install and run on linux/arm64 with Python 3.14? Team 5 reports pure-Python dependencies but has not run them on arm64 (6.2 T5-4); the first smoke check confirms it | Debasmith | First image build |
 | 9 | How graders open the dashboard without the admin login | Debasmith | Before Milestone 2 |
-| 10 | Closed for the storage service: every push to dev deploys ds-dev and every push to main deploys ds (#123). Proposed for the meeting service: the same rule, dev to staging and main to demo (4.2) | Debasmith and Faizal | Before the first meeting-service deploy |
+| 10 | Closed: every push to dev deploys ds-dev and every push to main deploys ds (#123). The meeting service follows the same rule: dev deploys staging and main deploys production (Observed: first production deploy on December 4, release v0.3.0, 4.2) | Debasmith and Faizal | Done |
 | 11 | Which second calendar-contract v0.1.0 implementation (Team 2 or Team 7) we install for the swap check, its tag, its Python requirement and its test-account setup | Faizal, with that team | Before deploy |
 
 # 8. Agent service (Milestone 2)
@@ -1080,6 +1080,15 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 - A job that needs an answer ends; the user continues in the chat, not in the background.
 - A job read grant is valid for up to the 120-second lease of each attempt; the HMAC key is one shared secret for the api and agent containers.
 - Google Calendar connections in testing mode expire after 7 days (brief, assumption 7). A job that finds the connection expired fails with the reconnect message.
+
+# Revision notes, 2026-12-09, production
+
+Recorded that the meeting service is live in production since release v0.3.0 (#273; commit dc6e18f, PR #181, [Deploy product run 47441048600](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600)):
+
+- Header, the Milestone 1 status table and section 4's status: production is deployed (Observed), no longer planned for the first release merge. It now serves commit f4cd772 (PR #193), deployed on December 5.
+- 4.2: the first two production deploys and their smoke checks added to the evidence.
+- 4.4, Where values live: production's PORTAINER_STACK_ID and PRODUCT_API_KEY are in the product-main environment; staging's are still repository secrets.
+- Open questions 3 and 10: closed for the meeting service.
 
 # Revision notes, 2026-12-07
 

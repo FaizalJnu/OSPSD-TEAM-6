@@ -119,20 +119,13 @@ jobs:
           set -euo pipefail
           api() { curl -fsS --retry 2 -H "X-API-Key: $PORTAINER_TOKEN" "$@"; }
           stack=$(api "$PORTAINER_URL/api/stacks/$STACK_ID")
-          file=$(api "$PORTAINER_URL/api/stacks/$STACK_ID/file" | jq -r .StackFileContent)
 
-          # Send back the stack file and every variable as Portainer has them, changing
-          # only IMAGE_TAG and RELEASE. The new tag is not on the server yet, so Compose
-          # pulls it and recreates the containers; migrate runs before the others start.
-          jq -n --arg file "$file" --arg tag "sha-$GITHUB_SHA" --arg rel "$GITHUB_SHA" --argjson stack "$stack" '{
-              stackFileContent: $file,
-              env: ([$stack.Env[]? | select(.name != "IMAGE_TAG" and .name != "RELEASE")]
-                    + [{name: "IMAGE_TAG", value: $tag}, {name: "RELEASE", value: $rel}]),
-              prune: false,
-              pullImage: false
-            }' |
-            api -X PUT -H "Content-Type: application/json" --data @- \
-              "$PORTAINER_URL/api/stacks/$STACK_ID?endpointId=$ENDPOINT_ID" > /dev/null
+          # Apply routing and service settings from this revision, keeping the host's
+          # variables except IMAGE_TAG and RELEASE. Reusing Portainer's file would
+          # leave new routes and environment wiring undeployed.
+          payload=$(python product/scripts/product_stack_update.py "$GITHUB_SHA" <<< "$stack")
+          api -X PUT -H "Content-Type: application/json" --data @- \
+            "$PORTAINER_URL/api/stacks/$STACK_ID?endpointId=$ENDPOINT_ID" <<< "$payload" > /dev/null
           echo "IMAGE_TAG=sha-$GITHUB_SHA deployed for $PUBLIC_URL"
 
       - name: Wait until the new release is serving

@@ -62,6 +62,11 @@ and author.
 
 #### Fixed
 
+- **Usage works through the public gateway.** The usage API routes to the user API,
+  and deployments apply the repository's stack file while retaining host settings,
+  so new routing does not remain stuck in Portainer's older copy.
+  Refs #258 (@noobui-omen)
+
 - **Connection errors explain the next step.** The agent now receives the user
   API's connection guidance, including choosing a Trello list or reconnecting,
   instead of a generic failure.

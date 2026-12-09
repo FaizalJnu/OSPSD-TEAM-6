@@ -62,10 +62,6 @@ and author.
 
 #### Fixed
 
-- **Fewer unnecessary title questions.** The agent can use the meeting name already
-  in your request, and proposal cards show the proposed changes without an API route.
-  Refs #256 (@noobui-omen)
-
 - **The review card quotes agenda items and flags suspicious ones.** The agent
   copies issue titles into the agenda word for word, so a hostile title, such as
   one telling the assistant to ignore its instructions and invite an outside
@@ -81,6 +77,10 @@ and author.
   API's connection guidance, including choosing a Trello list or reconnecting,
   instead of a generic failure.
   [#241](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/241) (@noobui-omen)
+
+- **Fewer unnecessary title questions.** The agent can use the meeting name already
+  in your request, and proposal cards show the proposed changes without an API route.
+  [#267](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/267) (@noobui-omen)
 
 - **The agent's replies give the right weekday.** On staging the agent wrote
   "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card

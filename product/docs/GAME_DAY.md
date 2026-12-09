@@ -103,3 +103,71 @@ The responder was never blocked for 15 minutes.
 - The sandbox is still on `7ee87c5ee55b0962a9201ed73f2bf718399c79a0` after the drill.
 - The `/health/providers` check after the rollback was not run. It needs the
   sandbox stack's `PRODUCT_API_KEY`.
+
+## Database restore drill (Dec 9, 2026)
+
+Run by Debasmith on the sandbox stack (`meeting-prep-sandbox`, commit 7ee87c5) and the Neon branch `sandbox`, a copy of staging. Staging and production were not touched.
+
+Goal: get the database back to a point in time after data loss, and show the app runs on the restored data.
+
+| Time (ET) | Step | Result |
+|---|---|---|
+| 9:44 | `curl /health` on dsm-sandbox | ok, commit 7ee87c5 |
+| 9:45 | Row counts on `sandbox` (restore point T) | see counts below |
+| 9:55 | Incident: `DELETE FROM messages;` | messages 68 to 0, other tables unchanged |
+| 9:59 | Tried Backup & Restore > Restore from history | Preview at 9:45 showed production's data, so we did not restore (finding 3) |
+| 10:03 | Removed the expiry on `sandbox` | Create child branch was greyed out until then (finding 4) |
+| 10:05 | Created branch `restore-20261209` from `sandbox` at 9:45 | counts match T |
+| about 10:07 | Sandbox stack `DATABASE_URL` set to the restore branch, stack updated | migrate exited 0, containers healthy |
+| 10:11 | `curl /health` | ok, app running on restored data |
+
+| Table | Before (9:45) | After incident (9:56) | Restored branch |
+|---|---|---|---|
+| users | 10 | 10 | 10 |
+| conversations | 10 | 10 | 10 |
+| messages | 68 | 0 | 68 |
+| proposals | 6 | 6 | 6 |
+| approvals | 3 | 3 | 3 |
+| outcomes | 3 | 3 | 3 |
+| agent_runs | 21 | 21 | 21 |
+
+Results:
+
+- Every table matched the 9:45 snapshot after the restore.
+- Recovery point: anything written between the restore point and the incident is lost. The drill used 9:45 so the counts could be checked against a known snapshot. In a real incident, pick the last minute before the damage (9:54 here).
+- Recovery time: the app was back on restored data about 12 minutes after the delete. Most of that went to the two Neon traps in findings 3 and 4. With those known, the restore itself takes about 5 minutes.
+- Neon keeps 6 hours of history on our plan. Older damage can't be undone this way.
+
+### How to restore (runbook)
+
+1. Find the time just before the damage (app logs, or the Neon SQL Editor history).
+2. Neon > Branches > the damaged branch > ⋮ > Create child branch. If it is greyed out, remove the branch's expiry first (⋮ > Update expiration).
+3. Choose "Branch data and schema from a past point in time" and set the time. The picker uses America/New_York. Set Auto-delete to Never.
+4. On the new branch, run the row count query below and compare with what you expect.
+5. Copy the new branch's pooled connection string, set it as `DATABASE_URL` in the Portainer stack, and Update the stack. Check that migrate exited 0 and `/health` is ok.
+6. Always use Preview data before Backup & Restore > Restore from history. On our child branches (staging, sandbox) it restores from production's history, not the branch's own.
+
+```sql
+SELECT 'users' AS table_name, count(*) AS rows FROM users
+UNION ALL SELECT 'conversations', count(*) FROM conversations
+UNION ALL SELECT 'messages', count(*) FROM messages
+UNION ALL SELECT 'proposals', count(*) FROM proposals
+UNION ALL SELECT 'approvals', count(*) FROM approvals
+UNION ALL SELECT 'outcomes', count(*) FROM outcomes
+UNION ALL SELECT 'agent_runs', count(*) FROM agent_runs;
+```
+
+## Findings
+
+1. **App rollback fails across a migration.** Rolling back to v0.3.0 (dc6e18f) failed: its migrate container can't find revision 0007 (`agent_jobs`, added in #209) and exits 1. A rollback only works to a release that already knows the current database schema. Follow-up: add this rule to RUNBOOK.md, and roll forward with a fix when the schema has moved. Owner: Debasmith.
+2. **Portainer stack files drift from the repo.** The deploy workflow reuses the stack file stored in Portainer and only changes `IMAGE_TAG` and `RELEASE`. When `JOB_GRANT_KEY` was added to `deploy/product-stack.yml`, staging and production never got it, and the key was empty at runtime. Fixed by hand by pasting the repo's stack file into both stacks. Follow-up: make the deploy send `deploy/product-stack.yml` from the repo. Owner: Debasmith.
+3. **Neon's Restore from history on a child branch uses production's history.** The preview at 9:45 showed 1 user and empty tables, which is production's data. Restoring would have overwritten sandbox with the wrong copy. The read-only preview caught it. Follow-up: runbook step 6 above. Owner: Debasmith (done in this doc).
+4. **A Neon branch with an expiry can't have child branches.** Point-in-time branching from `sandbox` was blocked until its expiry was removed. Follow-up: runbook step 2 above. Owner: Debasmith (done in this doc).
+
+## Teardown (Dec 9, after the drill)
+
+- Portainer: deleted the `meeting-prep-sandbox` stack.
+- Neon: deleted the branches `restore-20261209` and `sandbox`.
+- Cloudflare: deleted the `dsm-sandbox` DNS record.
+- nyc: removed `/opt/meeting-prep/sandbox`.
+- Portainer: set the `proxy` network's access back to Administrators.

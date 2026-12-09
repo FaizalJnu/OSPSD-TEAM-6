@@ -145,6 +145,15 @@ and author.
   chat page, the reopened chat and the Jobs page, and check that your own
   messages and job requests appear exactly as typed. [#229] (@Vikram739)
 
+#### Security
+
+- **Prepare by hand is removed.** It prepared every meeting with the team's own
+  Trello, Calendar and storage instead of your connections, and it did not ask you
+  to sign in, so a card could land on the team's board instead of yours. Meetings
+  are now prepared only through the agent, after you approve, with your own
+  accounts. Reported privately by another team in launch feedback.
+  [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) (@FaizalJnu)
+
 ### Documentation
 
 - This changelog, and a README that starts with how to use Meeting Prep. The

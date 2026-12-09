@@ -1083,7 +1083,7 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 
 # Revision notes, 2026-12-09
 
-Removed the interface's form by hand, after another team's tester reported privately that its card landed on our review board instead of their own:
+Removed the interface's form by hand ([PR #259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)), after another team's tester reported privately that its card landed on our review board instead of their own:
 
 - The form sent every meeting to the Milestone 1 service with the web server's PRODUCT_API_KEY and never asked for sign-in. So anyone could create a card, and try to create an event and agenda, with the team's own Trello, Calendar and storage. That broke the brief's rule of no fallback to a shared account, and the privacy page's promise that cards and events are created in your own accounts.
 - Section 9: the interface no longer lists the form or calls the Milestone 1 service, and holds no key. A boundary test fails if any interface module reads PRODUCT_API_KEY, and a page test checks that /prepare and POST /runs no longer exist, signed in or not. The diagram shows the deploy smoke check as the Milestone 1 service's only caller.

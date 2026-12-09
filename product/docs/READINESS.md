@@ -6,16 +6,38 @@ This record combines the repository evidence with Debasmith's supplied B4 and B8
 Observed by an owner means that owner performed the check. Reported means supplied in
 the team handoff. Planned and Estimate identify work and targets awaiting validation.
 
-**Team launch decision is pending. The current recommendation is not ready for
-outside-user data.** The [postmortem](POSTMORTEM.md) records confirmed access through
-the public storage service and reported containment on December 8. The storage
-deployment workflow is verified disabled on GitHub; a separate private bucket and
-live access checks remain pending before more outside-user data. A one-account
-staging write journey is now recorded; context
-reading and live security checks remain open. External feedback now reports a
-completed staging workflow; the return visit and disconnect remain unrecorded. Production
-deployment and its smoke check passed on December 4. The team's actual launch
-decision has not been supplied.
+**Team launch decision, December 9: ready with restrictions.** Faizal recorded it for
+the team. It applies to release v0.4.0 ([#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249))
+on production. Production serves f4cd772 today, which still has the removed form, so
+restriction 5 holds until v0.4.0 is deployed there. The audience stays at launch week's
+users while the restrictions below are open. Each has an owner and the condition that
+lifts it.
+
+| # | Restriction | Why | Lifted when | Owner |
+| --- | --- | --- | --- | --- |
+| 1 | Launch-week users only: the team, the other teams in the course and the course staff | The Google app is unverified: users see Google's warning, and Calendar is capped at 100 users. Storage separation (restriction 4) is unverified | Restrictions 4 and 5 are lifted. Request Google verification before more than 100 users need Calendar | Faizal |
+| 2 | Every provider write waits for the user's approval on the page | Planted issue text can still reach an agenda proposal ([EVALUATION.md](EVALUATION.md)); #262 kept approval for every write | Not planned. A measured mitigation with a legitimate control would reopen the question | Vikram |
+| 3 | About one agent run per minute and 30 full-budget runs a day, across all users. Beyond that, users get a busy refusal | One Groq free-tier account ([capacity estimate](#capacity-estimate)); #247 records a run over its reservation | #247's cap is verified and a larger provider allowance is confirmed | Vikram |
+| 4 | The public storage service and its deploy workflow stay off, and the audience does not widen, until product storage has its own bucket | The [postmortem](POSTMORTEM.md): the public storage service served the bucket that holds users' agendas and run records | Grading storage gets its own empty bucket, product storage is separate, and both the public and signed-in paths are checked | Debasmith |
+| 5 | Production runs v0.4.0, and `/prepare` and `POST /runs` return 404 there, signed in and signed out | Production still serves the removed form, which writes with the team's accounts ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)) | Both 404 checks pass on production after the v0.4.0 deploy | Darsh |
+
+Who acts, and when:
+
+| Action | When | Owner |
+| --- | --- | --- |
+| Widen the audience | Restrictions 4 and 5 are lifted | Faizal |
+| Pause new runs and writes with the [kill switch](RUNBOOK.md#kill-switch); there is no separate sign-up switch | Any cross-account access, a provider write the user did not approve, or duplicate provider records | On call: Debasmith, with Vikram as backup |
+| Roll back the release ([runbook](RUNBOOK.md#rollback)) | The deploy smoke check fails, or a release breaks sign-in or the core scenario | Debasmith |
+
+The evidence behind the decision: the [postmortem](POSTMORTEM.md) records confirmed
+access through the public storage service and reported containment on December 8. The
+storage deployment workflow is verified disabled on GitHub; a separate private bucket
+and live access checks remain pending. A one-account staging write journey is
+recorded; context reading and live security checks remain open. External feedback
+reports a completed staging workflow; the return visit and disconnect remain
+unrecorded. Production serves f4cd772 ([#193](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/193)),
+deployed December 5 with a passing smoke check; the v0.3.0 release (dc6e18f) first
+reached production on December 4.
 
 **December 9 update:** [#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)
 records an additional shared-account write path: the manual form used the team's
@@ -35,7 +57,7 @@ on it until the board owner deletes them.
 | Staging | https://dsm-staging.packapunch.xyz. The browser report records health ok and revision b5fb3bf276b016558034349f52202e947b7a2b7c. Public /health reaches m1 and does not independently identify every container. [Staging evidence](STAGING_CHECK.md) |
 | Release deployment evidence | The main deployment at full SHA dc6e18f1d3a402987c440c57600c53f7671a7068 passed on December 4, including the serving-revision wait and real-provider smoke check. [Production deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
 | Subsequent staging update | #231 merged to dev at 560733306bd10f4c2cf6b49ba43a2166551c4dc6. Its deployment job's serving-revision wait and real-provider smoke passed. This does not replace the live browser or two-account checks. [Deployment evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47895357391) |
-| Production | https://dsm.packapunch.xyz. Deployed from main at dc6e18f1d3a402987c440c57600c53f7671a7068 with a successful smoke check. Debasmith reports /health returns 200 with dc6e18f; his December 3 update also confirmed five healthy containers and working Google sign-in. [Evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
+| Production | https://dsm.packapunch.xyz. Serves main at f4cd772c16a772c83db624c53a3f8ff7fab763ab ([#193](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/193), documentation changes after v0.3.0), deployed December 5; its serving-revision wait and real-provider smoke check passed. On December 9, /health returned 200 with that commit. The v0.3.0 release merge, dc6e18f, was production's first deploy, on December 4. Debasmith's December 3 update also confirmed five healthy containers and working Google sign-in. [Evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47589428849) |
 | Release preparation | [PR #181](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181) is merged and [v0.3.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.3.0) is published. Debasmith confirmed meeting-prep-prod and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY in his December 3 update; the setup risk was resolved December 2. [Release record #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) |
 | Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Sandbox recovery, image rollback and the owner's December 9 database restore drill are recorded in [GAME_DAY.md](GAME_DAY.md), including merged [#265](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/265). Authenticated provider verification after rollback remains unrecorded. |
 
@@ -285,12 +307,12 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Risk | Impact | Mitigation or next decision | Owner | Due |
 | --- | --- | --- | --- | --- |
 | Storage exposure contained as reported; durable separation unverified | Re-enabling public storage against the shared bucket would restore the bypass | Keep public storage and its workflow off. Give any grading storage service its own empty bucket, separate product storage, and verify both public and signed-in paths. [Postmortem](POSTMORTEM.md) | Debasmith, Faizal, Darsh | Before more outside-user data |
-| Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and measure a mitigation with a legitimate control. | Vikram | Launch decision |
+| Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and measure a mitigation with a legitimate control. | Vikram | Launch restriction 2 holds until a mitigation is measured |
 | Alert, dashboard and restore evidence missing; rollback provider check incomplete | Operating evidence remains partial | Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md). Complete the authenticated provider check and remaining operational checks. | Debasmith, Vikram | Team decision |
 | Launch-week sample is small; scenario-2 and closing-state results are unmeasured | The measured usage does not establish sustained outside-team adoption | The [traction report](TRACTION.md) records the owner-supplied team/TA-excluded staging results: 2 active accounts, 5 requests, 1/2 completed conversations and a 6:33 median across 1 approval. Filtered production counts are zero. All-account data is separate, and the outcome-cutoff limit remains explicit. | Darsh, Vikram | Milestone 3 |
 | Agent run can exceed its planned token reservation | A run can spend more than the admission budget reserved | #247 tracks the measured 6,677-token run. Verify the loop fix and rerun its control before relying on a strict 6,000-token cap. | Vikram | Before final capacity claim |
 | Google app published but not verified | Any Google account can sign in. Google shows "Google hasn't verified this app" at sign-in and Calendar consent, and caps the app at 100 users of the Calendar scope until verification. Refresh tokens no longer expire after 7 days, but a grant made while the app was in Testing mode may still expire | Confirmed published by Faizal in the Google Cloud console on December 3. The getting-started page explains the warning. Users who connected Calendar before publishing reconnect once. Verification is not requested: launch week's users, two other teams and the course staff, are well under 100 (Estimate). | Faizal | Published December 3; revisit verification if more than 100 users need Calendar |
-| Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
+| Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Accepted for the launch-week audience; revisit before widening it |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
 | Production still serves the removed form; its cards remain on the team's review board | Until the release, anyone, signed in or not, can still create cards with the team's Trello account on production. The 8 cards hold the titles people typed into the form. | Release [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) and check that `/prepare` and `POST /runs` return 404 on production, signed in and signed out. The board owner deletes the 8 cards and records the result. | Darsh (release), Faizal (cards) | Release |
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
@@ -309,7 +331,7 @@ The final Milestone 3 release is tracked in
 [#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249), with proposed version
 v0.4.0. The version and final scope are confirmed when the release is prepared.
 
-- [ ] The team records ready, ready with restrictions, or not ready, with owners for each limitation.
+- [x] The team records ready, ready with restrictions, or not ready, with owners for each limitation: ready with restrictions, December 9, at the top of this record.
 - [ ] Bucket isolation mitigation and the two-account check pass.
 - [ ] Production returns 404 for `/prepare` and `POST /runs`, signed in and signed out, and the form's cards are deleted from the team's review board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)).
 - [ ] Complete browser scenario and outside-user signup and return visit have evidence.
@@ -320,5 +342,4 @@ v0.4.0. The version and final scope are confirmed when the release is prepared.
 - [ ] Brightspace submission includes the release URL and full SHA.
 - [ ] Milestone 3 links [traction](TRACTION.md), [retrospective](RETROSPECTIVE.md), [postmortem](POSTMORTEM.md), cross-team feedback and the team's final decision.
 
-The team launch decision, remaining verification and submission evidence are
-awaiting their owners.
+The remaining verification and submission evidence are awaiting their owners.

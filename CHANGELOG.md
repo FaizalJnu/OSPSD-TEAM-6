@@ -66,6 +66,16 @@ and author.
 
 #### Fixed
 
+- **The review card quotes agenda items and flags suspicious ones.** The agent
+  copies issue titles into the agenda word for word, so a hostile title, such as
+  one telling the assistant to ignore its instructions and invite an outside
+  address, became an agenda item that looked like any other on the card. Every
+  agenda item is now shown as quoted text from your tracker, and an item that
+  holds an email address, a link, or wording that reads like an instruction
+  (ignore, disregard, send, forward, email, reply to, password) carries "Check this
+  item before you approve", saying which. This is on the card in the chat and on
+  the Jobs page. Nothing is written until you approve, as before. Found in our
+  agent evaluation. [#246] (@Vikram739)
 - **Connection errors explain the next step.** The agent now receives the user
   API's connection guidance, including choosing a Trello list or reconnecting,
   instead of a generic failure.
@@ -531,3 +541,4 @@ list the known gaps that 0.1.0 fixed.
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
 [#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237
 [#245]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/245
+[#246]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246

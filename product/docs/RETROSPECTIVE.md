@@ -1,7 +1,7 @@
 # Meeting Prep retrospective
 
 Editor: Darsh Shani. Updated December 9, 2026. Draft for Milestone 3.
-Other owners' personal reflections and the team's release decision remain open.
+The team's release decision remains open.
 
 ## What we delivered
 
@@ -144,12 +144,60 @@ Supplied December 9:
 - **Next time:** have someone outside the team use staging a week earlier, and
   release each fix to production promptly so production does not lag dev.
 
+## Faizal's reflection
+
+Supplied December 9:
+
+- **Shipped:** the product scope, the plan of work and reviews of the team's pull
+  requests. The design document in the repository (#139), stored provider
+  connections and per-user Trello (#136), and the privacy policy for the Google
+  sign-in app (#184), which is now published (#272). The fixes for launch feedback
+  #215, #217 and #219 (#224, #230, #231), and the removal of Prepare by hand
+  (#259). Leon Liu's discovery conversation (#253), five feedback issues for Team 2
+  ([#123](https://github.com/Airbus-A330/OSPSD-Team-2/issues/123) to
+  [#127](https://github.com/Airbus-A330/OSPSD-Team-2/issues/127)) and the request
+  for card details in [Team 4 #187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187).
+- **Went wrong:** when I stopped maintaining Milestone 1's fixed demo on December 2,
+  I left its form in the interface. It kept the team's accounts reachable without
+  sign-in until Team 1 found it on December 9
+  ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)). The product kept
+  using the class storage service's bucket on my cloud account, and the move to a
+  private bucket is still not done ([postmortem](POSTMORTEM.md)). When I reassigned
+  work on November 30, deployment, operations and telemetry stayed with Debasmith
+  alone, so the restore drill only happened on December 9.
+- **Next time:** when retiring a feature, remove its pages, routes and credentials
+  in the same change, and list every public route with its sign-in rule before
+  launch. Keep user data out of shared or public storage from the first deploy.
+  Give deployment and operations a second owner from the start.
+
+## Debasmith's reflection
+
+Recorded December 9 by Faizal from Debasmith's merged work and his
+[postmortem](POSTMORTEM.md).
+
+- **Shipped:** deployment and infrastructure for both projects: automatic
+  storage-service deploys (#123), the product deploy to production and staging with
+  a smoke check and a manual deploy button (#155, #156, #157), the
+  [runbook](RUNBOOK.md) (#187), a sandbox stack with run cleanup (#201), and the
+  usage queries behind the [traction report](TRACTION.md) (#197, #243). As on-call
+  primary he managed the hosts and stacks through launch week, ran the
+  [game day](GAME_DAY.md) and the database restore drill (#265), and set up
+  telemetry that reports to the team's Discord.
+- **Went wrong (from his postmortem):** the product reused the public storage
+  service's bucket, so saved agendas could be listed and downloaded without sign-in
+  between December 1 and December 8. Stopping the containers did not hold, because
+  the storage deploy workflow started them again, and logs lasted only as long as
+  each container.
+- **Next time (from the postmortem's follow-ups):** give the product its own private
+  bucket and check it from outside the product; when a container is stopped on
+  purpose, also stop whatever deploys it; keep logs beyond a container's lifetime.
+
 ## Inputs still needed
 
 | Owner | Remaining contribution |
 | --- | --- |
-| Faizal | Team launch decision and release scope; he will add his own reflection directly to this PR |
-| Debasmith | Remaining isolation and operations evidence, and reflection on deployment/containment |
+| Faizal | Team launch decision and release scope; his reflection is recorded above |
+| Debasmith | Remaining isolation and operations evidence and a link to the Discord telemetry; his reflection is recorded above |
 | Vikram | Token-cap follow-up #247 and demo evidence; his reflection is recorded above and #245 is remeasured through #262 |
 | Prateek | Usage-page #238 staging comparison and remaining interface evidence; his reflection is recorded above |
 

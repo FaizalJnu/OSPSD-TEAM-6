@@ -122,8 +122,9 @@ then. It changes nothing, so no approval is needed.
 Measured during launch week (Dec 2 to 6) from the agent's run records and the
 execution outcomes the service stores.
 
-The [traction report](TRACTION.md) records the preliminary staging results and
-the evidence still needed for the final launch-week comparison.
+The [traction report](TRACTION.md) records the dated staging cohort results and
+the remaining measurement limits. The [retrospective](RETROSPECTIVE.md) connects
+those results with the changes, incident and release follow-ups.
 
 | Scenario | Outcome we measure | Target |
 |---|---|---|
@@ -222,10 +223,21 @@ Each issue names an owner, the scenario it supports, and how we
 check it is done. Scenario 1 is built first, end to end, and is never cut. If time runs
 short, scenario 2 is cut first.
 
+The tracker is our public [project board](https://github.com/users/FaizalJnu/projects/1),
+which opens without a GitHub account. Its milestones match the course deadlines:
+[Milestone 2](https://github.com/FaizalJnu/OSPSD-TEAM-6/milestone/1), due December 2,
+and [Milestone 3](https://github.com/FaizalJnu/OSPSD-TEAM-6/milestone/2), due December 9.
+
 ## Links
 
 * Design document: [DESIGN.md](DESIGN.md)
 * Getting started: [interface/GETTING_STARTED.md](../../interface/GETTING_STARTED.md)
+* Launch post, December 3, in the course Slack, pointing testers to staging:
+  [announcement](https://nyu-cwf8604.slack.com/archives/C0C13TUUZJ5/p1796303391246719)
+* Project board: [OSPSD Meeting Prep App](https://github.com/users/FaizalJnu/projects/1)
 * Discovery notes: [DISCOVERY.md](DISCOVERY.md)
 * Launch readiness record: [READINESS.md](READINESS.md)
+* Traction report: [TRACTION.md](TRACTION.md)
+* Retrospective: [RETROSPECTIVE.md](RETROSPECTIVE.md)
+* Storage incident postmortem: [POSTMORTEM.md](POSTMORTEM.md)
 * Agent tools and their contracts: [agent.md](agent.md)

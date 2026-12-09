@@ -481,6 +481,7 @@ def test_markup_in_a_job_request_is_escaped(client, fake_agent):
         ("/jobs/j-1", "/jobs"),
         ("/prepare", "/prepare"),
         ("/connections", "/connections"),
+        ("/usage", "/usage"),
     ],
 )
 def test_the_menu_highlights_the_current_page(client, path, current):
@@ -493,6 +494,7 @@ def test_the_menu_highlights_the_current_page(client, path, current):
         "/jobs",
         "/prepare",
         "/connections",
+        "/usage",
     ]
     assert re.findall(r'<a href="([^"]+)" class="cur" aria-current="page">', menu) == [current]
 

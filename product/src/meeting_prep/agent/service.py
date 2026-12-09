@@ -409,7 +409,13 @@ class AgentService:
         messages = [*first.messages, Message("system", CORRECTION)]
         remaining = Limits(steps_left, seconds_left, tokens_left)
         second = await run(
-            messages, self.model, registry, remaining, cancel=cancel, clock=self.clock
+            messages,
+            self.model,
+            registry,
+            remaining,
+            cancel=cancel,
+            clock=self.clock,
+            counted=first.counted,
         )
         merged = dataclasses.replace(
             second,
@@ -421,6 +427,7 @@ class AgentService:
             duration_seconds=first.duration_seconds + second.duration_seconds,
             rate_limit=second.rate_limit or first.rate_limit,
             messages=first.messages[:-1] + second.messages[len(messages) :],
+            counted=None,  # the second run's count includes the correction, left out here
         )
         if self._needs_correction(user, conversation_id, merged, repeated):
             return dataclasses.replace(merged, final_text=COULD_NOT_PREPARE)

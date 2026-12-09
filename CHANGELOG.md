@@ -168,6 +168,15 @@ and author.
   Tests now pin the proposal reply from staging, without any asterisks, on the
   chat page, the reopened chat and the Jobs page, and check that your own
   messages and job requests appear exactly as typed. [#229] (@Vikram739)
+- **An agent run counts its prompts against its 6,000-token cap.** One background
+  run in the evaluation spent 6,677: the agent limited each model call's reply to
+  what was left of the run's tokens, but not the prompt sent with it. Before every
+  model call the agent now estimates that prompt, on the high side, and gives the
+  reply only what the estimate leaves. When the estimated prompt alone would not
+  fit, the run stops as having used its whole token budget, and is saved as before.
+  The estimate is not a guarantee: if Groq counts a prompt higher, a run can still
+  pass the cap by that difference, and then makes no further model call. [#247]
+  (@Vikram739)
 
 ### Documentation
 
@@ -564,4 +573,5 @@ list the known gaps that 0.1.0 fixed.
 [#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237
 [#245]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/245
 [#246]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246
+[#247]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247
 [#269]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/269

@@ -79,6 +79,32 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
 ## Limits, prompt and records
 
 * Default limits: `max_steps` 8, `max_seconds` 60, `max_total_tokens` 6,000.
+  `max_total_tokens` counts every call's prompt as well as its reply (#247). Before
+  each model call the loop estimates the prompt on the high side and sets the call's
+  `max_tokens` to what the prompt leaves of the run's tokens. The run's first prompt
+  is estimated whole: 2 bytes of UTF-8 per token, plus 16 tokens a message and a
+  tool, plus 128 for the request. Each later prompt starts from Groq's own count of
+  the previous call (its prompt and completion tokens, plus 16) and adds the same
+  estimate for the messages added since. When the prompt alone would leave no
+  output token, the run stops with `token_limit` before the call and is saved as
+  usual. The one correction inside a run (#212) continues from the run's count, so
+  the same accounting covers it. Before #247 a call could get the whole remaining
+  budget for its reply, so its prompt could pass the cap (6,677 tokens in one #207
+  run).
+* **What the cap guarantees.** A run stays within `max_total_tokens` whenever Groq
+  counts each prompt at or under the loop's estimate and each reply within
+  `max_tokens`. The estimate is a heuristic, not an upper bound: Groq renders the
+  prompt with its own chat template and preamble, which we cannot count before the
+  call, and its SDK has no call that counts a prompt. The bound we could prove, one
+  token per UTF-8 byte of our own text, still leaves out that template, and is
+  already about 4,700 for a scenario-1 first prompt measured at 1,103 tokens; with
+  some chat history it passes 6,000 and every run would be refused. So if Groq counts
+  a prompt higher than the estimate, the run can pass the cap by at most that
+  difference, on the call that passes it. The loop then makes no further model call,
+  and the run record keeps Groq's own counts. Tests pin this
+  (`test_agent_loop.py`, "When the provider counts more prompt"). Later prompts start
+  from Groq's own count, so only the first prompt and the messages added since the
+  last call are estimated.
 * The system prompt is versioned in `src/meeting_prep/agent/prompts/` (now `system_v4.md`: `system_v3` plus proposing as soon as the title, start and agenda are known, without first asking whether to propose, submit or create the meeting, and pointing to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). `system_v3` is `system_v2` plus the 1-hour default when no end time is given, and no approval request for a meeting that already exists). The evaluation still runs the versions it names.
 * A reply is replaced only when a sentence asks the user to approve or confirm a proposal and no pending proposal exists. A sentence asks when it has an approve or confirm verb followed by what it applies to, such as it, this or the proposal (#210), or when it asks leave to act on the proposal: "shall I", "should I", "would you like me to" or "want me to" followed by submit, proceed or go ahead, or by create or book and what it applies to ("Would you like me to submit this proposal?", #215). A sentence about a proposal still to come (once, after, when, if, I'll) never asks; "let me know if" does not count as one. Questions such as "Could you confirm the end time?" or "Should I create a separate card for each issue?" reach the user unchanged.
 * When the run proposed the pending proposal, a sentence that asks leave to act, or an approve or confirm question ending in "?", is replaced with "Use the Approve or Reject buttons on the review card; nothing changes until you approve.", once per reply. An instruction such as "Approve it to go ahead." stays. A card from an earlier turn leaves the reply unchanged: its question may be about a new change, and the buttons would approve the old card (#215).
@@ -177,7 +203,10 @@ The assumption test measured about 4,500 tokens per scenario-1 run
 | Groq's own count | `x-ratelimit-remaining-tokens` less 1,000 headroom | the last response's headers, until `x-ratelimit-reset-tokens` |
 | A Groq 429 | no runs | until its `Retry-After`, or 60 seconds |
 
-- A run starts only if its 6,000-token reservation fits every count. Otherwise the
+- A run starts only if its 6,000-token reservation fits every count. The loop
+  counts each call's prompt against `max_total_tokens` (#247), so a run passes its
+  reservation only when Groq counts a prompt above the loop's estimate, and then by
+  at most that difference (Limits, above). Otherwise the
   answer is 429 `busy`, with `Retry-After` set to the longest wait among the counts,
   and Groq is not called.
 - The 1,000 and 20,000 tokens of headroom under Groq's limits absorb what the counts

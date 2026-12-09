@@ -14,7 +14,7 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 - Dayana (Team 1, integration and contract-facing parts): reviewed, comments answered in 6.2.
 - Team 6 teammates (the move into the repository and the Milestone 2 changes): Debasmith Mandal and Vikram Markali approved PR #139 (6.3).
 
-**Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4); its live traces are still Planned.
+**Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4); its live traces are still Planned. Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
 
 **Last updated:** 2026-12-09
 
@@ -563,11 +563,13 @@ Not yet implemented beyond health checks and container logs. For launch week: an
 
 ## 4.6 Risks and limits
 
-- **Shared bucket exposure (launch restriction):** the storage service at ds.packapunch.xyz has no caller authentication and serves the same bucket, so per-user documents could be listed through it. Mitigation before outside testers: a dedicated product bucket, or authentication in front of ds. Owner: Debasmith.
+**Launch decision (December 9): ready with restrictions,** for release v0.4.0 on production. The team launches to launch week's users only (the team, the other teams in the course and the course staff). Every provider write keeps needing the user's approval, and the agent takes about one run a minute and 30 full-budget runs a day. The audience widens only when product storage has its own bucket and production runs v0.4.0, with `/prepare` and `POST /runs` returning 404 there. The readiness record ([READINESS.md](READINESS.md)) gives each restriction's owner and what lifts it, and who widens the audience, pauses writes or rolls back the release.
+
+- **Shared bucket exposure (launch restriction 4):** the storage service at ds.packapunch.xyz has no caller authentication and serves the same bucket, so per-user documents could be listed and downloaded through it. The mitigation planned here for before outside testers, a dedicated product bucket or authentication in front of ds, was not in place in time: agendas and run records were exposed from December 1 until both storage services were stopped on December 8 ([postmortem](POSTMORTEM.md)). The storage services and their deploy workflow stay off, and the audience does not widen until product storage has its own bucket. Owner: Debasmith.
 - **Spectrum's Security Shield** blocks ds.packapunch.xyz on some home connections (observed redirect to Spectrum's block page). dsm-staging.packapunch.xyz was reachable from the same connection on Dec 2. Workaround: turn off Security Shield or use mobile data.
-- **Single host:** both environments and other services share nyc. Each container restarts on failure; the host itself is a single point of failure.
+- **Single host:** both environments and other services share nyc. Each container restarts on failure; the host itself is a single point of failure. Accepted for launch week's users; revisited before the audience widens.
 - **Deploy credential:** the Portainer token in GitHub secrets can update stacks on the shared Portainer. Only pushes to dev and main use it, never pull requests.
-- **Free-tier model limit:** see the readiness record's capacity section.
+- **Free-tier model limit (launch restriction 3):** about one agent run a minute and 30 full-budget runs a day, across all users. See the readiness record's capacity section.
 
 # 5. Work plan
 
@@ -1082,6 +1084,13 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 - A job that needs an answer ends; the user continues in the chat, not in the background.
 - A job read grant is valid for up to the 120-second lease of each attempt; the HMAC key is one shared secret for the api and agent containers.
 - Google Calendar connections in testing mode expire after 7 days (brief, assumption 7). A job that finds the connection expired fails with the reconnect message.
+
+# Revision notes, 2026-12-09, launch decision
+
+Recorded the team's launch decision, ready with restrictions, for release v0.4.0 (#277):
+
+- Header: the decision, pointing to 4.6.
+- 4.6: the decision and its restrictions, with the readiness record as the place for owners and what lifts each one. The shared-bucket risk now says what happened: the planned mitigation was not in place before outside testers, and the postmortem records the exposure from December 1 to December 8. The single host is accepted for launch week's users, and the free-tier limit is stated as a launch restriction.
 
 # Revision notes, 2026-12-09, production
 

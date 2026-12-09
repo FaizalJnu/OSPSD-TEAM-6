@@ -192,6 +192,19 @@ def build_user_app(
             }
         )
 
+    @app.get("/v1/documents/agendas")
+    def agendas(
+        principal: Annotated[Principal, Depends(auth.require)],
+        offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+    ) -> JSONResponse:
+        items = proposals.saved_agendas(principal.user.id, offset=offset)
+        return _reply(
+            {
+                "agendas": [asdict(item) for item in items],
+                "next_offset": offset + 25 if len(items) == 25 else None,
+            }
+        )
+
     @app.get("/v1/documents", response_model=Document)
     def document(
         principal: Annotated[Principal, Depends(reader)],

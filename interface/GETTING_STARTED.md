@@ -112,6 +112,15 @@ you report a problem.
 If the agent asks you to approve but no **Approve** button appears, nothing is waiting
 for approval. Ask it to propose the meeting again, or select **New conversation**.
 
+### Find an agenda later
+
+Select **Agendas** in the menu to reopen agendas from meetings you completed
+through an approved proposal. The list is newest first; select **Older agendas**
+for earlier meetings. Sign in with the same account that prepared the meeting.
+You do not need the old chat or a saved link. A document removed from storage will
+still be unavailable when you open its old link. Meetings made by the
+shared-account form are not added to anyone's personal history.
+
 ## 6. If something goes wrong
 
 The page always says what happened and what to do next. The common cases:

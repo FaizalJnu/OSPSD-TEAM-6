@@ -26,6 +26,10 @@ and author.
   and the existing limits as defaults.
   [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) (@noobui-omen)
 
+- **Find saved agendas again.** The Agendas page lists your completed meeting
+  agendas, including older pages, so closing a chat no longer loses their links.
+  Refs #257 (@noobui-omen)
+
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,
   list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a

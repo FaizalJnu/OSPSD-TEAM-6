@@ -83,6 +83,10 @@ and author.
   instead of a generic failure.
   [#241](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/241) (@noobui-omen)
 
+- **Fewer unnecessary title questions.** The agent can use the meeting name already
+  in your request, and proposal cards show the proposed changes without an API route.
+  [#267](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/267) (@noobui-omen)
+
 - **The agent's replies give the right weekday.** On staging the agent wrote
   "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card
   said "Sat 12 Dec 2026": the model worked out the weekday itself. Before a reply

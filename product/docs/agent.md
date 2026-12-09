@@ -1,5 +1,10 @@
 # The agent service
 
+Prompt update, December 9: `system_v5` recognizes a meeting phrase in the request
+as its title, following #256. Earlier prompt files remain available unchanged so
+their evaluation results can be reproduced. The title behavior needs a live-model
+check; existing measurements on `system_v4` are not results for `system_v5`.
+
 The agent helps a project lead prepare a review meeting. It runs our own small loop
 (`meeting_prep.agent.loop`) over a model (`GroqModel`, or `ScriptedModel` in tests)
 and four tools. It never calls a provider: every tool goes through our API service

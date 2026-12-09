@@ -1,8 +1,7 @@
 # Meeting Prep retrospective
 
-Editor: Darsh Shani. Updated December 8, 2026. Draft for Milestone 3.
-This records the work and evidence available in the repository. The other owners'
-personal reflections and the team's final release decision are still to be added.
+Editor: Darsh Shani. Updated December 9, 2026. Draft for Milestone 3.
+Other owners' personal reflections and the team's release decision remain open.
 
 ## What we delivered
 
@@ -13,49 +12,104 @@ Subsequent dev work added background jobs, a home page and theme, clearer propos
 state, formatted replies, local agenda times and account-aware result links.
 Those changes are not described as part of the earlier production release.
 
-External feedback drove the proposal-card and result changes in
-[#224](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/224),
-[#230](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/230) and
-[#231](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/231).
-Darsh's completed review of Team 3's Course Autopilot is recorded in
-[their issue #182](https://github.com/Shreyas191/OSPSD-Team-3/issues/182).
-Its provider checks, cleanup and limits are described there; the original account
-evidence remains outside this repository.
+External feedback drove the changes in #224, #230 and #231, described below.
+Darsh's completed Course Autopilot review, including cleanup and limits, is in
+[Team 3 issue #182](https://github.com/Shreyas191/OSPSD-Team-3/issues/182).
 
 ## What the results say
 
-The [traction report](TRACTION.md) now includes the owner's team/TA-excluded
-extract: two active staging accounts, five requests, and one completed review out
-of two proposed conversations. The completion rate is 50%, below the 60% target.
-The median was 6 minutes 33 seconds across one approval, above the three-minute
-target. No filtered user completed two reviews, against a target of three users.
-Scenario-2 usage remains unmeasured. None of the three measured scenario-1 targets
-was met in this small filtered sample.
+The [traction report](TRACTION.md) records two active staging accounts and five
+requests after excluding team and TA accounts. One of two proposed conversations
+completed: 50%, below the 60% target. Time to approval was 6:33, above the
+three-minute target, with only one approval measured. No filtered user completed
+two reviews; the target was three users. All three measured scenario-1 targets
+were missed in this small sample. Scenario 2 remains unmeasured.
 
 The all-account figures remain separate: seven active accounts, 30 requests,
 7/9 completed proposed conversations and a 2:12 median across seven approvals.
 Production's filtered counts are zero. The report records the extraction times,
 private-filter attribution and the query's outcome-cutoff limitation.
 
-## What did not hold up
+## Which assumptions in our brief were right, and which were wrong?
 
-- **Storage isolation stopped at the API boundary.** Product files were reachable
-  through a separate unauthenticated storage service. Stopping the containers did
-  not persist when deployment restarted them. The [postmortem](POSTMORTEM.md),
-  merged in #244, records the exposure, incomplete log coverage, containment and
-  owned follow-ups. The private-bucket move and access check remain pending.
-- **The model budget limited ordinary use.** The shared free-tier allowance admits
-  about one full turn per minute. Configuration is added in merged #242; a larger
-  local number alone does not increase the provider quota. Evaluation also found
-  a 6,677-token run against the intended 6,000 cap, tracked in #247.
-- **A proposal can still contain unwanted source text.** The planted-issue finding
-  remains tracked in #246. The current-prompt remeasurement and approval decision
-  are tracked in #245. Approval remains required.
-- **Evidence arrived later than implementation.** Local tests, a deployed journey,
-  an outside-user return visit and an operating drill answer different questions.
-  The [readiness record](READINESS.md) keeps their remaining gaps visible.
+The [brief](BRIEF.md#assumptions-and-risks) listed seven assumptions. Discovery
+supported the problem of collecting scattered status, but not our choice of tools.
 
-## My contribution and changes I propose
+| Brief assumption | What the evidence supports |
+| --- | --- |
+| 1. Leads prefer approval before actions | Mixed. Shini and Shreyas wanted to check shared changes first ([discovery](DISCOVERY.md)). Dayana said, "I think we would want it done and then reviewed." Preferences do not establish adoption. |
+| 2. Users can connect their own provider accounts | Demonstrated in the tested journeys: [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) records a real card, event and agenda. Refresh, revocation and isolation need separate checks. |
+| 3. Our users already use Trello and Google Calendar | Not supported by the three merged discovery conversations, from two teams. Both teams use GitHub; Shini's team schedules in WhatsApp, and Dayana, on the same team, said it had no dedicated workspace for tasks or meeting invites. Our integrations do not fit their existing workflow. |
+| 4. Retries never create duplicates | Passes controlled tests. The #219 reviewer saw no duplicates in one completed workflow, but did not report a forced-failure replay. The remaining live resume check is still a gate in [readiness](READINESS.md). |
+| 5. Groq's free tier is enough | About one full turn per minute across users and jobs proved restrictive. #242 makes limits configurable without raising the provider quota. A run also exceeded the intended 6,000-token cap ([#247](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247)). |
+| 6. The model reads dates and times correctly | Mixed. #228 found a wrong weekday beside a correct date; #232 added a code check. The small remeasurement in [#262](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/262) found correct weekdays wherever supplied, but one of five next-review replies asked for meeting details instead of answering. |
+| 7. Users reconnect Calendar weekly | No longer the arrangement. The Google app was published on December 3 (Observed by Faizal in the Google Cloud console; recorded in [#272](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/272)), so refresh tokens issued after that no longer expire after 7 days. A grant made while the app was in testing mode can still expire, and we have no observed expired-grant/reconnect journey. Until verification, Google shows an unverified-app warning and caps the Calendar scope at 100 users. |
+
+Dayana's December 6 written reply was supplied by Prateek on December 8. None of
+these discovery replies was an observed workflow or permission to skip approval.
+
+A more serious assumption sat underneath the brief's isolation guardrail: that
+per-user prefixes were enough to keep stored files private. The signed-in API kept
+users apart, but a public storage service could read the same bucket. Stopping its
+containers did not survive redeployment. The [blameless postmortem](POSTMORTEM.md)
+records the exposure, containment and follow-ups. Incomplete logs cannot rule out
+earlier outside access. Private storage and the access checks remain pending.
+
+December 9 exposed a second boundary failure: **Prepare by hand** accepted
+signed-out submissions and used the team's provider credentials. Team 1's card
+landed on the team's board, even though the agent used the person's connections.
+[#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) removes that form. The
+removal is reviewed but still needs merging and production verification. The
+board being private does not prevent writes to the wrong account. We must check
+every entry point, including older pages, against identity and approval rules.
+
+## What did users do that we did not expect?
+
+- **They had to ask for the approval controls.** In
+  [#215](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215), the agent asked whether
+  to "submit this proposal" without showing buttons. Only an explicit request for
+  a reviewable card produced them. #230 made the next step clearer.
+- **They revised the meeting before approving.** The
+  [#217](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217) reviewer moved it from
+  3 PM to 4 PM, then inferred which proposal was current from its position. #224
+  labels the current card and removes controls from superseded ones.
+- **They opened results with another Google account selected.** The #219 reviewer
+  found the event only after switching accounts. #231 added a connected-account
+  hint, local times, board names and clearer result links. A successful provider
+  write alone had not made the result easy to find.
+- **They wanted their test data removed.** A Team 5 tester's deletion request needed
+  manual bucket access and led to the storage check in the postmortem. We had built
+  creation and approval without a deletion control in the app.
+
+We kept one approval for the card, event and agenda together. We also kept the
+Trello creation marker: removing it would break retry lookup. Meeting details in
+that description need a partner-package change, requested in
+[Team 4 #187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187).
+[#263](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/263) now quotes agenda text and
+flags suspicious items. The warning is heuristic; it does not prove all hostile
+content is detected. The brief's decision, recorded in #262, keeps approval for
+every write.
+
+## What would we change about how we planned the work?
+
+- **Check the audience first.** Discovery came after the build. Learn where people
+  keep work before choosing integrations. If the course fixes the providers,
+  recruit people who already use them.
+- **Make launch gates apply to every public environment.** The December 3 launch
+  post sent testers to staging while production was being prepared. A gate written
+  as "before outside-user launch" did not protect that change of plan. Check the
+  condition on both origins, including public storage paths and a redeploy after
+  containment. Share operations ownership and schedule restore, rollback and alert
+  evidence during the build.
+- **Collect evidence as changes land.** Open integration PRs earlier, keep their
+  bases current and record the tested revision. Distinguish local tests, live
+  journeys and failure drills in [readiness](READINESS.md).
+- **Pilot repeat use and shared capacity earlier.** The filtered sample has no
+  returning accounts. It does not tell us why one proposal was abandoned. Test a
+  second real review and overlapping users before calling the workflow convenient;
+  measure the shared budget as well as an isolated model call.
+
+## Darsh's contribution
 
 My work covered sign-in and sessions, per-user connections, security checks,
 readiness and release records. I also collected Shini's discovery answers and
@@ -63,34 +117,52 @@ completed the Team 3 product review. The connection-hint fix (#241) and budget
 configuration (#242) are tested and merged into dev; their live follow-up evidence
 is still needed.
 
-For the next release, I'd check every public path to stored data alongside the
-signed-in API. A containment change needs a redeploy check too. I'd also open
-integration PRs earlier, keep their base current, and collect deployment evidence
-as each change lands instead of assembling it at the deadline.
+## Vikram's reflection
+
+Supplied December 9:
+
+- **Shipped:** home page and dark theme (#218), cache busting (#221), game day and
+  runbook (#223), agent reply fixes (#232, #233, #234), and the background-jobs
+  evaluation (#236).
+- **Went wrong:** browsers kept old CSS after the redesign until #221. Background
+  jobs failed until `JOB_GRANT_KEY` was set. Evaluation found the token overrun
+  (#247) and planted issue titles shown as ordinary agenda items (#246).
+- **Next time:** evaluate the agent before launch and make deployment fail when a
+  required key is missing.
+
+## Prateek's reflection
+
+Supplied December 9:
+
+- **Shipped:** the web interface: sign-in, Calendar/Trello Connections with a list
+  picker, chat and approval screens, the getting-started guide, interface smoke
+  and security tests, and the Usage page for traction.
+- **Went wrong:** real users found lost chat, missing result links and approval
+  prompts without buttons. #189 addressed the interface gaps after launch week
+  had already started; the agent's proposal-card fix followed in #230.
+- **Next time:** have someone outside the team use staging a week earlier, and
+  release each fix to production promptly so production does not lag dev.
 
 ## Inputs still needed
 
 | Owner | Remaining contribution |
 | --- | --- |
-| Faizal | Team launch decision, release scope and reflection on reviews/integration |
+| Faizal | Team launch decision and release scope; he will add his own reflection directly to this PR |
 | Debasmith | Remaining isolation and operations evidence, and reflection on deployment/containment |
-| Vikram | Evaluation follow-ups #245, #246 and #247, demo story, and reflection on the agent/game day |
-| Prateek | Usage-page #238 staging comparison, remaining interface evidence, and reflection on usability changes |
+| Vikram | Token-cap follow-up #247 and demo evidence; his reflection is recorded above and #245 is remeasured through #262 |
+| Prateek | Usage-page #238 staging comparison and remaining interface evidence; his reflection is recorded above |
 
-## Milestone 3 evidence and claims
+## Evidence and release
 
-- Core product: [brief](BRIEF.md), [design](DESIGN.md), [readiness](READINESS.md),
-  [evaluation](EVALUATION.md), [load test](LOAD_TEST.md) and [game day](GAME_DAY.md).
-- Public project board: [OSPSD Meeting Prep App](https://github.com/users/FaizalJnu/projects/1), verified public on December 8.
-- Background jobs: design/evaluation evidence exists in dev; the measured limits
-  and open findings remain in EVALUATION.md.
-- Blameless postmortem: POSTMORTEM.md is merged through #244 and is the evidence
-  for that extra-credit claim in the Milestone 3 submission.
-- Usage page: #238 is merged into dev. The staging comparison against the queries
-  remains an owner follow-up; its per-day counts use UTC.
-- Automated deployment-gates extra credit: a signed-in end-to-end gate and a
-  deliberately broken release blocking promotion are not established here.
-- Final release: [#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249) tracks
-  Darsh's reviewed dev-to-main merge, production smoke,
-  version/tag and submission links after the readiness decision and required fixes.
-  The release merge uses Create a merge commit.
+See the [design](DESIGN.md), [readiness record](READINESS.md),
+[evaluation](EVALUATION.md), [load test](LOAD_TEST.md), [game day](GAME_DAY.md) and
+public [project board](https://github.com/users/FaizalJnu/projects/1).
+The [postmortem](POSTMORTEM.md), merged through
+[#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244), is explicitly claimed
+under extra credit in the [Milestone 3 submission record](MILESTONE_3.md#extra-credit-claims).
+Background-job evidence and its limits
+are in evaluation; the merged usage page still needs its live query comparison.
+A signed-in deployment gate and deliberately broken release blocking promotion
+are not established. [#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249)
+tracks the launch decision, remaining fixes and final release. The dev-to-main
+release uses Create a merge commit.

@@ -100,7 +100,8 @@ The responder was never blocked for 15 minutes.
 
 ## Follow-ups
 
-- The sandbox is still on `7ee87c5ee55b0962a9201ed73f2bf718399c79a0` after the drill.
+- The rollback drill ended on `7ee87c5ee55b0962a9201ed73f2bf718399c79a0`.
+  The sandbox was deleted after the December 9 restore drill, as recorded below.
 - The `/health/providers` check after the rollback was not run. It needs the
   sandbox stack's `PRODUCT_API_KEY`.
 
@@ -135,7 +136,11 @@ Results:
 
 - Every table matched the 9:45 snapshot after the restore.
 - Recovery point: anything written between the restore point and the incident is lost. The drill used 9:45 so the counts could be checked against a known snapshot. In a real incident, pick the last minute before the damage (9:54 here).
-- Recovery time: the app was back on restored data about 12 minutes after the delete. Most of that went to the two Neon traps in findings 3 and 4. With those known, the restore itself takes about 5 minutes.
+- Recovery time: containers were healthy at about 10:07, about 12 minutes after
+  the 9:55 delete. The recorded `/health` check at 10:11 was 16 minutes after the
+  delete. These observations do not establish a signed-in provider check. Most of
+  the delay went to the two Neon traps in findings 3 and 4; the owner's estimate
+  for a repeat with those steps known is about 5 minutes, not a second measured drill.
 - Neon keeps 6 hours of history on our plan. Older damage can't be undone this way.
 
 ### How to restore (runbook)

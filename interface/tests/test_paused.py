@@ -3,9 +3,7 @@
 from markupsafe import escape
 
 from meeting_interface.agent_client import AgentError
-from meeting_interface.api_client import ApiError
-from meeting_interface.messages import AGENT_HELP, ERROR_HELP
-from tests.conftest import FORM
+from meeting_interface.messages import AGENT_HELP
 
 PAUSED = "writes_paused"
 MESSAGE = "New requests and changes are paused by the operators."
@@ -40,11 +38,3 @@ def test_reading_an_existing_proposal_still_works_while_paused(client, fake_agen
     page = client.post("/proposals/p-1/reject").text
 
     assert "Rejected" in page
-
-
-def test_the_hand_run_page_also_says_paused(client, fake_api):
-    fake_api.next_error = ApiError(PAUSED, MESSAGE)
-
-    page = client.post("/runs", data=FORM).text
-
-    assert str(escape(ERROR_HELP[PAUSED].title)) in page

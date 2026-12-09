@@ -127,8 +127,7 @@ services:
       PUBLIC_ORIGIN: https://${PUBLIC_HOST}
       API_BASE_URL: https://${PUBLIC_HOST}
       AGENT_BASE_URL: http://dsm-${ENV_NAME}-agent:8001
-      PRODUCT_API_KEY: ${PRODUCT_API_KEY}
-    # Sign-in and Milestone 1 requests share one base URL, so they go through Traefik.
+    # Calls to the user API (sign-in, connections, documents, usage) go through Traefik.
     extra_hosts:
       - "${PUBLIC_HOST}:host-gateway"
     networks: [default, proxy]

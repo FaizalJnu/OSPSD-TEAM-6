@@ -23,7 +23,6 @@
       {{ nav_link("/", "Home", path == "/") }}
       {{ nav_link("/chat", "Ask the agent", path.startswith("/chat") or path == "/agenda") }}
       {{ nav_link("/jobs", "Jobs", path.startswith("/jobs")) }}
-      {{ nav_link("/prepare", "Prepare by hand", path == "/prepare") }}
       {{ nav_link("/connections", "Connections", path.startswith("/connections")) }}
       {{ nav_link("/usage", "Usage", path.startswith("/usage")) }}
     </nav>

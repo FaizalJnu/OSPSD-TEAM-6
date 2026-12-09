@@ -4,7 +4,7 @@ Using the product? Start with [GETTING_STARTED.md](GETTING_STARTED.md).
 
 The web interface for the meeting prep product. A person asks the agent for a
 review meeting, from the home page, the chat or the Jobs page, and approves what it
-proposes; or runs the review-meeting scenario by hand and sees each step's outcome.
+proposes. Every card, event and agenda is made with that person's own connections.
 It calls only our API and agent services. It
 never calls Trello, Google Calendar, cloud storage, another team's service, or the
 database directly. `tests/test_boundary.py` fails if any module imports one of
@@ -20,29 +20,16 @@ fonts are self-hosted (see [Look and theme](#look-and-theme)).
 cd interface
 uv sync
 
-# Without the backend: a built-in fake API answers.
+# Without the backend: built-in fakes answer.
 FAKE_API=1 uv run uvicorn --factory meeting_interface.app:app_from_env --port 8080 --reload
 
-# Against a running API service.
-PRODUCT_API_KEY=... API_BASE_URL=http://127.0.0.1:8000 uv run uvicorn --factory meeting_interface.app:app_from_env --port 8080
+# Against running API and agent services.
+API_BASE_URL=http://127.0.0.1:8000 AGENT_BASE_URL=http://127.0.0.1:8001 uv run uvicorn --factory meeting_interface.app:app_from_env --port 8080
 ```
 
 Open http://127.0.0.1:8080/dev/sign-in to sign in as `demo@example.com` and land on
 the home page (`FAKE_API=1` only). Windows has no time zone database, so add
 `--with tzdata` after `uv run` there.
-
-The form by hand is at http://127.0.0.1:8080/prepare. With `FAKE_API=1`, a word in
-the meeting title picks the outcome, so each case can be seen by hand:
-
-| Title contains | What happens |
-|---|---|
-| anything else | every step succeeds |
-| `again` | the run was already completed (replayed) |
-| `fail` | the calendar is unreachable; Try again resumes the run |
-| `unsure` | the calendar may have created the event; no Try again |
-| `busy` | another request holds the run; wait about 87 seconds |
-| `stuck` | `outcome_unknown`: a team member must check the calendar |
-| `down` | the API service cannot be reached |
 
 ## Home page
 
@@ -93,12 +80,11 @@ a word in the request picks the end:
 | Variable | Default | Meaning |
 |---|---|---|
 | `API_BASE_URL` | `http://127.0.0.1:8000` | Where the API service runs |
-| `PRODUCT_API_KEY` | none, required unless `FAKE_API=1` | The API's key, sent as a Bearer token. It stays on the server and never reaches a page |
 | `AGENT_BASE_URL` | `http://127.0.0.1:8001` | Where the agent service runs |
 | `PUBLIC_ORIGIN` | none | The origin the browser uses, the same as the API's `PUBLIC_ORIGIN`. Sign-out refuses a POST from any other origin |
 | `SESSION_COOKIE` | `__Host-meeting_session` | The API's session cookie. On a loopback HTTP origin the API names it `meeting_session` |
 | `API_TIMEOUT_SECONDS` | `180` | How long to wait for one run: it makes several provider calls in a row |
-| `FAKE_API` | unset | `1` uses the built-in fake instead of the API |
+| `FAKE_API` | unset | `1` uses built-in fakes instead of the API and agent services |
 
 ## Checks
 
@@ -110,23 +96,14 @@ CI runs the same checks in `.github/workflows/interface.yml`.
 
 ## The API it calls
 
-`POST /v1/review-meetings`, as in design §1.4. The interface displays what the
-API returns and decides nothing itself.
+The user API's `/v1/auth`, `/v1/connections`, `/v1/documents` and `/v1/usage`
+routes, always with the signed-in person's session as a Bearer token. The interface
+holds no key of its own, so it can act only as the person who is signed in.
+`tests/test_boundary.py` fails if any module reads `PRODUCT_API_KEY`, the key of the
+Milestone 1 service, which writes with the team's own accounts.
 
-* The form becomes `{"title", "start", "end", "agenda"}`. The date, times and time
-  zone become RFC 3339 times with that zone's offset on that day, and the agenda
-  is one item per non-blank line. The API checks every rule.
-* A run is `{"status", "run_id", "replayed", "steps": [{"name", "status"}], "issue",
-  "event", "agenda", "record"}`. The page says the meeting is ready only when
-  `status` is `completed`. A step status other than `ok`, `failed`, `unknown` or
-  `pending` is shown as Not sure, never as Done.
-* An error is `{"error": {"code", "message", "step", "retryable",
-  "may_have_applied"}, "run"}`. Try again appears only when `retryable` is true (or
-  for `run_in_progress`, after `Retry-After`), and sends the same form again, which
-  resumes the same run.
-
-`src/meeting_interface/models.py` and `api_client.py` are the only places to change
-if the shapes change.
+A proposal's outcome carries the review-meeting run (`models.py`). The proposal card
+links its Trello card, calendar day and agenda from it.
 
 ## The agent service it calls
 
@@ -195,11 +172,11 @@ Storage needs no connection.
 
 ```
 src/meeting_interface/
-  app.py         Security headers, the form by hand (/prepare, POST /runs), and create_app
-  api_client.py  ApiClient protocol and HttpApiClient; every failure becomes ApiError
-  models.py      What the API returns: RunResult, Run, Step, StepStatus
-  form.py        Form fields to the API body: RFC 3339 times with the zone's offset
-  messages.py    Step names, next-step text for each error code, and stop reasons
+  app.py         Security headers, cache headers, and create_app
+  api_client.py  The error codes every client uses when a service cannot be reached or misreplies
+  models.py      The run a proposal's outcome carries: Run, Step, StepStatus
+  time_zones.py  The time zones the pages offer
+  messages.py    Next-step text for each error code, job labels, and stop reasons
   home.py        Home page: greeting, connection chips, POST /ask, and Today's jobs
   static_files.py  Content hashes for static links (static_url) and their Cache-Control
   chat.py        Chat, approve and reject routes; meeting_time formatting
@@ -209,10 +186,9 @@ src/meeting_interface/
   connections_client.py, fake_connections.py   The API's /v1/connections routes, and a fake
   auth_client.py, fake_auth.py   The API's /v1/auth routes, and a fake
   agent_client.py, agent_models.py, fake_agent.py   The agent service's client, shapes and fake
-  fake_api.py    Scripted API for tests and FAKE_API=1
   config.py      Environment settings
-  templates/     base.html (header), home.html, prepare.html (form), chat.html, jobs.html,
-                 connections.html, partials/ (today, ask_result, run, exchange, proposal, ...)
+  templates/     base.html (header), home.html, chat.html, jobs.html,
+                 connections.html, partials/ (today, ask_result, exchange, proposal, ...)
   static/        app.css, theme.js, home.js, htmx.min.js (vendored), fonts/ (with licenses)
-tests/           One file per behavior: pages, form, outcomes, errors, safety, boundary, API client
+tests/           One file per behavior: pages, chat, jobs, errors, safety, boundary, ...
 ```

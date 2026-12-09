@@ -2,32 +2,6 @@
 
 import pytest
 
-from meeting_interface.api_client import ApiError
-from meeting_interface.fake_api import OK, run_with
-from tests.conftest import FORM
-
-
-def test_markup_in_ids_from_the_api_is_escaped(client, fake_api):
-    fake_api.next_error = ApiError(
-        "provider_error",
-        "x",
-        run=run_with(OK, OK, status="partial", issue_id='<img src=x onerror="alert(1)">'),
-    )
-
-    page = client.post("/runs", data=FORM).text
-
-    assert "<img src=x" not in page
-    assert "&lt;img" in page
-
-
-def test_markup_in_error_message_is_escaped(client, fake_api):
-    fake_api.next_error = ApiError("provider_error", "<b>bold</b>")
-
-    page = client.post("/runs", data=FORM).text
-
-    assert "<b>bold</b>" not in page
-    assert "&lt;b&gt;bold&lt;/b&gt;" in page
-
 
 def test_pages_send_a_content_security_policy(client):
     headers = client.get("/").headers
@@ -37,7 +11,7 @@ def test_pages_send_a_content_security_policy(client):
     assert headers["x-content-type-options"] == "nosniff"
 
 
-@pytest.mark.parametrize("path", ["/", "/prepare", "/chat", "/jobs", "/connections"])
+@pytest.mark.parametrize("path", ["/", "/chat", "/jobs", "/connections"])
 def test_pages_have_no_inline_script_or_style_the_policy_would_block(client, path):
     page = client.get(path).text
 

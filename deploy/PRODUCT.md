@@ -35,8 +35,8 @@ deployment credentials.
 | `web` | web (built from `interface/`) | every other path |
 
 The interface and the agent call the API through `https://<PUBLIC_HOST>`: the
-agent requires HTTPS, and the interface sends sign-in and Milestone 1 requests to
-one base URL. An `extra_hosts` entry maps `PUBLIC_HOST` to the Docker host, so those
+agent requires HTTPS, and the interface sends its sign-in, connections, documents
+and usage requests to one base URL. An `extra_hosts` entry maps `PUBLIC_HOST` to the Docker host, so those
 calls reach Traefik's published port 443 without leaving nyc, and the Traefik stack
 needs no changes.
 
@@ -73,7 +73,7 @@ Done once by hand. Everything after this is automatic.
 | `PUBLIC_HOST` | no | `dsm-staging.packapunch.xyz` / `dsm.packapunch.xyz` |
 | `DATABASE_URL` | no | That environment's Neon branch |
 | `CONNECTION_TOKEN_KEY` | no | Encrypts provider tokens. One per environment. To rotate, put the new key first and the old one after a comma; dropping the old key forces every user to reconnect |
-| `PRODUCT_API_KEY` | no | Key for the Milestone 1 API, shared by m1, web and the smoke check |
+| `PRODUCT_API_KEY` | no | Key for the Milestone 1 API (m1) and the smoke check. The web container does not get it: the interface acts only with the signed-in person's session |
 | `GOOGLE_SIGNIN_CLIENT_ID`, `GOOGLE_SIGNIN_CLIENT_SECRET` | yes | Google Web OAuth client (Darsh) |
 | `TRELLO_APP_KEY`, `TRELLO_APP_SECRET` | yes | Our Trello app (Vikram). The user API won't start without the secret |
 | `GROQ_API_KEY` | yes | The agent's model |

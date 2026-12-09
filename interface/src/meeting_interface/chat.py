@@ -20,10 +20,10 @@ from meeting_interface.agent_client import AgentClient, AgentError
 from meeting_interface.agent_models import Conversation, MessageReply, Proposal
 from meeting_interface.connections_client import ConnectionsClient, ConnectionsError
 from meeting_interface.documents_client import DocumentsClient, DocumentsError
-from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
 from meeting_interface.messages import RUN_REFERENCE, agent_help, stop_reason_text
 from meeting_interface.models import Run
 from meeting_interface.session import WebSettings, session_token
+from meeting_interface.time_zones import DEFAULT_TIME_ZONE, TIME_ZONES
 
 CHAT_COOKIE = "chat_conversation"
 # The htmx event a successful send raises on the form; chat.js clears the message box.

@@ -2,6 +2,11 @@
 
 What a person sees when one step of scenario 1 fails, recorded for assignment P3 (#160).
 
+> The **Prepare by hand** page used here was removed on 2026-12-09: it prepared every
+> meeting with the team's own accounts, even for signed-out visitors. This record shows
+> the page as it was at `16b0853`. Meetings are now prepared only through the agent,
+> with the signed-in person's own connections.
+
 ## Setup
 
 Run on 2026-12-02 at commit `16b0853` (`dev`), locally:

@@ -1,0 +1,34 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+# Each job asks blackbox_exporter to fetch a URL and report whether it worked.
+scrape_configs:
+  - job_name: health
+    metrics_path: /probe
+    params:
+      module: [http_health]
+    static_configs:
+      - targets: [https://dsm.packapunch.xyz/health]
+        labels: {env: prod}
+      - targets: [https://dsm-staging.packapunch.xyz/health]
+        labels: {env: staging}
+    relabel_configs: &probe-relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # /health/providers calls storage and Trello, so it runs less often.
+  - job_name: providers
+    scrape_interval: 60s
+    scrape_timeout: 20s
+    metrics_path: /probe
+    params:
+      module: [http_providers]
+    static_configs:
+      - targets: [https://dsm.packapunch.xyz/health/providers]
+        labels: {env: prod}
+    relabel_configs: *probe-relabel

@@ -81,20 +81,23 @@ Only the uniquely named test Calendar event was edited/deleted by this test. The
 report did not inventory other events before and after, so it is not a general
 audit of all Calendar changes.
 
-## Live checks still open
+## Live checks outside this run
 
-- Context reading: the request supplied dummy agenda text and asked to avoid
-  existing personal content. No model/tool trace was inspected. The brief's full
-  scenario of deriving the agenda from open issues and Calendar context is unverified.
-- Replay: repeat the approved backend operation and verify unchanged provider
+Each is listed with an owner, a due date and an issue under [future work](READINESS.md#future-work)
+in the readiness record.
+
+- Context reading (F4): the request supplied dummy agenda text and asked to avoid
+  existing personal content. No model/tool trace was inspected, so this run does
+  not show the agenda being derived from open issues and Calendar context.
+- Replay (F4): repeat the approved backend operation and verify unchanged provider
   counts; repeating chat text alone does not exercise that guarantee.
-- D5: two-account ID substitution, old-session replay after sign-out, restart
-  persistence, provider refresh/revoke/reconnect and live limits still need evidence.
-  Use supported public interface routes and an authorized internal harness; a
-  proxy 404 for the internal-only agent is not an isolation result.
-- D8: an outside user must follow the guide, return later and disconnect a provider.
-- Release: bucket isolation, production configuration and the actual team launch
-  decision remain separate gates in [READINESS.md](READINESS.md).
+- D5 (F2 and F3): two-account ID substitution, old-session replay after sign-out,
+  restart persistence, provider refresh/revoke/reconnect and live limits. Use
+  supported public interface routes and an authorized internal harness; a proxy 404
+  for the internal-only agent is not an isolation result.
+- D8 (F4): an outside user follows the guide, returns later and disconnects a provider.
+- Release: bucket isolation is restriction 4 (F1); the team's launch decision is
+  recorded in [READINESS.md](READINESS.md).
 
 Further context-reading tests need controlled accounts and dummy provider content.
 Preserve the earlier restriction on existing personal Calendar items. Credentials,

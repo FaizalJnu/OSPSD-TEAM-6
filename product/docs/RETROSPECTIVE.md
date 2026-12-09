@@ -1,7 +1,7 @@
 # Meeting Prep retrospective
 
-Editor: Darsh Shani. Updated December 9, 2026. Draft for Milestone 3.
-The team's release decision remains open.
+Editor: Darsh Shani. Updated December 9, 2026, for Milestone 3 and release v0.4.0.
+The team's launch decision, ready with restrictions, is in [READINESS.md](READINESS.md).
 
 ## What we delivered
 
@@ -23,7 +23,8 @@ requests after excluding team and TA accounts. One of two proposed conversations
 completed: 50%, below the 60% target. Time to approval was 6:33, above the
 three-minute target, with only one approval measured. No filtered user completed
 two reviews; the target was three users. All three measured scenario-1 targets
-were missed in this small sample. Scenario 2 remains unmeasured.
+were missed in this small sample. Scenario 2 was not measured; measuring it is
+[future work F7](READINESS.md#future-work).
 
 The all-account figures remain separate: seven active accounts, 30 requests,
 7/9 completed proposed conversations and a 2:12 median across seven approvals.
@@ -38,9 +39,9 @@ supported the problem of collecting scattered status, but not our choice of tool
 | Brief assumption | What the evidence supports |
 | --- | --- |
 | 1. Leads prefer approval before actions | Mixed. Shini and Shreyas wanted to check shared changes first ([discovery](DISCOVERY.md)). Dayana said, "I think we would want it done and then reviewed." Preferences do not establish adoption. |
-| 2. Users can connect their own provider accounts | Demonstrated in the tested journeys: [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) records a real card, event and agenda. Refresh, revocation and isolation need separate checks. |
+| 2. Users can connect their own provider accounts | Demonstrated in the tested journeys: [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) records a real card, event and agenda. Refresh, revocation and isolation checks on staging are [future work F2 and F3](READINESS.md#future-work). |
 | 3. Our users already use Trello and Google Calendar | Not supported by the three merged discovery conversations, from two teams. Both teams use GitHub; Shini's team schedules in WhatsApp, and Dayana, on the same team, said it had no dedicated workspace for tasks or meeting invites. Our integrations do not fit their existing workflow. |
-| 4. Retries never create duplicates | Passes controlled tests. The #219 reviewer saw no duplicates in one completed workflow, but did not report a forced-failure replay. The remaining live resume check is still a gate in [readiness](READINESS.md). |
+| 4. Retries never create duplicates | Passes controlled tests. The #219 reviewer saw no duplicates in one completed workflow, but did not report a forced-failure replay. The live replay check is [future work F4](READINESS.md#future-work). |
 | 5. Groq's free tier is enough | About one full turn per minute across users and jobs proved restrictive. #242 makes limits configurable without raising the provider quota. A run also exceeded the intended 6,000-token cap ([#247](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247)). |
 | 6. The model reads dates and times correctly | Mixed. #228 found a wrong weekday beside a correct date; #232 added a code check. The small remeasurement in [#262](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/262) found correct weekdays wherever supplied, but one of five next-review replies asked for meeting details instead of answering. |
 | 7. Users reconnect Calendar weekly | No longer the arrangement. The Google app was published on December 3 (Observed by Faizal in the Google Cloud console; recorded in [#272](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/272)), so refresh tokens issued after that no longer expire after 7 days. A grant made while the app was in testing mode can still expire, and we have no observed expired-grant/reconnect journey. Until verification, Google shows an unverified-app warning and caps the Calendar scope at 100 users. |
@@ -53,14 +54,15 @@ per-user prefixes were enough to keep stored files private. The signed-in API ke
 users apart, but a public storage service could read the same bucket. Stopping its
 containers did not survive redeployment. The [blameless postmortem](POSTMORTEM.md)
 records the exposure, containment and follow-ups. Incomplete logs cannot rule out
-earlier outside access. Private storage and the access checks remain pending.
+earlier outside access. Private storage and the access checks are
+[future work F1](READINESS.md#future-work).
 
 December 9 exposed a second boundary failure: **Prepare by hand** accepted
 signed-out submissions and used the team's provider credentials. Team 1's card
 landed on the team's board, even though the agent used the person's connections.
 [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) removes that form from
-`dev`; production keeps it until the next release, and the 404 checks there are
-still to do. The
+`dev`; production keeps it until v0.4.0 is deployed, and the release checks that
+both routes return 404 there. The
 board being private does not prevent writes to the wrong account. We must check
 every entry point, including older pages, against identity and approval rules.
 
@@ -115,8 +117,8 @@ every write.
 My work covered sign-in and sessions, per-user connections, security checks,
 readiness and release records. I also collected Shini's discovery answers and
 completed the Team 3 product review. The connection-hint fix (#241) and budget
-configuration (#242) are tested and merged into dev; their live follow-up evidence
-is still needed.
+configuration (#242) are tested and merged into dev; their live follow-up is
+[future work F4 and F10](READINESS.md#future-work).
 
 ## Vikram's reflection
 
@@ -182,7 +184,8 @@ Recorded December 9 by Faizal from Debasmith's merged work and his
   usage queries behind the [traction report](TRACTION.md) (#197, #243). As on-call
   primary he managed the hosts and stacks through launch week, ran the
   [game day](GAME_DAY.md) and the database restore drill (#265), and set up
-  telemetry that reports to the team's Discord.
+  uptime monitoring with a public dashboard that alerts the team's Discord, then
+  tested an alert firing and clearing on production (#281).
 - **Went wrong (from his postmortem):** the product reused the public storage
   service's bucket, so saved agendas could be listed and downloaded without sign-in
   between December 1 and December 8. Stopping the containers did not hold, because
@@ -192,14 +195,11 @@ Recorded December 9 by Faizal from Debasmith's merged work and his
   bucket and check it from outside the product; when a container is stopped on
   purpose, also stop whatever deploys it; keep logs beyond a container's lifetime.
 
-## Inputs still needed
+## Follow-ups
 
-| Owner | Remaining contribution |
-| --- | --- |
-| Faizal | Team launch decision and release scope; his reflection is recorded above |
-| Debasmith | Remaining isolation and operations evidence and a link to the Discord telemetry; his reflection is recorded above |
-| Vikram | Token-cap follow-up #247 and demo evidence; his reflection is recorded above and #245 is remeasured through #262 |
-| Prateek | Usage-page #238 staging comparison and remaining interface evidence; his reflection is recorded above |
+Every owner's reflection is recorded above. Work that is not part of v0.4.0 is listed,
+with an owner, a due date and an issue, under [Future work](READINESS.md#future-work) in the
+readiness record.
 
 ## Evidence and release
 
@@ -210,8 +210,8 @@ The [postmortem](POSTMORTEM.md), merged through
 [#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244), is explicitly claimed
 under extra credit in the [Milestone 3 submission record](MILESTONE_3.md#extra-credit-claims).
 Background-job evidence and its limits
-are in evaluation; the merged usage page still needs its live query comparison.
-A signed-in deployment gate and deliberately broken release blocking promotion
-are not established. [#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249)
-tracks the launch decision, remaining fixes and final release. The dev-to-main
-release uses Create a merge commit.
+are in evaluation; comparing the usage page with the usage query is future work F12.
+We do not claim the deployment-gates extra credit: there is no signed-in deployment
+gate, and no deliberately broken release was shown being blocked.
+[#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249) tracks the final release,
+v0.4.0. The dev-to-main release uses Create a merge commit.

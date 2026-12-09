@@ -1,6 +1,7 @@
 # Postmortem: user agendas readable through the storage service
 
-Blameless postmortem for a real launch-week incident (extra credit, assignments.md).
+Blameless postmortem for a real launch-week incident, claimed for extra credit in
+[MILESTONE_3.md](MILESTONE_3.md#extra-credit-claims).
 Written by Debasmith, reviewed by Vikram. Times are Eastern (UTC-5).
 
 ## Summary
@@ -91,10 +92,10 @@ access from outside the team.
 
 | Follow-up | Owner | When |
 |---|---|---|
-| Keep `ds` and `ds-dev` stopped and the storage deploy workflow off. If grading needs the storage service, point it at its own empty bucket first, then turn the workflow back on. | Faizal | Now |
-| Move product files to a dedicated private bucket (one per environment if possible) with a key that can reach only that bucket. | Debasmith, Faizal | Before any more outside testers |
-| Add a check that the product bucket can't be read from outside the product, and record it in READINESS.md. | Darsh | With the bucket move |
-| Keep logs beyond a container's lifetime (Loki in the B5 observability stack, or Docker log rotation that survives redeploys). | Debasmith | With B5 |
-| Let users delete their own agendas in the app, and add a "Handle a deletion request" section to the runbook until then. | Faizal (API), Prateek (interface), Debasmith (runbook) | After the course deadline |
-| Update PRIVACY.md: the storage service is stopped, the exposure window, and fill in the contact email placeholder. | Darsh | Now |
-| When a container is stopped on purpose, also stop whatever deploys it, and say so in the runbook. | Debasmith | With the runbook update |
+| Keep `ds` and `ds-dev` stopped and the storage deploy workflow off. If grading needs the storage service, point it at its own empty bucket first, then turn the workflow back on. | Faizal | Done: both stopped and the workflow off since December 8 |
+| Move product files to a dedicated private bucket (one per environment if possible) with a key that can reach only that bucket. | Debasmith, Faizal | [Future work F1](READINESS.md#future-work) |
+| Add a check that the product bucket can't be read from outside the product, and record it in READINESS.md. | Darsh | [Future work F1](READINESS.md#future-work) |
+| Keep logs beyond a container's lifetime (Loki in the B5 observability stack, or Docker log rotation that survives redeploys). | Debasmith | [Future work F14](READINESS.md#future-work); #281 added uptime monitoring without logs |
+| Let users delete their own agendas in the app, and add a "Handle a deletion request" section to the runbook until then. | Faizal (API), Prateek (interface), Debasmith (runbook) | Runbook section: [future work F15](READINESS.md#future-work). Deletion in the app: after the course |
+| Update PRIVACY.md: the storage service is stopped, the exposure window, and fill in the contact email. | Darsh | Done in #250 |
+| When a container is stopped on purpose, also stop whatever deploys it, and say so in the runbook. | Debasmith | [Future work F15](READINESS.md#future-work) |

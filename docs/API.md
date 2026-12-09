@@ -428,8 +428,8 @@ be retried from the start.
 * The file name in `Content-Disposition` is only a suggestion to the client. The
   download is the same file whatever name it is saved under.
 * A path that names a folder (other files are stored under `path/`) returns 404
-  `not_found`, because S3 has no object at that path. What Download should return
-  for a folder is still open in the shared contract (Dayana20/ospsd26-cloud-storage
+  `not_found`, because S3 has no object at that path. The shared contract does not
+  define what Download returns for a folder (Dayana20/ospsd26-cloud-storage
   issue #8).
 
 ### Example

@@ -47,8 +47,9 @@ The service-stop and log observations come from the deployment owner's report.
 
 The retained logs show no requests for user files from outside the team during the
 windows they cover. Earlier logs are unavailable, so they cannot establish that no
-earlier access occurred. Separate private product storage and its access checks
-remain unverified. Avoid sensitive content in meeting titles, agendas and issue
+earlier access occurred. Moving product files to separate private storage, and
+checking that storage from outside, are [future work F1](READINESS.md#future-work) in the readiness record.
+Avoid sensitive content in meeting titles, agendas and issue
 titles, and contact us below if you want stored data removed.
 
 ## Removing your data

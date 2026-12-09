@@ -1838,8 +1838,8 @@ Verified on the `shared-streaming-031` working tree, November 11, 2026:
 * Live OCI selection: `pytest -m provider tests/test_metadata.py
   tests/test_shared_storage.py -v`: 2 passed, 34 deselected. The tagged-interface
   round trip uses a 9 MiB multipart upload and incremental download hash, then
-  Replace, Metadata, direct-child List, Move, Health and Delete. Caller-owned
-  upload streams remain open.
+  Replace, Metadata, direct-child List, Move, Health and Delete. Upload streams
+  belong to the caller, and the adapter does not close them.
 * Both fixtures completed cleanup. Independent listings confirmed both unique
   scratch prefixes empty. No full conformance-suite run is claimed.
 
@@ -1879,9 +1879,9 @@ CONFORMANCE_BASE_URL=http://127.0.0.1:8781 uv run pytest conformance/tests --no-
     and expects 405.
 - Passed: missing file for Download and Metadata (404), missing folder and bad path
   for List, an unknown route, and bad paths for the other operations.
-- So this run does not yet show whether our migrated routes conform: most tests
-  can't create their files. It should be repeated after Create, Replace, and the
-  health checks move to the shared routes.
+- So this run does not show whether our migrated routes conform: most tests
+  can't create their files. The repeat on November 25, below, ran after Create,
+  Replace and the health checks moved to the shared routes: 55 passed.
 
 **2. Our shared adapter.** `SharedDocumentStorage` (from #92, the adapter that maps
 the shared `DocumentStorage` interface onto `FileService`) was served through the
@@ -1918,8 +1918,8 @@ In the shared repository, run `uv sync --all-extras` first: its pytest settings 
 
 * **Our routes were checked on the in-memory backend only**, not against OCI or the
   deployed service, and CI does not run the suite.
-* **Proposed rules.** 23 of the 55 tests check rules not agreed yet (marked
-  `proposed`: download and metadata routes #8, move #5, route and method errors #4).
+* **Proposed rules.** 23 of the 55 tests check rules the shared contract marks
+  `proposed` (download and metadata routes #8, move #5, route and method errors #4).
   They passed, but they can still change.
 
 ## Review meetings: real-provider run (design §3.3)
@@ -1966,8 +1966,9 @@ Found on the way:
   (`CERTIFICATE_VERIFY_FAILED`). Team 4's package reports that as `PROVIDER_ERROR` with
   `may_have_applied: true`, although no request was sent, so the run stops at
   `create_issue` with a retryable 502.
-- Not yet run: against the deployed staging service (`smoke_check.py`, design §4.3),
-  and the live trace for design §1.3 with Debasmith.
+- Since December 2 the smoke check (`smoke_check.py`, design §4.3) runs against staging
+  and production after every deploy. The live trace for design §1.3 was dropped, since
+  work on the Milestone 1 demo stopped on December 2.
 
 ## Review meetings: deterministic agent tests
 

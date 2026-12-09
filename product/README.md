@@ -108,6 +108,7 @@ connected, or that needs reconnecting, returns `503`.
 | `GET /v1/issues/open?limit=10` | Returns `issues` containing `id` and `title`. |
 | `GET /v1/calendar/upcoming?days=14` | Returns `events` containing `id`, `title`, `start`, and `end`. |
 | `GET /v1/documents?path=/reviews/agenda.md` | Returns the logical `path` and UTF-8 `content`, capped at 32 KiB. |
+| `GET /v1/documents/agendas?offset=0` | Session only. Returns up to 25 saved agenda links from the user's completed proposals, newest first, and `next_offset` for older pages. Reads stored outcomes, without a model or provider write. |
 | `POST /v1/proposals/{id}/execute` | Send `approval_id` and `proposal_hash`. Returns `outcomes` with the action index, kind, status, and detail. Terminal outcomes are saved for replay. A resumable provider failure leaves the proposal approved for retry. |
 
 Each entry of `connections` has `provider` (`google_calendar` or `trello`),

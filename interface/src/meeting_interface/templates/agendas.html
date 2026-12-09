@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Your agendas | Meeting Prep{% endblock %}
+{% block content %}
+<h1>Your agendas</h1>
+{% if signed_out %}
+<p class="error" role="alert">Sign in to see your agendas. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+{% elif problem %}
+<p class="error" role="alert">Your agendas could not be loaded. Check that you are signed in, then try again.</p>
+{% else %}
+<p>Agendas from meetings you completed through an approved proposal, newest first.</p>
+{% if page.agendas %}
+<ul class="agenda-list">
+{% for item in page.agendas %}
+<li><h2><a href="/agenda?path={{ item.path | urlencode }}&amp;offset={{ item.offset | urlencode }}">{{ item.title }}</a></h2>
+<p>{{ meeting_time(item.start, item.end) }}</p></li>
+{% endfor %}
+</ul>
+{% else %}<p>No completed meeting agendas on this page yet.</p>{% endif %}
+{% if page.next_offset is not none %}<p><a href="/agendas?offset={{ page.next_offset }}">Older agendas</a></p>{% endif %}
+{% endif %}
+<p><a href="/chat">Ask the agent</a></p>
+{% endblock %}

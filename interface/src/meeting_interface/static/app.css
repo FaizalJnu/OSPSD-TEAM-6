@@ -125,6 +125,9 @@ a.pill:hover { background: var(--hover); border-color: var(--tag); }
 .today-section { margin-top: 32px; }
 .label { font-family: var(--sans); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
 .today-jobs { list-style: none; margin: 0; padding: 0; }
+.agenda-list { list-style: none; margin: 20px 0; padding: 0; }
+.agenda-list li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.agenda-list h2 { margin: 0 0 6px; font-size: 18px; }
 .today-jobs li { position: relative; overflow: hidden; display: flex; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
 .today-jobs li:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--tag); }
 .today-jobs .t { display: block; color: var(--head); text-decoration: none; overflow-wrap: anywhere; }

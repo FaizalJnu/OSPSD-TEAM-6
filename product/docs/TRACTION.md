@@ -67,6 +67,29 @@ The 20% request approval share uses five agent runs. The 50% completion rate use
 two proposed conversations. The all-account completion rate is 7/9, or 77.8%, but
 that includes internal accounts and is not the primary outside-team result.
 
+## Comparison with evaluation and tester feedback
+
+The pre-launch [V3 evaluation](EVALUATION.md#results-v3) passed 5/5 scenario-1 runs
+using the real model and fake providers. The filtered launch cohort completed 1/2
+proposed conversations with real users and providers. The task setup, prompt
+versions and denominators differ, so this is not a measured drop from 100% to 50%.
+It shows why the controlled sample could not establish live completion or adoption.
+
+Three pieces of direct launch feedback explain changes we made:
+
+- The [#215 reviewer](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215) wrote,
+  "It was unclear whether another reply would show the review card or create
+  records." #230 made the approval step clearer.
+- The [#217 reviewer](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217) wrote,
+  "After revision, I inferred that the bottommost proposal was current." #224
+  labels the current and superseded proposals.
+- The [#219 reviewer](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) wrote,
+  "The Calendar link opened my default personal google account." #231 added a
+  connected-account hint and clearer result presentation.
+
+These reports establish usability problems in those journeys. They do not show
+why the abandoned conversation stopped or how much each fix improved completion.
+
 ## Interpretation and limits
 
 The filtered sample shows one completed workflow and no returning accounts. It

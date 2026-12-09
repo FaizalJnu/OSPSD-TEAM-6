@@ -62,6 +62,10 @@ and author.
 
 #### Fixed
 
+- **Fewer unnecessary title questions.** The agent can use the meeting name already
+  in your request, and proposal cards show the proposed changes without an API route.
+  Refs #256 (@noobui-omen)
+
 - **Connection errors explain the next step.** The agent now receives the user
   API's connection guidance, including choosing a Trello list or reconnecting,
   instead of a generic failure.

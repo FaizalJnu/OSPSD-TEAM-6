@@ -16,7 +16,6 @@
     {% else %}
     <dl>{% for key, value in action.arguments.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     {% endif %}
-    {% if action.operation %}<p class="note">Runs <code>{{ action.operation }}</code></p>{% endif %}
   </div>
   {% endfor %}
 

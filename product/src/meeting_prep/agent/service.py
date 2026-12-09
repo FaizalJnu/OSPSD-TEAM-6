@@ -59,10 +59,10 @@ from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
 from meeting_prep.db.job_store import JobStore
 
 DEFAULT_LIMITS = Limits(max_steps=8, max_seconds=60, max_total_tokens=6_000)
-PROMPT_VERSION = "system_v4"
+PROMPT_VERSION = "system_v5"
 # The prompts the service can run. system_v1 predates the date line, so it runs
 # without it; that pairing is what the measured date change compares (EVALUATION.md).
-PROMPT_VERSIONS = ("system_v1", "system_v2", "system_v3", "system_v4")
+PROMPT_VERSIONS = ("system_v1", "system_v2", "system_v3", "system_v4", "system_v5")
 _WITHOUT_DATE_LINE = frozenset({"system_v1"})
 # system_v1 and system_v2 run without the proposal state (#212), so their measured
 # evaluation results stay reproducible.

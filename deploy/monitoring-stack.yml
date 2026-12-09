@@ -1,0 +1,68 @@
+# Uptime monitoring for the HW3 product: Prometheus, blackbox_exporter and Grafana.
+# Runs on midpoint, not nyc, so it still alerts when nyc or the product stack is down.
+# The config files are in deploy/monitoring/ and are copied to /opt/monitoring/ on the
+# host. Setup, the alert and its test: "Monitoring" in product/docs/RUNBOOK.md.
+# Portainer stack variables: GRAFANA_ADMIN_PASSWORD, DISCORD_WEBHOOK_URL.
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: dsm-monitor-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - /opt/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    labels: [traefik.enable=false]
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: dsm-monitor-blackbox
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - /opt/monitoring/blackbox:/etc/blackbox:ro
+    labels: [traefik.enable=false]
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    container_name: dsm-monitor-grafana
+    restart: unless-stopped
+    depends_on: [prometheus]
+    environment:
+      GF_SERVER_ROOT_URL: https://dsm-status.packapunch.xyz
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Staff open the dashboard without an account, read-only.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_ANONYMOUS_HIDE_VERSION: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/health.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      # Read by grafana/provisioning/alerting/alerting.yml.
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
+    volumes:
+      - /opt/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - /opt/monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [default, traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-stack_default
+      - traefik.http.routers.dsm-status.rule=Host(`dsm-status.packapunch.xyz`)
+      - traefik.http.routers.dsm-status.entrypoints=websecure
+      - traefik.http.routers.dsm-status.tls.certresolver=leresolver
+      - traefik.http.services.dsm-status.loadbalancer.server.port=3000
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  traefik:
+    name: traefik-stack_default
+    external: true

@@ -1,0 +1,20 @@
+modules:
+  http_health:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"status": ?"ok"']
+
+  # Needs prod's PRODUCT_API_KEY in /opt/monitoring/blackbox/prod-api-key on the host.
+  # The key file is created by hand and is never committed.
+  http_providers:
+    prober: http
+    timeout: 15s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      authorization:
+        type: Bearer
+        credentials_file: /etc/blackbox/prod-api-key

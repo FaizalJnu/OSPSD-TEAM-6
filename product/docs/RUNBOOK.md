@@ -203,6 +203,47 @@ User connections (each user's own calendar) are separate. The Google app is publ
 
 Never paste secrets in the team chat or commit them. Send them by direct message.
 
+## Monitoring
+
+Dashboard (read-only, no login): https://dsm-status.packapunch.xyz
+
+| What | How |
+|---|---|
+| Checks | blackbox_exporter fetches prod and staging `/health` every 30 s, and prod `/health/providers` (with prod's `PRODUCT_API_KEY`) every 60 s |
+| Storage | Prometheus, kept 30 days |
+| Dashboard and alerts | Grafana. Alerts go to Debasmith on Discord with the runbook link, and again when they clear |
+| Where it runs | Portainer stack `dsm-monitoring` on amster (the storage service's server), not nyc, so it still alerts if nyc goes down |
+| Config | `deploy/monitoring-stack.yml` and `deploy/monitoring/`, copied to `/opt/monitoring/` on amster. The prod key is only in `/opt/monitoring/blackbox/prod-api-key` (owner `nobody`, mode 400). The Discord webhook URL and the Grafana admin password are stack variables. |
+
+Alert rules:
+
+- **Production /health failing:** prod `/health` fails for 2 minutes. See [Health check failing](#health-check-failing).
+- **Production provider check failing:** prod `/health/providers` fails for 5 minutes. See [Provider check failing](#provider-check-failing).
+
+### Update the monitoring config
+
+1. Change the files in `deploy/monitoring/`, copy them to amster (`scp -r deploy/monitoring amster:/tmp/monitoring`), then `sudo cp -r /tmp/monitoring/. /opt/monitoring/`.
+2. Folders must be 755 and files 644, except `prod-api-key`, which stays 400. Grafana runs as uid 472 and gets `permission denied` otherwise.
+3. Restart the container whose config changed (`dsm-monitor-grafana` or `dsm-monitor-prometheus`). Blackbox reads a new key on its next probe.
+
+### Alert test (Dec 9, 2026, America/New_York)
+
+| Time | Event |
+|---|---|
+| 5:34 pm | Stopped `dsm-prod-m1` on prod. `/health` returned 404. |
+| 5:36 pm | Discord: **Firing**, Production /health failing, with the runbook link |
+| 5:40 pm | Started `dsm-prod-m1`. `/health` ok again. |
+| 5:41 pm | Discord: **Resolved** |
+
+Time to detect: 2 minutes, the rule's wait time. The alert cleared on its own after the fix.
+
+Earlier the same day the provider alert also fired for real: the probe had staging's key and got 401 for 5 minutes. It cleared on its own at 5:32 pm once prod's key was set.
+
+### Known gaps
+
+- No app-level metrics yet: run IDs in every log line, p50/p95/p99 latency, model tokens and queued work need OpenTelemetry in the product code.
+- Monitoring runs on one server with no backup. If amster is down, nothing alerts. Fallback: `curl https://dsm.packapunch.xyz/health` from a phone, and the Deploy product smoke check.
+
 ## Alerts
 
 ### Health check failing

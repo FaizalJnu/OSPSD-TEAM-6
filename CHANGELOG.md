@@ -157,6 +157,11 @@ and author.
 
 ### Documentation
 
+- Conversation 3 in the discovery notes: Dayana Alejandro Campoverde (Team 1),
+  from Prateek's notes. Her team had no dedicated workspace for tasks or meeting
+  invites, and she would let the assistant act first and review the result
+  afterwards. She is on the same team as Conversation 1, so this adds no new team.
+  [#269] (@Vikram739)
 - This changelog, and a README that starts with how to use Meeting Prep. The
   getting-started page now says that any Google account can sign in, and what to
   do when Google warns that the app is not verified. [#191] (@FaizalJnu)
@@ -538,3 +543,4 @@ list the known gaps that 0.1.0 fixed.
 [#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237
 [#245]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/245
 [#246]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246
+[#269]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/269

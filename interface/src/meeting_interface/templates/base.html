@@ -23,9 +23,9 @@
       {{ nav_link("/", "Home", path == "/") }}
       {{ nav_link("/chat", "Ask the agent", path.startswith("/chat")) }}
       {{ nav_link("/jobs", "Jobs", path.startswith("/jobs")) }}
-      {{ nav_link("/agendas", "Agendas", path.startswith("/agenda")) }}
       {{ nav_link("/prepare", "Prepare by hand", path == "/prepare") }}
       {{ nav_link("/connections", "Connections", path.startswith("/connections")) }}
+      {{ nav_link("/agendas", "Agendas", path.startswith("/agenda")) }}
       {{ nav_link("/usage", "Usage", path.startswith("/usage")) }}
     </nav>
     <div class="acct">

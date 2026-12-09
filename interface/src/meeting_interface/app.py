@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from meeting_interface.agenda_check import agenda_item_warning
 from meeting_interface.agent_client import AgentClient, HttpAgentClient
 from meeting_interface.api_client import ApiClient, ApiError, HttpApiClient
 from meeting_interface.auth_client import AuthClient, HttpAuthClient
@@ -30,6 +31,7 @@ from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
 from meeting_interface.fake_documents import FakeDocumentsClient
+from meeting_interface.fake_usage import FakeUsageClient
 from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES, FormProblem, MeetingForm
 from meeting_interface.home import add_home_routes
 from meeting_interface.jobs import add_job_routes
@@ -38,6 +40,8 @@ from meeting_interface.models import Step, StepStatus
 from meeting_interface.reply_text import render_reply
 from meeting_interface.session import WebSettings, add_session
 from meeting_interface.static_files import StaticVersions
+from meeting_interface.usage import add_usage_routes
+from meeting_interface.usage_client import HttpUsageClient, UsageClient
 
 __all__ = ["WebSettings", "app_from_env", "create_app"]
 
@@ -65,6 +69,7 @@ def create_app(
     web: WebSettings | None = None,
     connections: ConnectionsClient | None = None,
     documents: DocumentsClient | None = None,
+    usage: UsageClient | None = None,
 ) -> FastAPI:
     web = web or WebSettings()
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -77,6 +82,7 @@ def create_app(
         sign_in_url=web.sign_in_url,
         static_url=versions.url,
         render_reply=render_reply,
+        agenda_item_warning=agenda_item_warning,
     )
 
     @app.middleware("http")
@@ -108,6 +114,8 @@ def create_app(
     add_home_routes(app, templates, agent, web, connections)
     if connections is not None:
         add_connection_routes(app, templates, connections, web)
+    if usage is not None:
+        add_usage_routes(app, templates, usage)
 
     @app.get("/prepare", response_class=HTMLResponse)
     def prepare(request: Request) -> HTMLResponse:
@@ -197,6 +205,7 @@ def app_from_env() -> FastAPI:
             web,
             FakeConnectionsClient(),
             documents,
+            FakeUsageClient(),
         )
 
         @app.get("/dev/sign-in")
@@ -221,4 +230,5 @@ def app_from_env() -> FastAPI:
         web,
         HttpConnectionsClient.for_url(settings.api_base_url),
         HttpDocumentsClient.for_url(settings.api_base_url),
+        HttpUsageClient.for_url(settings.api_base_url),
     )

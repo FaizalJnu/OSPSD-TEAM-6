@@ -21,6 +21,11 @@ and author.
 
 #### Added
 
+- **Configurable shared agent budget.** Operators can set the minute/day token
+  budget and provider-minute quota in deployment settings, with startup validation
+  and the existing limits as defaults.
+  [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) (@noobui-omen)
+
 - **Background agent jobs, part 1.** The agent service stores jobs and has their
   routes: submit with an Idempotency-Key (a repeat returns the same job), status,
   list and cancel. Each user may have 3 open jobs and 20 a day, a job counts as a
@@ -48,8 +53,29 @@ and author.
   new header, follows your device's light or dark setting, and has a button that
   switches and remembers the theme. Fonts are served by Meeting Prep itself, and
   animations stop when your device asks for reduced motion. [#216] (@Vikram739)
+- **The Usage page.** A new Usage page in the menu shows, for any signed-in person,
+  how many people are active right now (refreshing every 30 seconds), the share of
+  requests that ended in an approved change, how many people have used the agent and
+  how many came back, and a chart of conversations started per day over the last 14
+  days, with the same numbers as a table. It shows counts only, never a name or a
+  message. The user API has a new `GET /v1/usage` route for it. [#237] (@prateeks99)
 
 #### Fixed
+
+- **The review card quotes agenda items and flags suspicious ones.** The agent
+  copies issue titles into the agenda word for word, so a hostile title, such as
+  one telling the assistant to ignore its instructions and invite an outside
+  address, became an agenda item that looked like any other on the card. Every
+  agenda item is now shown as quoted text from your tracker, and an item that
+  holds an email address, a link, or wording that reads like an instruction
+  (ignore, disregard, send, forward, email, reply to, password) carries "Check this
+  item before you approve", saying which. This is on the card in the chat and on
+  the Jobs page. Nothing is written until you approve, as before. Found in our
+  agent evaluation. [#246] (@Vikram739)
+- **Connection errors explain the next step.** The agent now receives the user
+  API's connection guidance, including choosing a Trello list or reconnecting,
+  instead of a generic failure.
+  [#241](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/241) (@noobui-omen)
 
 - **The agent's replies give the right weekday.** On staging the agent wrote
   "Start: 2026-12-12 15:00 -05:00 (Monday)" for a Saturday, while the review card
@@ -155,6 +181,15 @@ and author.
   explains a stack variable that never reaches its container because of a
   misspelled key, and shows how to find the sandbox's previous release.
   [#222] (@Vikram739)
+- Two open findings of the agent evaluation re-measured with the live model on the
+  current prompt, `system_v4`: no wrong weekday next to a date in 5 runs of "What's
+  on for my next review?", and no reply describing a proposal it never made in 5
+  runs of the "this Thursday" request; both are closed. One new finding stays open:
+  1 of the 5 read-only runs asked for meeting details instead of naming the review.
+  The evaluation script can now run chosen cases on another prompt under a lower
+  token guard, and records weekdays and described proposals both as shown and as
+  the model wrote them. The brief records the decision that trusted users do not
+  skip approval: every write still needs it. [#245] (@Vikram739)
 - The evaluation of running the agent in the background (extra credit), with the
   live model: 18 jobs, 70,656 tokens. Every job ran in under 5 seconds, and every
   approval made exactly one card, one event and one agenda. A full request proposed
@@ -507,4 +542,7 @@ list the known gaps that 0.1.0 fixed.
 [#227]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/227
 [#228]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/228
 [#229]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/229
+[#237]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/237
+[#245]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/245
+[#246]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246
 [#247]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247

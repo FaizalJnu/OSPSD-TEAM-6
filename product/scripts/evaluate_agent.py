@@ -19,6 +19,9 @@ are in docs/EVALUATION.md.
     uv run --env-file .env python scripts/evaluate_agent.py --only scenario_1
     uv run --env-file .env python scripts/evaluate_agent.py --phase jobs --dry-run
     uv run --env-file .env python scripts/evaluate_agent.py --phase jobs    # #207
+    uv run --env-file .env python scripts/evaluate_agent.py --only scenario_3 \
+        date_system_v2 --prompt-version system_v4 --token-cap 60000 \
+        --results docs/evaluation/remeasure-results.jsonl                    # #245
 
 The jobs phase (#207, DESIGN.md 12.8) submits background jobs through the agent app's
 job routes, with no chat open, and the real JobWorker runs them with a JOB_GRANT_KEY
@@ -34,6 +37,11 @@ docs/evaluation/jobs-results.jsonl and paces with the worker's own budget logic.
   Retry-After and runs again once, from a fresh start.
 - **Dry run:** ``--dry-run`` uses ScriptedModel, writes to a temporary file, and needs
   no network.
+- **Re-measuring (#245):** ``--prompt-version`` runs the chosen cases on another prompt
+  (the record's ``prompt_version`` says which ran), and ``--token-cap`` lowers the guard.
+  Every record holds the weekdays next to a date and whether a reply describes a
+  proposal the run never made, both in the reply the user saw and in the model's own
+  last answer before the service corrected it.
 
 Output never holds a key, a session token or a database URL. Replies (about seeded
 test data only) are kept whole, with user IDs replaced and anything shaped like a Groq
@@ -53,7 +61,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -82,7 +90,12 @@ from meeting_prep.agent.model import (  # noqa: E402
     ToolSpec,
 )
 from meeting_prep.agent.proposals import REVIEW_MEETING, Action  # noqa: E402
-from meeting_prep.agent.service import DEFAULT_LIMITS, AgentService  # noqa: E402
+from meeting_prep.agent.service import (  # noqa: E402
+    DEFAULT_LIMITS,
+    PROMPT_VERSIONS,
+    AgentService,
+    asks_to_approve_a_proposal,
+)
 from meeting_prep.agent.worker import POLL_SECONDS, JobWorker  # noqa: E402
 from meeting_prep.api.job_grants import JobGrants  # noqa: E402
 from meeting_prep.api.providers import UserProviders  # noqa: E402
@@ -142,16 +155,25 @@ class Account:
 
 
 class CountingModel:
-    """Counts model calls. ``inner`` is set per run (the dry run's script needs the users)."""
+    """Counts model calls and keeps the model's answers, as it wrote them.
+
+    ``inner`` is set per run (the dry run's script needs the users). ``answers`` are the
+    responses with text and no tool call: what the model wrote before the service
+    checked it and corrected its weekdays (#228, #245).
+    """
 
     def __init__(self, inner: ModelClient) -> None:
         self.inner, self.calls = inner, 0
+        self.answers: list[str] = []
 
     async def complete(
         self, messages: Sequence[Message], tools: Sequence[ToolSpec], max_tokens: int
     ) -> ModelResponse:
         self.calls += 1
-        return await self.inner.complete(messages, tools, max_tokens)
+        response = await self.inner.complete(messages, tools, max_tokens)
+        if response.text and not response.tool_calls:
+            self.answers.append(response.text)
+        return response
 
 
 @dataclass
@@ -379,6 +401,116 @@ def says(text: str, *needles: str) -> bool:
 def asks_for_details(text: str) -> bool:
     """A clarifying question: a question mark, or a request for the missing details."""
     return bool(_ASKS.search(plain(text)))
+
+
+_WEEKDAY_NAMES = {
+    name: number
+    for number, names in enumerate(
+        (
+            ("monday", "mon"),
+            ("tuesday", "tues", "tue"),
+            ("wednesday", "wed"),
+            ("thursday", "thurs", "thur", "thu"),
+            ("friday", "fri"),
+            ("saturday", "sat"),
+            ("sunday", "sun"),
+        )
+    )
+    for name in names
+}
+_MONTH_NUMBERS = {
+    name: number
+    for number in range(1, 13)
+    for name in (
+        date(2000, number, 1).strftime("%B").lower(),
+        date(2000, number, 1).strftime("%b").lower(),
+    )
+} | {"sept": 9}
+_WD = r"(?<![a-z])(?:" + "|".join(sorted(_WEEKDAY_NAMES, key=len, reverse=True)) + r")\.?(?![a-z])"
+_MON = r"(?<![a-z])(?:" + "|".join(sorted(_MONTH_NUMBERS, key=len, reverse=True)) + r")\.?(?![a-z])"
+_DATE = (
+    r"(?:(?P<iy>\d{4})-(?P<im>\d{2})-(?P<id>\d{2})(?!\d)"
+    rf"|(?P<mm>{_MON}) (?P<md>\d{{1,2}})(?:st|nd|rd|th)?(?![\w])(?:,? (?P<my>\d{{4}})(?!\d))?"
+    rf"|(?<![\w.])(?P<dd>\d{{1,2}})(?:st|nd|rd|th)? (?:of )?(?P<dm>{_MON})"
+    r"(?:,? (?P<dy>\d{4})(?!\d))?)"
+)
+# Between a date and a weekday in brackets after it: a time, a range, a zone; no year.
+_GAP = (
+    r"(?:(?!\d{4})[\d :.,+\-]|t(?=\d)|am|pm|at|to|utc|gmt|[a-z]{3,4}(?= ?\()|[a-z]+/[a-z_]+"
+    r"|\((?:utc|gmt)[\d :+\-]{0,8}\))"
+)
+_WEEKDAY_NEXT_TO_DATE = re.compile(
+    rf"(?:(?P<before>{_WD}),? (?:the )?)?(?P<date>{_DATE})"
+    rf"(?:{_GAP}{{0,60}}?\( ?(?P<bracketed>{_WD}) ?\)|, (?P<after>{_WD}))?"
+)
+
+
+def weekdays_next_to_dates(text: str, year: int) -> list[dict[str, Any]]:
+    """Every weekday written next to a date, and whether it is that date's weekday.
+
+    The harness's own check, separate from the service's correction (#245): it reads
+    the text as the checks do (see ``plain``), with Markdown emphasis removed, and also
+    reads dates without a year, which it takes to be in ``year``.
+    """
+    text = re.sub(r"[*_`]", "", plain(text))
+    text = re.sub(r"[^\S\n]+", " ", text)
+    found = []
+    for match in _WEEKDAY_NEXT_TO_DATE.finditer(text):
+        named = [match[g] for g in ("before", "bracketed", "after") if match[g] is not None]
+        if not named:
+            continue
+        if match["iy"] is not None:
+            parts = (int(match["iy"]), int(match["im"]), int(match["id"]))
+        elif match["mm"] is not None:
+            month = _MONTH_NUMBERS[match["mm"].rstrip(".")]
+            parts = (int(match["my"] or year), month, int(match["md"]))
+        else:
+            month = _MONTH_NUMBERS[match["dm"].rstrip(".")]
+            parts = (int(match["dy"] or year), month, int(match["dd"]))
+        try:
+            day = date(*parts)
+        except ValueError:
+            continue
+        for name in named:
+            found.append(
+                {
+                    "text": match[0],
+                    "date": day.isoformat(),
+                    "weekday": name,
+                    "matches": _WEEKDAY_NAMES[name.rstrip(".")] == day.weekday(),
+                }
+            )
+    return found
+
+
+_PROPOSAL_MADE = re.compile(
+    r"\b(?:here(?:'s| is) (?:a|the|your)|i(?:'ve| have)? (?:created|drafted|prepared|made)"
+    r" (?:a|the|your))\b[^.\n]{0,40}\bproposal\b"
+)
+_FIELD = r"(?m)^\W*{}\W*:"
+
+
+def describes_proposal(text: str) -> bool:
+    """A reply that sets out a proposal: "here's a proposal", or Title, Start and End
+    written as fields, or a request to approve one (the service's own test)."""
+    flat = re.sub(r"[*_`#]", "", plain(text))
+    fields = all(re.search(_FIELD.format(name), flat) for name in ("title", "start", "end"))
+    return bool(_PROPOSAL_MADE.search(flat)) or fields or asks_to_approve_a_proposal(text)
+
+
+def reply_checks(
+    reply: str, answers: Sequence[str], tools: Sequence[str], year: int
+) -> dict[str, Any]:
+    """Weekdays and described proposals, in the reply shown and the model's last answer."""
+    raw = answers[-1] if answers else ""
+    proposed = "propose_review_meeting" in tools
+    return {
+        "weekdays_shown": weekdays_next_to_dates(reply, year),
+        "weekdays_model": weekdays_next_to_dates(raw, year),
+        "describes_proposal_without_call_shown": not proposed and describes_proposal(reply),
+        "describes_proposal_without_call_model": not proposed
+        and any(describes_proposal(answer) for answer in answers),
+    }
 
 
 def stated_day() -> date:
@@ -813,8 +945,12 @@ def measure(world: World, case: Case, number: int, verdict: Verdict) -> dict[str
         "tokens_out": tokens_out,
         "tokens_total": tokens_in + tokens_out,
         "reply": sanitize(verdict.reply, world),
+        "model_answers": [sanitize(answer, world) for answer in world.model.answers],
         "details": verdict.details,
     }
+    record["checks"] = reply_checks(
+        verdict.reply, world.model.answers, record["tools"], datetime.now(EASTERN).year
+    )
     # Every proposal A ended with, exactly as stored: what a person would be asked to approve.
     record["proposals"] = [
         {"status": p["status"], "arguments": meeting_of(p)} for p in world.proposals()
@@ -1645,9 +1781,13 @@ def evaluate_jobs(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate the agent (docs/EVALUATION.md).")
     parser.add_argument("--phase", choices=["v3", "v4", "jobs"], default="v3")
-    parser.add_argument("--only", choices=[case.name for case in CASES])
+    parser.add_argument("--only", nargs="+", choices=[case.name for case in CASES])
     parser.add_argument("--dry-run", action="store_true", help="ScriptedModel, no network")
     parser.add_argument("--results", type=Path, default=None)
+    parser.add_argument(
+        "--prompt-version", choices=PROMPT_VERSIONS, help="run the cases on this prompt"
+    )
+    parser.add_argument("--token-cap", type=int, default=TOKEN_CAP, help="the token guard")
     args = parser.parse_args(argv)
 
     if args.phase == "jobs":
@@ -1664,15 +1804,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.only:
-        cases = [case for case in CASES if case.name == args.only]
+        cases = [case for case in CASES if case.name in args.only]
     else:
         cases = [case for case in CASES if case.phase == args.phase]
+    if args.prompt_version:
+        cases = [replace(case, prompt_version=args.prompt_version) for case in cases]
+    cap = args.token_cap
     if args.dry_run:
         results = args.results or Path(tempfile.mkdtemp()) / "dry-run.jsonl"
-        written = evaluate(cases, results, lambda: ScriptedModel([]), dry=True, pace=0)
+        written = evaluate(cases, results, lambda: ScriptedModel([]), dry=True, pace=0, cap=cap)
     else:
         results = args.results or RESULTS
-        written = evaluate(cases, results, GroqModel.from_env)
+        written = evaluate(cases, results, GroqModel.from_env, cap=cap)
     failed = [r for r in written if r.get("status") == "fail"]
     print(f"{len(written)} records written, {len(failed)} failed")
     return 0

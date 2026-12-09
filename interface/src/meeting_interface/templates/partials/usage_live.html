@@ -1,0 +1,7 @@
+{% if usage %}
+<div class="stat live">
+  <p class="stat-label">Active now</p>
+  <p class="stat-value" data-stat="active-now">{{ usage.active_now }}</p>
+  <p class="note">{{ "person" if usage.active_now == 1 else "people" }} sent a message in the last {{ usage.active_window_minutes }} minutes</p>
+</div>
+{% endif %}

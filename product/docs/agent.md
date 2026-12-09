@@ -25,6 +25,11 @@ step counts toward `max_steps`, and the run record logs it as a policy decision.
 The orchestrator validates the same request again when the API service runs it
 (design §1.3, step 0).
 
+The HTTP client preserves the user API's public error code and message, so a
+connection hint such as choosing a Trello list reaches the model as a tool error.
+A missing, blank or non-text message keeps the generic failure message. Transport
+failures and uncertain write outcomes retain their existing handling.
+
 ## Proposals and approvals
 
 * A proposal stores the user, the conversation, the exact actions and their

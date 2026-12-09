@@ -1,7 +1,7 @@
 # Meeting Prep: product brief
 
 Team 6 (Document Storage vertical): Faizal Rahman, Debasmith Mandal, Vikram Markali,
-Darsh Shani, Prateek Saxena. Last updated 2026-12-05.
+Darsh Shani, Prateek Saxena. Last updated 2026-12-09.
 
 **Format:** a one-page product requirements document. Our product has several
 requirements that depend on each other (three providers, sign-in, approval before any
@@ -113,9 +113,15 @@ then. It changes nothing, so no approval is needed.
 
 | Priority | First version |
 |---|---|
-| **Must** | Sign in with Google; sign out on the server. Connect and disconnect Trello and Google Calendar for each user, with no fallback to a shared account. Scenario 1 through the chat, with approval of the exact changes. The same workflow by hand, without the agent. Safe retries: no duplicate card or event. Each user's data kept apart from every other user's. |
+| **Must** | Sign in with Google; sign out on the server. Connect and disconnect Trello and Google Calendar for each user, with no fallback to a shared account. Scenario 1 through the chat, with approval of the exact changes. Safe retries: no duplicate card or event. Each user's data kept apart from every other user's. |
 | **Should** | Scenario 2. Times read in the user's own time zone. A clear "reconnect" message when a provider connection expires. |
-| **Won't** | **Post-meeting follow-ups** (the lead pastes the notes; the agent proposes a card for each action item and saves a summary): we had three days to build the product, and scenario 1 needed all of it. We add it after launch only if launch-week users ask for it. **Other trackers and calendars:** our partner teams provide Trello and Google Calendar, and adding a provider means a new implementation and new tests. **Editing or deleting existing cards and events:** the first version only creates, so a wrong proposal can never destroy a user's data. **Inviting attendees or sending email:** it would act on other people's accounts, which our approval model does not cover. **A background agent that works without the user present:** every change needs the user's approval in the conversation. |
+| **Won't** | **Post-meeting follow-ups** (the lead pastes the notes; the agent proposes a card for each action item and saves a summary): we had three days to build the product, and scenario 1 needed all of it. We add it after launch only if launch-week users ask for it. **Other trackers and calendars:** our partner teams provide Trello and Google Calendar, and adding a provider means a new implementation and new tests. **Editing or deleting existing cards and events:** the first version only creates, so a wrong proposal can never destroy a user's data. **Inviting attendees or sending email:** it would act on other people's accounts, which our approval model does not cover. **An agent that writes without approval:** background jobs may prepare a proposal, but every provider change still needs the user's approval of that exact proposal. |
+
+**Release scope, December 9:** the manual form is cut from the candidate because
+it used the team's accounts without a session. [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
+removes it; production verification remains a release gate. A replacement form
+must use the person's own connections and the same approval checks. The required
+sign-in, isolation and approval rules are unchanged.
 
 ## Success metrics
 

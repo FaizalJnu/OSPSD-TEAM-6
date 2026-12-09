@@ -20,7 +20,7 @@ The recorded answers cover these questions:
 
 ## Conversations
 
-Conversations 1 and 4 are recorded. Conversations 2 and 3 still await their notes.
+Conversations 1, 3 and 4 are recorded. Conversation 2 still awaits its notes.
 
 ## Conversation 1: Shini Agarwal, Team 1
 
@@ -56,9 +56,33 @@ Nothing beyond her written answers. Darsh did not observe her workflow.
 
 **Pending: added when the notes arrive (owner Vikram, Dec 3).**
 
-## Conversation 3: from Prateek
+## Conversation 3: Dayana Alejandro Campoverde, Team 1
 
-**Pending: added when the notes arrive (owner Vikram, Dec 3).**
+Dayana Alejandro Campoverde, Team 1. Written replies, Dec 6, 2026. Notes by Prateek.
+
+Role: backend.
+
+### What she told us (her words)
+1. How her team prepares for a review:
+"My team didn't really do standups tbh but basically we would cover how we want to split up the work if anyone had any preference."
+
+2. What takes longest:
+"I think just generally understanding the technical scope with the team would take time to see how to actually split."
+
+3. Where their work lives:
+"We didn't have a dedicated workspace for tasks/meeting invites."
+
+4. Product assumption test (approve first, or done for you):
+"I think we would want it done and then reviewed."
+
+### What we saw
+Nothing beyond her written answers. Prateek did not observe her workflow.
+
+### What we assume
+- Agreeing the technical scope and splitting the work is the slow part she described.
+- She would let the assistant act first and review the result afterwards. Conversations 1 and 4 want approval before changes others see.
+- Her team had no dedicated workspace for tasks or meeting invites, so these answers do not establish demand for our Trello and Google Calendar integrations.
+- She is on Team 1, like Shini (Conversation 1), so this conversation adds no new team.
 
 ## Conversation 4: Shreyas, Team 4
 

@@ -17,6 +17,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from meeting_interface.agenda_check import agenda_item_warning
 from meeting_interface.agent_client import AgentClient, HttpAgentClient
 from meeting_interface.auth_client import AuthClient, HttpAuthClient
 from meeting_interface.chat import add_chat_routes
@@ -73,6 +74,7 @@ def create_app(
         sign_in_url=web.sign_in_url,
         static_url=versions.url,
         render_reply=render_reply,
+        agenda_item_warning=agenda_item_warning,
     )
 
     @app.middleware("http")

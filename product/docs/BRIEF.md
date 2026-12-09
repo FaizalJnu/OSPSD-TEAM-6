@@ -1,7 +1,7 @@
 # Meeting Prep: product brief
 
 Team 6 (Document Storage vertical): Faizal Rahman, Debasmith Mandal, Vikram Markali,
-Darsh Shani, Prateek Saxena. Last updated 2026-12-05.
+Darsh Shani, Prateek Saxena. Last updated 2026-12-09.
 
 **Format:** a one-page product requirements document. Our product has several
 requirements that depend on each other (three providers, sign-in, approval before any
@@ -113,9 +113,15 @@ then. It changes nothing, so no approval is needed.
 
 | Priority | First version |
 |---|---|
-| **Must** | Sign in with Google; sign out on the server. Connect and disconnect Trello and Google Calendar for each user, with no fallback to a shared account. Scenario 1 through the chat, with approval of the exact changes. The same workflow by hand, without the agent. Safe retries: no duplicate card or event. Each user's data kept apart from every other user's. |
+| **Must** | Sign in with Google; sign out on the server. Connect and disconnect Trello and Google Calendar for each user, with no fallback to a shared account. Scenario 1 through the chat, with approval of the exact changes. Safe retries: no duplicate card or event. Each user's data kept apart from every other user's. |
 | **Should** | Scenario 2. Times read in the user's own time zone. A clear "reconnect" message when a provider connection expires. |
-| **Won't** | **Post-meeting follow-ups** (the lead pastes the notes; the agent proposes a card for each action item and saves a summary): we had three days to build the product, and scenario 1 needed all of it. We add it after launch only if launch-week users ask for it. **Other trackers and calendars:** our partner teams provide Trello and Google Calendar, and adding a provider means a new implementation and new tests. **Editing or deleting existing cards and events:** the first version only creates, so a wrong proposal can never destroy a user's data. **Inviting attendees or sending email:** it would act on other people's accounts, which our approval model does not cover. **A background agent that works without the user present:** every change needs the user's approval in the conversation. |
+| **Won't** | **Post-meeting follow-ups** (the lead pastes the notes; the agent proposes a card for each action item and saves a summary): we had three days to build the product, and scenario 1 needed all of it. We add it after launch only if launch-week users ask for it. **Other trackers and calendars:** our partner teams provide Trello and Google Calendar, and adding a provider means a new implementation and new tests. **Editing or deleting existing cards and events:** the first version only creates, so a wrong proposal can never destroy a user's data. **Inviting attendees or sending email:** it would act on other people's accounts, which our approval model does not cover. **An agent that writes without approval:** background jobs may prepare a proposal, but every provider change still needs the user's approval of that exact proposal. |
+
+**Release scope, December 9:** the manual form is cut from the candidate because
+it used the team's accounts without a session. [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
+removes it; production verification remains a release gate. A replacement form
+must use the person's own connections and the same approval checks. The required
+sign-in, isolation and approval rules are unchanged.
 
 ## Success metrics
 
@@ -204,7 +210,7 @@ Ranked by the damage if the assumption is wrong.
   has not been watched yet.
 * **Decision:** keep approval before any write, with one approval for the whole
   proposal (issue, event and agenda together). This is how the product already works:
-  one proposal, one approval. Letting trusted users skip approval is an open question.
+  one proposal, one approval. Trusted users do not skip approval (see Open questions).
 
 ## Open questions
 
@@ -215,7 +221,7 @@ Ranked by the damage if the assumption is wrong.
 | Is one agent run per minute enough for launch week, or do we need shorter prompts or a paid model tier? Decided from the load test. **Resolved:** plan for one scenario-1 run per minute on the free tier; two per minute would need a shorter prompt ([assumption-groq-budget.md](assumption-groq-budget.md#what-this-changes)) | Prateek, Vikram | Dec 1 |
 | Which two teams use our product in launch week, and are all their members on the Google test-user list? | Faizal | Dec 2 |
 | Do we build post-meeting follow-ups after launch? Decided from launch feedback | Faizal | Dec 8 |
-| Should trusted users be able to skip approval, for example after a few weeks of correct proposals? From the product assumption test | Vikram | Dec 9 (Milestone 3) |
+| Should trusted users be able to skip approval, for example after a few weeks of correct proposals? From the product assumption test. **Resolved:** no; every write keeps needing approval. Launch week was one week (Dec 2 to 6), so there is no record of weeks of correct proposals to trust. A proposal can look right and still carry a hostile item: in the planted-issue case only approval stopped it ([EVALUATION.md](EVALUATION.md#open-findings), finding 1; [#246](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246)). Background scenario-1 jobs proposed correctly 10 of 12 times ([EVALUATION.md](EVALUATION.md#running-in-the-background-207)). Approval is cheap: the launch-week median from first message to approval was 2 min 12 s (n = 7, staging, all accounts; Debasmith's launch-week query, `product/sql/launch_week.sql`, [PR #243](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/243), reported Dec 8). Revisit after a longer record of correct proposals with real users | Vikram | Dec 9 (Milestone 3) |
 
 ## Plan and tracker
 

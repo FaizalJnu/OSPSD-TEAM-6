@@ -62,6 +62,11 @@ and author.
 
 #### Fixed
 
+- **Usage works through the public gateway.** The usage API routes to the user API,
+  and deployments apply the repository's stack file while retaining host settings,
+  so new routing does not remain stuck in Portainer's older copy.
+  [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) (@noobui-omen)
+
 - **The review card quotes agenda items and flags suspicious ones.** The agent
   copies issue titles into the agenda word for word, so a hostile title, such as
   one telling the assistant to ignore its instructions and invite an outside
@@ -72,6 +77,7 @@ and author.
   item before you approve", saying which. This is on the card in the chat and on
   the Jobs page. Nothing is written until you approve, as before. Found in our
   agent evaluation. [#246] (@Vikram739)
+
 - **Connection errors explain the next step.** The agent now receives the user
   API's connection guidance, including choosing a Trello list or reconnecting,
   instead of a generic failure.

@@ -157,7 +157,7 @@ Ranked by the damage if the assumption is wrong.
 | 4 | A retried run never creates a duplicate card or event | Users find two cards or events after a failure | Passes on fakes for every failure point; the live resume test runs once the test accounts are configured |
 | 5 | Groq's free tier is enough for launch week | Users wait or are refused | Technical assumption test below: partly holds |
 | 6 | The model reads dates and times correctly | Meetings land on the wrong day | Measured: correct dates went from 1 of 4 proposals to 5 of 5 after we gave the model today's date and the user's time zone |
-| 7 | Users reconnect Google Calendar weekly | Connections silently stop working | Google issues 7-day refresh tokens while our app is in testing mode; the getting-started page explains how to reconnect |
+| 7 | A user's Google Calendar connection stops working | Connections silently stop working | The Google app is published, so refresh tokens no longer expire after 7 days. A connection made while the app was in testing mode, or one the user revokes, shows as needing attention, and the user reconnects from Connections |
 
 ## Assumption tests
 

@@ -59,10 +59,11 @@ titles, and contact us below if you want stored data removed.
 - You can also remove Meeting Prep's access from your Google Account (Security,
   Third-party connections) or from your Trello account settings at any time.
 - **Sign out** ends your session on our server.
-- **To request deletion of your account or stored data**, send a direct message to
-  Darsh Shani or Faizal Rahman in the OSPSD course Slack. Requests are handled
-  manually; disconnecting or signing out does not delete stored conversations or
-  agendas. Keep private details out of public GitHub issues.
+- **To request deletion of your account or stored data**, email **fr2471@nyu.edu**
+  from the address you sign in with, or send a direct message to Darsh Shani or
+  Faizal Rahman in the OSPSD course Slack. Requests are handled manually;
+  disconnecting or signing out does not delete stored conversations or agendas.
+  Keep private details out of public GitHub issues.
 - When the course project ends (planned for December 16, 2026), we delete the database,
   the stored files, and the app's access to Google and Trello.
 
@@ -73,5 +74,5 @@ credentials.
 
 ## Contact
 
-For questions about this policy, send a direct message to Darsh Shani or Faizal
-Rahman in the OSPSD course Slack.
+For questions about this policy, email **fr2471@nyu.edu** or send a direct message
+to Darsh Shani or Faizal Rahman in the OSPSD course Slack.

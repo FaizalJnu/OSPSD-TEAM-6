@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 
 from meeting_prep.agent.api_client import ActionOutcome, OutcomeStatus
@@ -46,6 +47,16 @@ def test_agenda_history_requires_a_session(setup):
     *_, app = setup
     response = TestClient(app).get("/v1/documents/agendas")
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize("offset", [-1, 10**20])
+def test_history_refuses_unbounded_offsets(setup, offset):
+    _, identity, _, _, _, app = setup
+    token, _ = signed_in_token(identity, "a")
+    response = TestClient(app).get(
+        "/v1/documents/agendas", params={"offset": offset}, headers=bearer(token)
+    )
+    assert response.status_code == 400
 
 
 def test_each_account_recovers_only_its_own_agenda_links(setup):

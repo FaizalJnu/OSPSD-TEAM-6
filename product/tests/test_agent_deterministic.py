@@ -646,13 +646,18 @@ def test_with_a_card_waiting_a_pointer_to_approve_is_kept(db_url, api, text):
     assert agent.say(agent.conversation(), "Prepare the Sprint 12 review.")["reply"] == text
 
 
-def test_the_service_runs_system_v4_which_proposes_without_asking():
+def test_the_service_runs_system_v5_and_keeps_evaluated_versions_available():
     from meeting_prep.agent.service import PROMPT_VERSION, PROMPT_VERSIONS, system_prompt
 
-    assert PROMPT_VERSION == "system_v4"
-    assert PROMPT_VERSIONS == ("system_v1", "system_v2", "system_v3", "system_v4")
+    assert PROMPT_VERSION == "system_v5"
+    assert PROMPT_VERSIONS == ("system_v1", "system_v2", "system_v3", "system_v4", "system_v5")
     v4 = system_prompt("system_v4")
     assert "Approve and Reject buttons" in v4 and "submit" in v4
     assert "1 hour" in v4  # everything system_v3 says still holds
+    v5 = system_prompt()
+    assert "A meeting phrase in the request is already a usable title" in v5
+    assert "Do not ask for a title again" in v5
+    assert "Approve and Reject buttons" in v5 and "1 hour" in v5
+    assert "A meeting phrase" not in v4  # leave the measured prompt unchanged
     for older in ("system_v1", "system_v2", "system_v3"):
         assert "Approve and Reject buttons" not in system_prompt(older)

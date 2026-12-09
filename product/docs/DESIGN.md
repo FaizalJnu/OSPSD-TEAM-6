@@ -16,7 +16,7 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 
 **Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging (Observed, 4); its live traces are still Planned.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-09
 
 Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teammate or another team), **Planned**, **Assumed**, **Estimate**.
 
@@ -555,7 +555,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 **Logging.** The api runs uvicorn without access logs and its Traefik router has access logging off, because OAuth callback URLs carry one-time codes.
 
-**Renewals.** The Google test account's refresh token lasts 7 days while the OAuth app is in Testing mode; renew it before Demo Day (Dec 9) by re-running the authorize step and replacing both the host file and CALENDAR_TOKEN_JSON. The Trello token expires 2026-12-23. CONNECTION_TOKEN_KEY accepts a comma-separated list, newest first, so it can rotate without disconnecting users.
+**Renewals.** The Google OAuth app was published on December 3, 2026 (11.1), so refresh tokens issued after that no longer expire after 7 days. A Google test account token issued before then still lasts 7 days: renew it by re-running the authorize step and replacing both the host file and CALENDAR_TOKEN_JSON. A token issued after publishing does not need this renewal. The Trello token expires 2026-12-23. CONNECTION_TOKEN_KEY accepts a comma-separated list, newest first, so it can rotate without disconnecting users.
 
 ## 4.5 Observability
 
@@ -866,6 +866,8 @@ Scenario 1 is "prepare a review meeting" (product/docs/assumption-groq-budget.md
 
 Users sign in through Google's Web OAuth client. The API uses PKCE, browser-bound state, and a verified Google ID token and nonce. Sessions are stored server-side, with only a hash of the session token in the database. Production cookies are Secure, HttpOnly, and SameSite. The API and agent check the session on each request.
 
+The Google OAuth app is published (In production) and not verified (Observed by Faizal in the Google Cloud console, December 3, 2026). Any Google account can sign in; it no longer has to be on a test-user list. Google shows "Google hasn't verified this app" at sign-in and at Calendar consent, and caps the app at 100 users of the Calendar scope until it is verified. Refresh tokens issued after publishing no longer expire after 7 days. A Calendar grant made while the app was in Testing mode still expires, and that user reconnects once. The consent screen links the privacy policy, [PRIVACY.md](PRIVACY.md). We did not request verification: it takes days to weeks, and launch week's users, two other teams and the course staff, are well under 100 (Estimate). We revisit this if more than 100 users need Calendar.
+
 Sessions expire eight hours after sign-in. Sign-out revokes the current session, so replaying its token fails in both services. A session on a lost device can remain valid until expiry. Early revocation requires operator assistance because the current interface has no device-management or sign-out-all feature. Provider connections remain stored across sign-outs.
 
 ## 11.2 Provider connections
@@ -1088,6 +1090,11 @@ Removed the interface's form by hand ([PR #259](https://github.com/FaizalJnu/OSP
 - The form sent every meeting to the Milestone 1 service with the web server's PRODUCT_API_KEY and never asked for sign-in. So anyone could create a card, and try to create an event and agenda, with the team's own Trello, Calendar and storage. That broke the brief's rule of no fallback to a shared account, and the privacy page's promise that cards and events are created in your own accounts.
 - Section 9: the interface no longer lists the form or calls the Milestone 1 service, and holds no key. A boundary test fails if any interface module reads PRODUCT_API_KEY, and a page test checks that /prepare and POST /runs no longer exist, signed in or not. The diagram shows the deploy smoke check as the Milestone 1 service's only caller.
 - Scenario 1 is unchanged: it runs only through an approved proposal, with the signed-in person's own connections (section 10).
+
+Recorded that the Google sign-in app is published (#183, #271):
+
+- 11.1: any Google account can sign in; the unverified-app warning, the 100-user cap on the Calendar scope, and refresh tokens that no longer expire after 7 days. Verification is not requested, with the condition for revisiting it.
+- 4.4, Renewals: only tokens issued while the app was in Testing mode still need the 7-day renewal.
 
 # Revision notes, 2026-12-07
 

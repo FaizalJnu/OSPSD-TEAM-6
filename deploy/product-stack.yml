@@ -63,7 +63,7 @@ services:
     labels:
       - traefik.enable=true
       # Sign-in, provider callbacks and the agent's reads and approved writes.
-      - traefik.http.routers.dsm-${ENV_NAME}-api.rule=Host(`${PUBLIC_HOST}`) && (PathPrefix(`/v1/auth`) || PathPrefix(`/v1/connections`) || PathPrefix(`/v1/documents`) || PathPrefix(`/v1/calendar`) || PathPrefix(`/v1/issues`) || PathRegexp(`^/v1/proposals/[^/]+/execute$$`))
+      - traefik.http.routers.dsm-${ENV_NAME}-api.rule=Host(`${PUBLIC_HOST}`) && (PathPrefix(`/v1/auth`) || PathPrefix(`/v1/connections`) || PathPrefix(`/v1/documents`) || PathPrefix(`/v1/calendar`) || PathPrefix(`/v1/issues`) || Path(`/v1/usage`) || PathRegexp(`^/v1/proposals/[^/]+/execute$$`))
       - traefik.http.routers.dsm-${ENV_NAME}-api.entrypoints=websecure
       # OAuth callback URLs carry one-time codes, so Traefik must not log them.
       - traefik.http.routers.dsm-${ENV_NAME}-api.observability.accessLogs=false

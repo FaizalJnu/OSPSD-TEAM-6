@@ -43,6 +43,14 @@ class ConversationRecord:
     created_at: datetime
 
 
+@dataclass(frozen=True)
+class SavedAgenda:
+    path: str
+    title: str
+    start: str
+    end: str
+
+
 def new_id() -> str:
     return uuid.uuid4().hex
 
@@ -345,6 +353,42 @@ class AgentStore:
                     )
                 )
             return True
+
+    def saved_agendas(self, user: str, *, offset: int = 0, limit: int = 25) -> list[SavedAgenda]:
+        """Completed meeting agendas, joined and filtered by the owner on both tables."""
+        with self._session() as session:
+            rows = session.execute(
+                select(ProposalRow, OutcomeRow)
+                .join(OutcomeRow, OutcomeRow.proposal_id == ProposalRow.id)
+                .where(
+                    ProposalRow.user_id == user,
+                    ProposalRow.status == "executed",
+                    OutcomeRow.user_id == user,
+                    OutcomeRow.kind == "create_review_meeting",
+                    OutcomeRow.status == "succeeded",
+                )
+                .order_by(OutcomeRow.recorded_at.desc(), OutcomeRow.id.desc())
+                .offset(offset)
+                .limit(limit)
+            )
+            result = []
+            for proposal, outcome in rows:
+                agenda = outcome.detail.get("agenda")
+                actions = proposal.actions
+                if not isinstance(agenda, dict) or outcome.action_index >= len(actions):
+                    continue
+                arguments = actions[outcome.action_index].get("arguments", {})
+                path = agenda.get("path")
+                title, start, end = (arguments.get(key) for key in ("title", "start", "end"))
+                if (
+                    isinstance(path, str)
+                    and path.startswith("/reviews/")
+                    and isinstance(title, str)
+                    and isinstance(start, str)
+                    and isinstance(end, str)
+                ):
+                    result.append(SavedAgenda(path, title, start, end))
+            return result
 
     def outcomes(self, user: str, proposal_id: str) -> list[ActionOutcome]:
         with self._session() as session:

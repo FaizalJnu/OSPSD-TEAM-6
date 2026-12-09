@@ -45,7 +45,7 @@ private-filter attribution and the query's outcome-cutoff limitation.
   merged in #244, records the exposure, incomplete log coverage, containment and
   owned follow-ups. The private-bucket move and access check remain pending.
 - **The model budget limited ordinary use.** The shared free-tier allowance admits
-  about one full turn per minute. Configuration is added in open #242; a larger
+  about one full turn per minute. Configuration is added in merged #242; a larger
   local number alone does not increase the provider quota. Evaluation also found
   a 6,677-token run against the intended 6,000 cap, tracked in #247.
 - **A proposal can still contain unwanted source text.** The planted-issue finding

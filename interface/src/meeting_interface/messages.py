@@ -1,4 +1,4 @@
-"""Words the person sees: step names and what to do after each error.
+"""Words the person sees: what to do after each error, and job and stop reasons.
 
 This module only translates. It holds no product rules: whether a step ran,
 failed, or may have happened, and whether a retry is safe, always come from the
@@ -8,26 +8,9 @@ API service.
 from dataclasses import dataclass
 
 from meeting_interface.api_client import API_UNREACHABLE, BAD_RESPONSE
-from meeting_interface.models import StepStatus
 
 # Shown next to a run ID, which otherwise reads as an unexplained code (#219).
 RUN_REFERENCE = "Your reference for this meeting. Include it if you report a problem."
-
-# design §1.3: the five steps, in order.
-STEP_LABELS = {
-    "claim_run": "Start the run",
-    "create_issue": "Open the tracker issue",
-    "create_event": "Book the calendar event",
-    "write_agenda": "Save the agenda",
-    "finish_run": "Finish",
-}
-
-STATUS_LABELS = {
-    StepStatus.OK: "Done",
-    StepStatus.FAILED: "Failed",
-    StepStatus.UNKNOWN: "Not sure",
-    StepStatus.PENDING: "Not run",
-}
 
 
 @dataclass(frozen=True)
@@ -48,8 +31,8 @@ ERROR_HELP = {
         "Fix the field named below and send it again.",
     ),
     "unauthorized": ErrorHelp(
-        "This page is not allowed to use the service.",
-        "Tell the team: the interface's API key is missing or wrong.",
+        "You are not signed in.",
+        "Sign in again, then try again.",
     ),
     "permission_denied": ErrorHelp(
         "A connected service refused access.",
@@ -102,18 +85,6 @@ UNKNOWN_ERROR = ErrorHelp(
     "Something went wrong.",
     "Try again. If it keeps happening, tell the team which step failed.",
 )
-
-
-def step_label(name: str) -> str:
-    return STEP_LABELS.get(name, name.replace("_", " ").capitalize())
-
-
-def status_label(status: StepStatus) -> str:
-    return STATUS_LABELS[status]
-
-
-def error_help(code: str) -> ErrorHelp:
-    return ERROR_HELP.get(code, UNKNOWN_ERROR)
 
 
 # Why a run ended without a reply (agent service stop reasons, product/docs/agent.md).

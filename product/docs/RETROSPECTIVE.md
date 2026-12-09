@@ -58,8 +58,9 @@ earlier outside access. Private storage and the access checks remain pending.
 December 9 exposed a second boundary failure: **Prepare by hand** accepted
 signed-out submissions and used the team's provider credentials. Team 1's card
 landed on the team's board, even though the agent used the person's connections.
-[#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) removes that form. The
-removal is reviewed but still needs merging and production verification. The
+[#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) removes that form from
+`dev`; production keeps it until the next release, and the 404 checks there are
+still to do. The
 board being private does not prevent writes to the wrong account. We must check
 every entry point, including older pages, against identity and approval rules.
 

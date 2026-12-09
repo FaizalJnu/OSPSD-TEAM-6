@@ -3,7 +3,6 @@ from fastapi.testclient import TestClient
 
 from meeting_interface.app import WebSettings, create_app
 from meeting_interface.fake_agent import FakeAgentClient
-from meeting_interface.fake_api import FakeApiClient
 from meeting_interface.fake_auth import FakeAuthClient
 from meeting_interface.fake_connections import FakeConnectionsClient
 from meeting_interface.fake_documents import FakeDocumentsClient
@@ -14,11 +13,6 @@ ORIGIN = "http://testserver"
 # the API's local-development name.
 SESSION_COOKIE = "meeting_session"
 TOKEN = "a" * 43
-
-
-@pytest.fixture
-def fake_api() -> FakeApiClient:
-    return FakeApiClient()
 
 
 @pytest.fixture
@@ -48,7 +42,6 @@ def fake_usage() -> FakeUsageClient:
 
 @pytest.fixture
 def app(
-    fake_api: FakeApiClient,
     fake_agent: FakeAgentClient,
     fake_auth: FakeAuthClient,
     fake_connections: FakeConnectionsClient,
@@ -56,9 +49,7 @@ def app(
     fake_usage: FakeUsageClient,
 ):
     web = WebSettings(session_cookie=SESSION_COOKIE, public_origin=ORIGIN)
-    return create_app(
-        fake_api, fake_agent, fake_auth, web, fake_connections, fake_documents, fake_usage
-    )
+    return create_app(fake_agent, fake_auth, web, fake_connections, fake_documents, fake_usage)
 
 
 @pytest.fixture
@@ -75,6 +66,7 @@ def anon(app) -> TestClient:
     return TestClient(app)
 
 
+# What the removed form by hand posted, for checking that nothing accepts it.
 FORM = {
     "title": "Sprint review",
     "day": "2026-11-27",

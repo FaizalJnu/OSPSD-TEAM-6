@@ -19,9 +19,9 @@ from fastapi.templating import Jinja2Templates
 from meeting_interface.agent_client import AgentClient, AgentError
 from meeting_interface.agent_models import Job, OutcomeStatus, Proposal
 from meeting_interface.chat import remember_conversation
-from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
 from meeting_interface.messages import job_failure_text, job_help, job_status_label
 from meeting_interface.session import WebSettings, session_token
+from meeting_interface.time_zones import DEFAULT_TIME_ZONE, TIME_ZONES
 
 # The agent service accepts 1 to 64 printable ASCII characters as an Idempotency-Key.
 IDEMPOTENCY_KEY = re.compile(r"[!-~]{1,64}")

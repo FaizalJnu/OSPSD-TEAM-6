@@ -137,16 +137,6 @@ The page always says what happened and what to do next. The common cases:
 | A connection card says **Needs attention** | Access expired or was revoked. Select **Reconnect** on the Connections page. |
 | Access was not granted | On the provider's page, allow access, or select **Connect** again. |
 
-## Prepare a meeting by hand
-
-**Prepare by hand** (also linked at the bottom of the home page) runs the same workflow
-without the agent: fill in the title, date,
-start and end time, time zone and agenda items (one per line), then select
-**Prepare meeting**. The page shows each step: start the run, open the tracker issue,
-book the calendar event, save the agenda, finish. Sending the same form again never
-creates a second issue or event: it finishes whatever did not finish, or says the
-meeting was already prepared.
-
 ## Light or dark
 
 Meeting Prep follows your device's light or dark setting. To choose, select the moon or

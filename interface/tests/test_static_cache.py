@@ -20,7 +20,7 @@ STATIC = Path(app_module.__file__).parent / "static"
 TEMPLATES = Path(app_module.__file__).parent / "templates"
 LINK = re.compile(r'(?:href|src)="([^"]*/static/[^"]*)"')
 VERSIONED = re.compile(r"/static/([^?\"]+)\?v=([0-9a-f]{10})")
-PAGES = ["/", "/prepare", "/chat", "/jobs", "/jobs/j-1", "/connections", "/agenda?path=/a.md"]
+PAGES = ["/", "/chat", "/jobs", "/jobs/j-1", "/connections", "/agenda?path=/a.md"]
 
 
 @pytest.fixture(params=["signed in", "signed out"])

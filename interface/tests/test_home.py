@@ -91,7 +91,6 @@ def test_signed_in_home_has_the_ask_box_suggestions_and_today(client):
         assert f'data-suggestion="{escape(suggestion)}"' in page
     assert ">Today</h2>" in page
     assert '<a class="all" href="/jobs">See all jobs</a>' in page
-    assert '<a href="/prepare">Prepare a meeting by hand</a>' in page
     assert "/static/home.js" in page
 
 
@@ -479,7 +478,6 @@ def test_markup_in_a_job_request_is_escaped(client, fake_agent):
         ("/chat", "/chat"),
         ("/jobs", "/jobs"),
         ("/jobs/j-1", "/jobs"),
-        ("/prepare", "/prepare"),
         ("/connections", "/connections"),
         ("/agendas", "/agendas"),
         ("/agenda?path=/reviews/missing.md", "/agendas"),
@@ -494,7 +492,6 @@ def test_the_menu_highlights_the_current_page(client, path, current):
         "/",
         "/chat",
         "/jobs",
-        "/prepare",
         "/connections",
         "/agendas",
         "/usage",

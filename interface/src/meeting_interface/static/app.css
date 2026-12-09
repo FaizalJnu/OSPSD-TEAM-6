@@ -141,7 +141,6 @@ a.pill:hover { background: var(--hover); border-color: var(--tag); }
 .st.unsure { color: var(--warn); border-color: currentColor; }
 .st i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
 .all { font-size: 13.5px; color: var(--muted); }
-.hand { margin-top: 24px; font-size: 14px; color: var(--muted); }
 
 /* Animations. Cards rise in one after another; :nth-child sets the delay, because the
    policy blocks style="" and so per-card style variables. */
@@ -175,18 +174,15 @@ a.pill:hover { background: var(--hover); border-color: var(--tag); }
   .today-jobs li:hover { transform: none; }
 }
 
-/* The other pages: forms, chat, proposals, jobs, connections, the run by hand */
+/* The other pages: forms, chat, proposals, jobs, connections */
 main form { display: grid; gap: 0.75rem; }
 main form.ask { display: block; }
 main label { display: grid; gap: 0.25rem; }
 main label.toggle { display: inline-flex; }
 main input, main select, main textarea { padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
 main form > button, .decision button { justify-self: start; }
-.times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .error { background: var(--bad); border-left: 4px solid var(--bad-ink); border-radius: 12px; padding: 0.4rem 1rem; }
 .error h2 { font-size: 20px; margin: 8px 0 4px; }
-.steps { padding-left: 1.25rem; }
-.steps li { margin: 0.5rem 0; }
 .status { font-weight: 600; margin-left: 0.5rem; }
 .detail { display: block; color: var(--muted); }
 [data-status="failed"] .status { color: var(--bad-ink); }

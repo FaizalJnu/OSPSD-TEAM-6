@@ -793,7 +793,7 @@ The product is three processes (the interface, the user API and the agent servic
 
 | Component | Code | What it owns | Connects to |
 |---|---|---|---|
-| Interface | interface/src/meeting_interface/: app.py (pages and the by-hand form), chat.py (chat, approve, reject), session.py (who is signed in, sign-out), agent_client.py, api_client.py, auth_client.py, templates/ | Server-rendered pages. It holds no data of its own and decides nothing: it shows what the services return. It reads the session cookie the user API sets, and sends it on as a Bearer token. Merged in #110, #121 and #129 | User API: GET /v1/auth/session on each request and POST /v1/auth/sign-out (auth_client.py). Agent service: /v1/conversations and /v1/proposals (agent_client.py). Milestone 1 service: POST /v1/review-meetings with PRODUCT_API_KEY, for the by-hand form (api_client.py). Never a provider or the database; interface/tests/test_boundary.py enforces this |
+| Interface | interface/src/meeting_interface/: app.py (pages, security and cache headers), chat.py (chat, approve, reject), session.py (who is signed in, sign-out), agent_client.py, api_client.py, auth_client.py, templates/ | Server-rendered pages. It holds no data of its own and decides nothing: it shows what the services return. It reads the session cookie the user API sets, and sends it on as a Bearer token. Merged in #110, #121 and #129 | User API: GET /v1/auth/session on each request and POST /v1/auth/sign-out (auth_client.py). Agent service: /v1/conversations and /v1/proposals (agent_client.py). It holds no key of its own and never calls the Milestone 1 service; interface/tests/test_boundary.py fails if a module reads PRODUCT_API_KEY. Never a provider or the database; interface/tests/test_boundary.py enforces this |
 | User API | product/src/meeting_prep/api/: user_api.py (create_user_app, build_user_app), sign_in.py (GoogleIdentity, SessionAuth), providers.py (ConnectionResolver), provider_tokens.py | Google sign-in and sessions (/v1/auth/sign-in, /v1/auth/callback, /v1/auth/session, /v1/auth/sign-out). The per-user reads: GET /v1/issues/open, GET /v1/calendar/upcoming, GET /v1/documents. The only write path for a signed-in user: POST /v1/proposals/{id}/execute, which runs the review-meeting Orchestrator in this process. Merged in #124 and #136 | The database (IdentityStore, AgentStore, ConnectionStore). Storage, tracker and calendar through the adapters, built for the verified user by providers.py |
 | Agent service | product/src/meeting_prep/agent/ (section 8) | Conversations, agent runs, proposals and approvals. Calls the model. Merged in #114, #116, #118 and #124 | The database (IdentityStore, AgentStore). The model. The user API over HTTP (http_api.py), forwarding the user's session token. Never a provider |
 | Milestone 1 review-meetings service | api/main.py (create_app, build_app), orchestrator.py, run_record.py, agenda.py, adapters/, factories.py, config.py | POST /v1/review-meetings for the team's one test account, behind PRODUCT_API_KEY, plus /health and /health/providers (sections 1 to 3). Its Orchestrator is also the workflow the user API runs on execute | The providers named by STORAGE_PROVIDER, TRACKER_PROVIDER and CALENDAR_PROVIDER. It does not use the database on dev |
@@ -818,8 +818,8 @@ User API (api/user_api.py) ◄────────────────�
 
 User API and agent service ──► one database (DATABASE_URL)
 
-Interface by-hand form ── Bearer PRODUCT_API_KEY ──► Milestone 1 service (api/main.py)
-                                                       └──► the team's test accounts
+Deploy smoke check ── Bearer PRODUCT_API_KEY ──► Milestone 1 service (api/main.py)
+                                                  └──► the team's test accounts
 ```
 
 # 10. Scenario 1 traced: prepare a review meeting
@@ -1093,6 +1093,12 @@ Recorded that the meeting service is live in production since release v0.3.0 (#2
 - Open questions 3 and 10: closed for the meeting service.
 
 # Revision notes, 2026-12-09
+
+Removed the interface's form by hand ([PR #259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)), after another team's tester reported privately that its card landed on our review board instead of their own:
+
+- The form sent every meeting to the Milestone 1 service with the web server's PRODUCT_API_KEY and never asked for sign-in. So anyone could create a card, and try to create an event and agenda, with the team's own Trello, Calendar and storage. That broke the brief's rule of no fallback to a shared account, and the privacy page's promise that cards and events are created in your own accounts.
+- Section 9: the interface no longer lists the form or calls the Milestone 1 service, and holds no key. A boundary test fails if any interface module reads PRODUCT_API_KEY, and a page test checks that /prepare and POST /runs no longer exist, signed in or not. The diagram shows the deploy smoke check as the Milestone 1 service's only caller.
+- Scenario 1 is unchanged: it runs only through an approved proposal, with the signed-in person's own connections (section 10).
 
 Recorded that the Google sign-in app is published (#183, #271):
 

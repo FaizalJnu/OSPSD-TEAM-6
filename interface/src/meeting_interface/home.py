@@ -21,7 +21,6 @@ from meeting_interface.agent_models import Job
 from meeting_interface.chat import conversation_for, remember_conversation
 from meeting_interface.connections import LABELS
 from meeting_interface.connections_client import Connection, ConnectionsClient, ConnectionsError
-from meeting_interface.form import DEFAULT_TIME_ZONE, TIME_ZONES
 from meeting_interface.jobs import (
     JOB_ID,
     JOBS_SHOWN,
@@ -32,6 +31,7 @@ from meeting_interface.jobs import (
 )
 from meeting_interface.messages import agent_help, job_help
 from meeting_interface.session import WebSettings, session_token
+from meeting_interface.time_zones import DEFAULT_TIME_ZONE, TIME_ZONES
 
 # Today's list shows at most this many jobs; the Jobs page has the rest.
 TODAY_SHOWN = 5

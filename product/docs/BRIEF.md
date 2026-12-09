@@ -127,9 +127,12 @@ then. It changes nothing, so no approval is needed.
 | **Should** | Scenario 2. Times read in the user's own time zone. A clear "reconnect" message when a provider connection expires. |
 | **Won't** | **Post-meeting follow-ups** (the lead pastes the notes; the agent proposes a card for each action item and saves a summary): we had three days to build the product, and scenario 1 needed all of it. We add it after launch only if launch-week users ask for it. **Other trackers and calendars:** our partner teams provide Trello and Google Calendar, and adding a provider means a new implementation and new tests. **Editing or deleting existing cards and events:** the first version only creates, so a wrong proposal can never destroy a user's data. **Inviting attendees or sending email:** it would act on other people's accounts, which our approval model does not cover. **An agent that writes without approval:** background jobs may prepare a proposal, but every provider change still needs the user's approval of that exact proposal. |
 
-**Release scope, December 9:** the manual form is cut from the candidate because
-it used the team's accounts without a session. [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
-removes it; production verification remains a release gate. A replacement form
+**Release scope, December 9:** the manual form (**Prepare by hand**) is removed
+because it used the team's accounts without a session. [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259)
+removes it from `dev`: `/prepare` and `POST /runs` return 404 whether or not the
+person is signed in, and the interface holds no team key. Scenario 1 is now
+available only through the chat. Production keeps the form until the next
+release, and checking both routes there is a release gate. A replacement form
 must use the person's own connections and the same approval checks. The required
 sign-in, isolation and approval rules are unchanged.
 

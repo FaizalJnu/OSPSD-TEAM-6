@@ -17,6 +17,13 @@ and author.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
+Meeting Prep after launch week (HW3 Milestone 3): background agent jobs and the
+Jobs page, the Usage and Agendas pages, a new home page and dark theme, the fixes
+from launch feedback, and the removal of Prepare by hand. The storage service is
+unchanged since 0.3.0.
+
 ### Meeting Prep
 
 #### Added
@@ -466,7 +473,8 @@ list the known gaps that 0.1.0 fixed.
 - Test foundation [#3] and team workflow docs [#6] (@FaizalJnu). A controllable
   storage fake for tests [#18] and the architecture document [#20] (@Vikram739).
 
-[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.3.0...dev
+[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.4.0...dev
+[0.4.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0-rc.1...v0.1.0

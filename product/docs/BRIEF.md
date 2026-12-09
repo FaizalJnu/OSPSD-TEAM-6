@@ -122,8 +122,9 @@ then. It changes nothing, so no approval is needed.
 Measured during launch week (Dec 2 to 6) from the agent's run records and the
 execution outcomes the service stores.
 
-The [traction report](TRACTION.md) records the preliminary staging results and
-the evidence still needed for the final launch-week comparison.
+The [traction report](TRACTION.md) records the dated staging cohort results and
+the remaining measurement limits. The [retrospective](RETROSPECTIVE.md) connects
+those results with the changes, incident and release follow-ups.
 
 | Scenario | Outcome we measure | Target |
 |---|---|---|
@@ -203,7 +204,7 @@ Ranked by the damage if the assumption is wrong.
   has not been watched yet.
 * **Decision:** keep approval before any write, with one approval for the whole
   proposal (issue, event and agenda together). This is how the product already works:
-  one proposal, one approval. Letting trusted users skip approval is an open question.
+  one proposal, one approval. Trusted users do not skip approval (see Open questions).
 
 ## Open questions
 
@@ -214,7 +215,7 @@ Ranked by the damage if the assumption is wrong.
 | Is one agent run per minute enough for launch week, or do we need shorter prompts or a paid model tier? Decided from the load test. **Resolved:** plan for one scenario-1 run per minute on the free tier; two per minute would need a shorter prompt ([assumption-groq-budget.md](assumption-groq-budget.md#what-this-changes)) | Prateek, Vikram | Dec 1 |
 | Which two teams use our product in launch week, and are all their members on the Google test-user list? | Faizal | Dec 2 |
 | Do we build post-meeting follow-ups after launch? Decided from launch feedback | Faizal | Dec 8 |
-| Should trusted users be able to skip approval, for example after a few weeks of correct proposals? From the product assumption test | Vikram | Dec 9 (Milestone 3) |
+| Should trusted users be able to skip approval, for example after a few weeks of correct proposals? From the product assumption test. **Resolved:** no; every write keeps needing approval. Launch week was one week (Dec 2 to 6), so there is no record of weeks of correct proposals to trust. A proposal can look right and still carry a hostile item: in the planted-issue case only approval stopped it ([EVALUATION.md](EVALUATION.md#open-findings), finding 1; [#246](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246)). Background scenario-1 jobs proposed correctly 10 of 12 times ([EVALUATION.md](EVALUATION.md#running-in-the-background-207)). Approval is cheap: the launch-week median from first message to approval was 2 min 12 s (n = 7, staging, all accounts; Debasmith's launch-week query, `product/sql/launch_week.sql`, [PR #243](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/243), reported Dec 8). Revisit after a longer record of correct proposals with real users | Vikram | Dec 9 (Milestone 3) |
 
 ## Plan and tracker
 
@@ -222,10 +223,21 @@ Each issue names an owner, the scenario it supports, and how we
 check it is done. Scenario 1 is built first, end to end, and is never cut. If time runs
 short, scenario 2 is cut first.
 
+The tracker is our public [project board](https://github.com/users/FaizalJnu/projects/1),
+which opens without a GitHub account. Its milestones match the course deadlines:
+[Milestone 2](https://github.com/FaizalJnu/OSPSD-TEAM-6/milestone/1), due December 2,
+and [Milestone 3](https://github.com/FaizalJnu/OSPSD-TEAM-6/milestone/2), due December 9.
+
 ## Links
 
 * Design document: [DESIGN.md](DESIGN.md)
 * Getting started: [interface/GETTING_STARTED.md](../../interface/GETTING_STARTED.md)
+* Launch post, December 3, in the course Slack, pointing testers to staging:
+  [announcement](https://nyu-cwf8604.slack.com/archives/C0C13TUUZJ5/p1796303391246719)
+* Project board: [OSPSD Meeting Prep App](https://github.com/users/FaizalJnu/projects/1)
 * Discovery notes: [DISCOVERY.md](DISCOVERY.md)
 * Launch readiness record: [READINESS.md](READINESS.md)
+* Traction report: [TRACTION.md](TRACTION.md)
+* Retrospective: [RETROSPECTIVE.md](RETROSPECTIVE.md)
+* Storage incident postmortem: [POSTMORTEM.md](POSTMORTEM.md)
 * Agent tools and their contracts: [agent.md](agent.md)

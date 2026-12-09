@@ -102,9 +102,12 @@ class HttpApiClient:
             return payload
         error = payload.get("error")
         code = error.get("code") if isinstance(error, dict) else None
+        message = error.get("message") if isinstance(error, dict) else None
         raise ApiError(
             code if isinstance(code, str) else "api_error",
-            "The meeting API could not complete this operation.",
+            message
+            if isinstance(message, str) and message.strip()
+            else "The meeting API could not complete this operation.",
             may_have_applied=write
             and (
                 payload.get("may_have_applied") is True

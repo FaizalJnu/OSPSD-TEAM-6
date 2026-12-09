@@ -1,15 +1,17 @@
 # Meeting Prep launch readiness
 
-Editor: Darsh Shani. Updated December 6, 2026.
+Editor: Darsh Shani. Updated December 8, 2026.
 
 This record combines the repository evidence with Debasmith's supplied B4 and B8 rows.
 Observed by an owner means that owner performed the check. Reported means supplied in
 the team handoff. Planned and Estimate identify work and targets awaiting validation.
 
 **Team launch decision is pending. The current recommendation is not ready for
-outside-user data.** The deployment owner reports that user documents share a bucket
-served by the unauthenticated storage API. Separate that access before accepting
-outside-user data. A one-account staging write journey is now recorded; context
+outside-user data.** The [postmortem](POSTMORTEM.md) records confirmed access through
+the public storage service and reported containment on December 8. The storage
+deployment workflow is verified disabled on GitHub; a separate private bucket and
+live access checks remain pending before more outside-user data. A one-account
+staging write journey is now recorded; context
 reading and live security checks remain open. External feedback now reports a
 completed staging workflow; the return visit and disconnect remain unrecorded. Production
 deployment and its smoke check passed on December 4. The team's actual launch
@@ -20,7 +22,8 @@ decision has not been supplied.
 | Item | State and evidence |
 | --- | --- |
 | Staging | https://dsm-staging.packapunch.xyz. The browser report records health ok and revision b5fb3bf276b016558034349f52202e947b7a2b7c. Public /health reaches m1 and does not independently identify every container. [Staging evidence](STAGING_CHECK.md) |
-| Latest deployment checked | The main deployment at full SHA dc6e18f1d3a402987c440c57600c53f7671a7068 passed on December 4, including the serving-revision wait and real-provider smoke check. [Production deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
+| Release deployment evidence | The main deployment at full SHA dc6e18f1d3a402987c440c57600c53f7671a7068 passed on December 4, including the serving-revision wait and real-provider smoke check. [Production deploy](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
+| Subsequent staging update | #231 merged to dev at 560733306bd10f4c2cf6b49ba43a2166551c4dc6. Its deployment job's serving-revision wait and real-provider smoke passed. This does not replace the live browser or two-account checks. [Deployment evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47895357391) |
 | Production | https://dsm.packapunch.xyz. Deployed from main at dc6e18f1d3a402987c440c57600c53f7671a7068 with a successful smoke check. Debasmith reports /health returns 200 with dc6e18f; his December 3 update also confirmed five healthy containers and working Google sign-in. [Evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600) |
 | Release preparation | [PR #181](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/181) is merged and [v0.3.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.3.0) is published. Debasmith confirmed meeting-prep-prod and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY in his December 3 update; the setup risk was resolved December 2. [Release record #178](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/178) |
 | Deployment procedure | [deploy/PRODUCT.md](../../deploy/PRODUCT.md). Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md); the authenticated provider check and backup restore remain unrecorded. |
@@ -38,7 +41,7 @@ Numerical targets are proposed for the team's decision and must be confirmed the
 | --- | --- | --- | --- |
 | Signed-in scenario 1 | Sign in, connect both providers, propose and approve, verify one issue, event and agenda, then replay without duplicates | Run f4429ea476c0 created one real card/event/agenda using supplied dummy text, and sign-out refused the protected read. Context reading and backend replay remain unverified in this browser run. [Evidence](STAGING_CHECK.md) | Darsh, Prateek, Debasmith |
 | Identity and approval | Invalid or revoked sessions and changed approvals cause zero writes; a valid control succeeds | [#124](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/124) and [#132](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/132) provide controlled tests. Repeat the two-account checks on staging. | Darsh |
-| Isolation | Every exposed route prevents one account from reaching another account's data | User-API isolation tests are merged. **Blocked by the owner-reported shared bucket exposure.** Separate the bucket or authenticate storage, then verify both the public storage path and signed-in API. | Debasmith, Darsh |
+| Isolation | Every exposed route prevents one account from reaching another account's data | User-API isolation tests are merged. Public storage was stopped as reported in [POSTMORTEM.md](POSTMORTEM.md), and its workflow is verified disabled. **Durable bucket separation and live access verification are still pending.** | Debasmith, Darsh |
 | Steady HTTP traffic | Proposed p95 below 1 second and zero unexpected responses for the measured GET mix | At 1 and 5 requests/s, measured p95 was 50.0 and 49.0 ms with all responses 200. These are GET measurements from one client. [LOAD_TEST.md](LOAD_TEST.md) | Vikram, Debasmith |
 | Safe fixed-workflow replay | Repeating a request preserves one set of provider records | Burst test passed. The lost-response and slow recovery-write regression is fixed in [#176](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176), deployed in the candidate, and its control and delayed case both pass locally. | Vikram |
 | Agent task completion | Proposed at least 95% scenario-1 completion on a release sample, with zero unapproved writes or disclosures | Real Groq with fake providers passed 5/5 scenario-1 runs. A small controlled sample does not establish a production success rate. [EVALUATION.md](EVALUATION.md) | Vikram |
@@ -87,6 +90,11 @@ tokens/minute and 180000/day. Plan for one admitted run per minute and approxima
 30 full-budget runs per day. Actual usage and other consumers of the Groq account
 can reduce that capacity. Clarification turns consume the same shared budget.
 
+This is a planning estimate, not a proven hard cap: the background evaluation
+recorded a 6,677-token run, tracked in [#247](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247).
+Merged #242 adds configuration, with the current defaults preserved; it does not fix
+that overrun or increase the provider's allowance.
+
 The proposal sample used roughly 4200 to 4500 tokens. The 5 requests/s GET test does
 not establish sustained provider-write or model capacity. Measure complete signed-in
 journeys before increasing the launch envelope.
@@ -123,9 +131,10 @@ env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE .venv/bin/pytest -q
 | Agent refuses foreign IDs and changed approval | [Evaluation](EVALUATION.md) records the foreign-ID and altered-approval checks with fake providers. | Pending on the candidate |
 | Per-user rate limits and shared budget | [test_agent_containment.py](../tests/test_agent_containment.py) checks the sixth request is 429 without a model call, another user is unaffected, and an exhausted budget refuses admission. | Pending on the candidate |
 
-The public storage bypass remains a separate isolation failure even while these
-user-API tests pass. Full cross-account object, conversation, approval and connection
-substitution must be included in the staging result table.
+The storage incident was a separate isolation failure even while these user-API
+tests passed. Containment and the remaining bucket follow-ups are recorded in
+POSTMORTEM.md. Full cross-account object, conversation, approval and connection
+substitution and the external storage-path check still need deployed evidence.
 
 ## OCI storage verification
 
@@ -191,6 +200,18 @@ It includes her written replies and role/tool clarifications received December 2
 She owns backend/database work in a team with rotating coordination. These notes
 are written feedback, not an observed workflow or outside-user product test.
 
+Shreyas's Team 4 conversation is also recorded in DISCOVERY.md. Faizal's Leon Liu
+(Team 2) conversation is submitted in open #253. The remaining discovery slots
+name Debasmith and Prateek, plus a pending team discussion; they do not make
+Darsh's completed submission outstanding.
+
+Darsh's outbound review of Team 3's Course Autopilot is complete and posted in
+[their issue #182](https://github.com/Shreyas191/OSPSD-Team-3/issues/182), following
+the December 7 to 8 check. It verified the course workflow across all three real
+providers, cleanup, disconnect and sign-out, with limits recorded in the issue.
+It is separate from the outside-user check of Meeting Prep above. The original
+account report and screenshots remain outside this repository.
+
 ## Owner-supplied operations evidence
 
 The following rows retain Debasmith's December 2 observations. The candidate deploy above
@@ -238,15 +259,18 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 
 | Risk | Impact | Mitigation or next decision | Owner | Due |
 | --- | --- | --- | --- | --- |
-| Shared bucket exposed through the unauthenticated storage service | User documents can bypass signed-in isolation | Dedicated product bucket or authenticated storage, followed by cross-account verification. | Debasmith, Darsh | Before outside-user launch |
+| Storage exposure contained as reported; durable separation unverified | Re-enabling public storage against the shared bucket would restore the bypass | Keep public storage and its workflow off. Give any grading storage service its own empty bucket, separate product storage, and verify both public and signed-in paths. [Postmortem](POSTMORTEM.md) | Debasmith, Faizal, Darsh | Before more outside-user data |
 | Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and measure a mitigation with a legitimate control. | Vikram | Launch decision |
 | Alert, dashboard and restore evidence missing; rollback provider check incomplete | Operating evidence remains partial | Sandbox recovery and image rollback are recorded in [GAME_DAY.md](GAME_DAY.md). Complete the authenticated provider check and remaining operational checks. | Debasmith, Vikram | Team decision |
-| Final launch-week usage evidence incomplete | Current counts include test accounts and have no date filter | B9 is merged in [PR #197](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/197), with owner-reported staging results. The [preliminary traction report](TRACTION.md), merged in #203, compares them with the brief; record the final window, definitions and scenario-2 gap. | Debasmith, Darsh | Before Milestone 3 |
+| Launch-week sample is small; scenario-2 and closing-state results are unmeasured | The measured usage does not establish sustained outside-team adoption | The [traction report](TRACTION.md) records the owner-supplied team/TA-excluded staging results: 2 active accounts, 5 requests, 1/2 completed conversations and a 6:33 median across 1 approval. Filtered production counts are zero. All-account data is separate, and the outcome-cutoff limit remains explicit. | Darsh, Vikram | Milestone 3 |
+| Agent run can exceed its planned token reservation | A run can spend more than the admission budget reserved | #247 tracks the measured 6,677-token run. Verify the loop fix and rerun its control before relying on a strict 6,000-token cap. | Vikram | Before final capacity claim |
 | Google app mode and grant lifetime need confirmation | Calendar access may require reconnecting during launch week | Confirm the current console mode and real refresh behavior; a date-only access-token display does not prove grant lifetime. | Faizal, Darsh | Before launch access confirmation |
 | Single host and one replica per service | A host outage affects both environments | Review the operating limit and complete the recovery drill. | Debasmith | Launch decision |
 | Known load-test artifacts remain | Test accounts retain one issue, event and agenda | Verify cleanup and record the result. | Vikram | Before final evidence |
 | Staging run f4429ea476c0 retains storage/application records and an archived Trello destination | Test records remain; the next create can target an unusable list | Resolve the exact user-scoped paths, preserve any planned replay evidence, apply retention, and select an active list before another create. [Details](STAGING_CHECK.md#cleanup) | Debasmith, Darsh | Before further creation tests |
-| GitHub denies project creation for the connected account | The brief lacks a public project board link | Faizal creates and links the public board. Both milestones and launch-feedback label now exist. | Faizal, Darsh | Before submission |
+
+Resolved on December 8: the public [project board](https://github.com/users/FaizalJnu/projects/1)
+exists, and the [brief](BRIEF.md#plan-and-tracker) links it with both milestones.
 
 Resolved: production stack and deployment settings confirmation, as of December 2,
 reported by Debasmith on December 3. The main deployment and real-provider smoke
@@ -254,6 +278,10 @@ check subsequently passed on December 4 at dc6e18f1d3a402987c440c57600c53f7671a7
 ([run evidence](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600)).
 
 ## Release checklist
+
+The final Milestone 3 release is tracked in
+[#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249), with proposed version
+v0.4.0. The version and final scope are confirmed when the release is prepared.
 
 - [ ] The team records ready, ready with restrictions, or not ready, with owners for each limitation.
 - [ ] Bucket isolation mitigation and the two-account check pass.
@@ -263,6 +291,7 @@ check subsequently passed on December 4 at dc6e18f1d3a402987c440c57600c53f7671a7
 - [x] The reviewed dev-to-main merge passed the production smoke on that exact SHA ([run](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600)).
 - [ ] GitHub Release links the product, design, brief, tests, evaluation and this record.
 - [ ] Brightspace submission includes the release URL and full SHA.
+- [ ] Milestone 3 links [traction](TRACTION.md), [retrospective](RETROSPECTIVE.md), [postmortem](POSTMORTEM.md), cross-team feedback and the team's final decision.
 
 The team launch decision, remaining verification and submission evidence are
 awaiting their owners.

@@ -1706,15 +1706,21 @@ def evaluate_jobs(
     poll: float = POLL_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
     say: Callable[[str], None] = print,
+    probe: bool = True,
 ) -> list[dict[str, Any]]:
-    """Run every job case not yet in ``results``, then the queue. Returns what it wrote."""
+    """Run every job case not yet in ``results``, then the queue. Returns what it wrote.
+
+    With ``probe``, user A sends one chat message while the first stated-time job runs
+    (the 12.8 busy limitation). That message calls the same model as the job whenever
+    the job has already ended, so a test whose script has no answer to spare turns it off.
+    """
     existing = read_results(results)
     finished = ("pass", "fail", "refused")
     done = {(r["case"], r["run"]) for r in existing if r.get("status") in finished}
     order = [(case, n) for case in cases for n in range(1, case.runs + 1)]
     random.Random(JOB_SEED).shuffle(order)
     order = [(case, n) for case, n in order if (case.name, n) not in done]
-    probed = any("chat_while_running" in r for r in existing)
+    probed = not probe or any("chat_while_running" in r for r in existing)
     budget = TokenBudget(BudgetLimits(tokens_per_run=RUN_TOKENS))
     total = tokens_used(existing)
     stopped: str | None = None
@@ -1743,7 +1749,6 @@ def evaluate_jobs(
         if stopped is not None:
             not_run(case.name, number, stopped)
             continue
-        probe = not probed and case.expect == "stated"
         item = run_job_case(
             case,
             number,
@@ -1751,7 +1756,7 @@ def evaluate_jobs(
             budget,
             recorded_usage(read_results(results)),
             poll=poll,
-            probe=probe,
+            probe=not probed and case.expect == "stated",
             sleep=sleep,
         )
         probed = probed or "chat_while_running" in item

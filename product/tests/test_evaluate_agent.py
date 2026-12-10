@@ -217,6 +217,9 @@ def test_a_job_with_the_wrong_time_fails_and_is_never_approved(harness, tmp_path
         poll=0.05,
         sleep=quick,
         say=lambda _: None,
+        # The script has three answers and the job uses all three. A chat message sent
+        # while the job runs would take a fourth whenever the job ends first.
+        probe=False,
     )
 
     assert written[0]["status"] == "fail"

@@ -14,11 +14,11 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 - Dayana (Team 1, integration and contract-facing parts): reviewed, comments answered in 6.2.
 - Team 6 teammates (the move into the repository and the Milestone 2 changes): Debasmith Mandal and Vikram Markali approved PR #139 (6.3).
 
-**Status:** In review for Milestone 2. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4); its live traces are still Planned. Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
+**Status:** Final for Milestone 3, release v0.4.0. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4). The live trace that was to replace section 1.3's example was dropped, since work on the Milestone 1 demo stopped on December 2 (1.3). Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
 
 **Last updated:** 2026-12-09
 
-Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teammate or another team), **Planned**, **Assumed**, **Estimate**.
+Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teammate or another team), **Assumed**, **Estimate**. Revision notes may say Planned for a state that has since changed.
 
 **Relevant links**
 
@@ -42,7 +42,7 @@ Evidence labels: **Observed** (seen by us), **Reported** (told to us by a teamma
 |---|---|---|
 | Python service on tagged shared-contract packages | 1.1, 1.5, 2.1 | Implemented. product/pyproject.toml pins the three contracts and both partner implementations to tags (#108). |
 | Own implementation for storage, other teams' for tracker and calendar | 1.5, 2.1 | Implemented in the registry (#108, #119). Observed on November 25: a full run on OCI, Trello and Google Calendar passed (TESTING.md). |
-| Implementation chosen by configuration, no code change to switch | 2.1, 2.4 | Implemented and covered by tests/test_factories.py and tests/test_config.py. The deployed swap (3.3) has not run, because no second calendar implementation is installed (open question 11). |
+| Implementation chosen by configuration, no code change to switch | 2.1, 2.4 | Implemented and covered by tests/test_factories.py and tests/test_config.py. The deployed swap (3.3) was dropped, since work on the Milestone 1 demo stopped on December 2, so no second calendar implementation is installed (open question 11). |
 | One operation, fixed steps, all three verticals, no model | Overview, 1.3 | Implemented (#112, #119). Create and replay passed the local HTTP smoke test and the real-provider run (TESTING.md). |
 | Failures translated into the HW1 error model, naming the failed step | 1.4, 2.4, 3.1 | Implemented (#112, #119). Every failure in 3.1 except the one we accept has a controlled test in CI. |
 | Deployed through the HW2 pipeline | 4 | Deployed to staging (Observed): the first full pipeline deploy passed on December 2 (4.2). Deployed to production (Observed): the v0.3.0 release merge to main deployed on December 4 and passed the smoke check (4.2). |
@@ -124,9 +124,9 @@ implementations once → any failure exits before serving, naming the variable.
 
 The run record is rewritten between steps (2.2). After a failure at any point, the record says which steps finished, which one was in flight, and which never started.
 
-## 1.3 One request traced (Planned)
+## 1.3 One request traced (example)
 
-This is the trace the design expects. A real run on the deployed service, with its commit, will replace it before the milestone is marked Implemented.
+This is the trace the design expected, with example IDs. The live trace that was to replace it was dropped, since work on the Milestone 1 demo stopped on December 2. Since #259 the deploy smoke check is this endpoint's only caller; approved writes in the user API run the same workflow in process (10). The agent's traced runs are in [EVALUATION.md](EVALUATION.md).
 
 **Request**
 
@@ -267,16 +267,16 @@ Sending the same request again returns 200 with the same body and "replayed": tr
 
 Unknown routes and methods keep the HW1 route_not_found and method_not_allowed handlers.
 
-**Usage (Planned endpoint).**
+**Usage.** Since #259 (December 9), the deploy smoke check is this endpoint's only caller.
 
 ```bash
-curl -sS -X POST https://meetings.packapunch.xyz/v1/review-meetings \
+curl -sS -X POST https://dsm.packapunch.xyz/v1/review-meetings \
   -H "Authorization: Bearer $PRODUCT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"title":"Storage v0.2.0 release review","start":"2026-11-20T15:00:00-05:00","end":"2026-11-20T15:30:00-05:00","agenda":["Open bugs"]}'
 ```
 
-Staging uses meetings-staging.packapunch.xyz. Course staff receive the API key privately, not in the repository or the submission text.
+Staging uses dsm-staging.packapunch.xyz. Course staff receive the API key privately, not in the repository or the submission text.
 
 ## 1.5 Contracts we consume, and what we rely on
 
@@ -294,7 +294,7 @@ Staging uses meetings-staging.packapunch.xyz. Course staff receive the API key p
 | Calendar has no health operation | Calendar contract | Readiness cannot check the calendar | Reported as unchecked; the smoke check makes a real create (2.4, 4.3) | To file, owner Faizal |
 | IssueProvider has no idempotent create. Team 4's package adds create_tagged_issue and find_tagged_issue outside the interface | Tracker contract (Team 4) | An implementation without the tagged pair can only be searched by title | The adapter uses the tagged pair when present; otherwise the title marker and list_issues (2.3) | To raise in the per-user credentials issue to Team 4, owner Faizal |
 | Team 4's Trello provider read one key, token and list from the environment, so it could not act for more than one user | Team 4 | Milestone 2 needs each user's own Trello account and list | None needed: Team 4 added key, token and list constructor arguments in their PR #92 (merged November 25) and tagged team-4-issue-tracker-trello-v1.1.0. Our PR #136 moved the pin to it | Fixed by Team 4 (PR #92) |
-| Team 5's package builds a client only from a token file | Team 5 | Milestone 2 needs each user's own Google token | Our PR #65 to Team 5 adds a credentials argument and list_upcoming. No tag includes it yet, so we pin its merge commit cd9d509 (Planned) | Fixed by Team 5: PR #65 merged November 29 (merge commit cd9d509), issue #64 closed |
+| Team 5's package builds a client only from a token file | Team 5 | Milestone 2 needs each user's own Google token | Our PR #65 to Team 5 adds a credentials argument and list_upcoming. No tag included it, so we pin its merge commit cd9d509 | Fixed by Team 5: PR #65 merged November 29 (merge commit cd9d509), issue #64 closed |
 | Team 5's Calendar call has no timeout: it uses the Google client's default HTTP settings (only token refresh times out, after 10 s) | Team 5 | A hung create could outlive the 120-second lease (2.2) | socket.setdefaulttimeout(30) at startup; a calendar timeout is an unknown outcome (2.2) | Raised by Team 5 in review (6.2, T5-2) |
 | Our S3 create is check-then-put, not atomic | Team 6 (our implementation) | Two identical requests within one round trip could both claim a run | One worker process with a per-run lock (2.2) | Open question 4 |
 
@@ -392,7 +392,7 @@ A request that finds the lease expired can therefore assume the first request's 
 - **Approach:** order the writes by how well we can recover each one's lost outcome:
   - **Storage claim** first. It is idempotent and leaves nothing in a provider a person looks at.
   - **Tracker** second. A lost create_issue response can be recovered. Team 4's package has create_tagged_issue(title, token) and find_tagged_issue(token) outside the contract interface. The token is the full SHA-256 of the canonical request, whose first 12 characters are the run ID; once runs are per user, the hash also covers the user ID. On resume, an attempting or unknown issue step calls find_tagged_issue. If it finds a card, the ID is adopted; if not, the issue is created. The lookup includes archived cards and matches the description, not the title, so archiving or renaming the card cannot cause a duplicate. The adapter checks for the two methods when it is built. An implementation without them falls back to the [\<run_id\>] marker in the title, searched with list_issues(limit=100). That fallback assumes the card stays open, keeps its title and stays among the newest 100 open issues until the retry (Assumed; true on a dedicated test list). The title carries the marker either way. The 120-second lease means the earlier request's call has finished by then.
-  - **Calendar** last among the partner writes. A lost create cannot be found, because the contract has no list, so it is the last risky call. A timeout, a lost response, or an attempting step found after its lease all count as unknown. If it ends unknown, the run stops with 409 outcome_unknown until an operator checks the test calendar and records the answer (scripts/resolve_run.py \<run_id\> --event-id \<id\> or --no-event, Planned).
+  - **Calendar** last among the partner writes. A lost create cannot be found, because the contract has no list, so it is the last risky call. A timeout, a lost response, or an attempting step found after its lease all count as unknown. If it ends unknown, the run stops with 409 outcome_unknown until an operator checks the test calendar and records the answer (scripts/resolve_run.py \<run_id\> --event-id \<id\> or --no-event).
   - **Agenda and finish** last. Both are safe to repeat: the agenda bytes depend only on the record, so a resume uses create and, on ConflictError, replaces with the same bytes.
 - **Alternative:** calendar before tracker. An unrecoverable unknown outcome would then come first, and every later step would wait on an operator.
 - **Alternative, compensation:** on failure, delete what earlier steps created. A compensating delete can fail too, and an event of unknown ID cannot be deleted. We resume forward instead, and say exactly what exists.
@@ -559,7 +559,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 ## 4.5 Observability
 
-Not yet implemented beyond health checks and container logs. For launch week: an external check on GET /health and GET /health/providers that alerts the team when either fails, with a link to the runbook. The OpenTelemetry plan in this section's earlier draft (per-step spans, metrics, one JSON log line per request) remains Planned.
+Uptime monitoring, Observed since December 9 ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281), [runbook](RUNBOOK.md#monitoring)): Prometheus and blackbox_exporter on a second host (amster) check production and staging GET /health and production GET /health/providers every 30 to 60 seconds. A Grafana dashboard at https://dsm-status.packapunch.xyz needs no login. A production failure alerts Debasmith on Discord with the runbook link and clears on its own; the alert test on December 9 fired at 5:36 pm and cleared at 5:41 pm ET. Because the monitor runs on another host, it also alerts when nyc is down. Application telemetry (per-step spans, metrics and one JSON log line per request) and log retention are future work F14, and a database alert is F6, in [READINESS.md](READINESS.md#future-work).
 
 ## 4.6 Risks and limits
 
@@ -580,12 +580,12 @@ Milestone 1's work and its status on November 28. Milestone 2's work is tracked 
 | This design, its review, and the comment record | Faizal | Wrote the HW2 consolidated design; cross-team contact | Section 6 filled in, substantive comments answered | Done: moved into the repository (PR #139). Dayana (Team 1), Team 4 and Team 5 reviewed, and their comments are answered in 6.2 |
 | Partner coordination and test accounts: Trello test user and list, Google Cloud project, test account and token; contract gaps filed with reproductions (1.5) | Faizal | Cross-team communication | Each provider's live test passes once; each gap has an issue link | Live tests passed on November 25 (TESTING.md). Team 5 fixed theirs (PR #65, merged November 29, cd9d509); Team 4 fixed theirs (PR #92). The two calendar-contract gaps and the tracker-interface gap are not filed yet |
 | product/ project, config, implementation registry, fakes | Faizal | Path mapping and service wiring in HW2 | uv sync --locked on 3.14; boundary and config tests pass | Done: #108 |
-| Alternate calendar implementation installed and registered (open question 11) | Faizal | Cross-team contact | test_config.py builds it; one live run against it | Not started |
+| Alternate calendar implementation installed and registered (open question 11) | Faizal | Cross-team contact | test_config.py builds it; one live run against it | Dropped, since work on the Milestone 1 demo stopped on December 2. Configuration-based swapping is covered by tests/test_factories.py and tests/test_config.py |
 | Orchestrator, run record, agenda, resolve_run.py | Vikram | Built Move, HW2's other partial, non-atomic write | Section 3.1 tests pass on fakes | Done: #112 (Nov 24) |
 | Adapters and error tables (1.5), failure log line | Darsh | Owns the error model and the shared streaming adoption | Translation tests pass | Done: #119 (Nov 25) |
 | Fast tests for 3.1, live provider test, smoke check script | Prateek | Owns the conformance suite and List tests | Section 3.3 controlled checks pass; live run recorded in TESTING.md | Done: #126; live run recorded on November 25 |
-| Dockerfile, pipeline job, test buckets, telemetry | Debasmith | Owns Team 6's infrastructure | A deploy passes 4.3 with a recorded commit and image | Not started for the meeting service. The storage service's pipeline is done (#123) |
-| Live trace replacing 1.3; swap and controlled-failure evidence (3.3) | Prateek with Debasmith | Prateek owns the live tests; Debasmith the deployment | Real IDs, commit and image in 1.3; both 3.3 runs recorded | Not started: needs the deployment |
+| Dockerfile, pipeline job, test buckets, telemetry | Debasmith | Owns Team 6's infrastructure | A deploy passes 4.3 with a recorded commit and image | Done: the meeting service deploys through deploy-product.yml (#155, #156, #157), first to staging on December 2 and to production on December 4; the storage service through #123; uptime monitoring through #281 (4.5) |
+| Live trace replacing 1.3; swap and controlled-failure evidence (3.3) | Prateek with Debasmith | Prateek owns the live tests; Debasmith the deployment | Real IDs, commit and image in 1.3; both 3.3 runs recorded | Controlled failure: done in #167. Live trace and swap run: dropped, since work on the Milestone 1 demo stopped on December 2 (1.3) |
 
 # 6. Review
 
@@ -623,7 +623,7 @@ For Team 4 (Issue Tracker):
 
 Each substantive comment gets a response here: changed (with the section), accepted as is (with the reason), or deferred (with an owner and a date). Team 5 reviewed the first draft, so the section numbers in their comments (3.6, 8.2) refer to it. Responses give the current sections.
 
-Team 4 reviewed the current draft, so the section numbers in their comments match. Where a response changes code that is not yet written, the status names the owner and the date.
+Team 4 reviewed the current draft, so the section numbers in their comments match. Where a response needed new code, the status names its owner and date.
 
 Dayana (Team 1) answered the four questions in 6.1. Her first answer covers questions 1 and 2, so it is recorded as T1-1 and T1-2.
 
@@ -632,7 +632,7 @@ Dayana (Team 1) answered the four questions in 6.1. Her first answer covers ques
 | T5-1 | Team 5 | Title length (open question 1): the package sets no limit; it only trims spaces. 120 characters plus the marker are fine on Team 5's side. | Accepted. Removed the title-length gap from 1.5 and closed open question 1. Step 0 already trims the title, so the event's title is the one we send. | Closed |
 | T5-2 | Team 5 | Google timeout (open question 6): token refresh times out after 10 s, but the Calendar call uses the Google client's default HTTP settings, which have no timeout. "Under 100 s" is not guaranteed, so a second request could find the lease expired while the first create is still running, then make a second event. Set socket.setdefaulttimeout(...) at startup below the lease, and treat a timeout as outcome_unknown. The package never retries a create that may have gone through. | Changed (1.5, 2.2, 2.3, 3.1). The service sets socket.setdefaulttimeout(30) at startup. A calendar timeout becomes provider_error with may_have_applied: true, and the run stops at outcome_unknown. Worst case: 20 s guard + 10 s refresh + 30 s connect + 30 s response = 90 s, under the 120-second lease. We also state explicitly that a calendar step found attempting after its lease becomes unknown and is never created again automatically. The bound stops an operator from resolving a run while its first create may still be running. | Closed |
 | T5-3 | Team 5 | Token saving (open question 7): no. create_calendar_service(token_file=...) refreshes the access token in memory and never writes the file, so it can be mounted read-only. It needs to hold a valid refresh token only. | Changed (1.2, 4.4): the token directory is mounted read-only, and the writable-mount assumption is removed. Closed open question 7. | Closed |
-| T5-4 | Team 5 | arm64 and Python 3.14 (open question 8): the package and its dependencies are pure Python and need 3.14+, so they should install on arm64. Not yet run on arm64; keep it in the smoke test. | Accepted. The smoke check (4.3) makes a real calendar create and get from the arm64 image after every deploy, which is that test. Open question 8 stays open until the first image build passes it. | Open until first deploy (Debasmith) |
+| T5-4 | Team 5 | arm64 and Python 3.14 (open question 8): the package and its dependencies are pure Python and need 3.14+, so they should install on arm64. Not yet run on arm64; keep it in the smoke test. | Accepted. The smoke check (4.3) makes a real calendar create and get from the arm64 image after every deploy, which is that test. The first deploy's smoke check passed it on December 2 (4.2). | Closed (Debasmith) |
 | T5-5 | Team 5 | 7-day token (first draft 3.6, now 2.4): correct. Re-run python -m team5_calendar.authorize within 7 days before the demo. It refuses to overwrite an existing token, so delete the old file first. | Changed (4.4): renewal procedure written out, including deleting the old file first. | Closed |
 | T5-6 | Team 5 | Comment record (first draft 8.2, now 6.2) is empty; the submission needs review comments and responses. | Changed: comments and responses recorded in this table. | Closed |
 | T4-1 | Team 4 | The package already supports idempotent creation outside the IssueProvider protocol: create_tagged_issue(title, creation_token) and find_tagged_issue(creation_token). The token is 64 lowercase hex characters, so the full SHA-256 behind run_id fits. Use them for recovery in 2.3 and drop the gap row. Feature-detect them and fall back to the title marker for other implementations, or the configuration swap breaks. | Changed (Overview, 1.5, 2.1, 2.3). The creation token is the full SHA-256 of the canonical request; the run ID is its first 12 characters. Once runs are per user, the hash also covers the user ID. When the configured implementation has both methods, the tracker adapter creates with create_tagged_issue(title, token), and recovery calls find_tagged_issue(token) before creating again. The adapter checks for the two methods once, when it is built. An implementation without them uses create_issue and the [\<run_id\>] title search (T4-2 states that path's assumptions). The title keeps the marker either way, so a person can still find the card by its run ID. The 1.5 gap row now covers only the IssueProvider interface, which still has no idempotent create. | Closed in the design. Code: orchestrator recovery merged in #112 (Nov 24); tracker adapter (Darsh) merged in #119 (Nov 25) |
@@ -670,18 +670,18 @@ From the pull request, its reviews and git history. Times are US Eastern, as in 
 | 1 | Closed (6.2 T5-1): Team 5's package sets no title limit | Faizal, with Team 5 | Done |
 | 2 | Closed (6.2 T4-3, T4-6): settings are TRELLO_API_KEY, TRELLO_TOKEN and TRELLO_LIST_ID; may_have_applied is False on a refusal or unsent request | Faizal, with Team 4 | Done |
 | 3 | Closed: the storage service deploys through deploy-storage.yml (#123), and section 4 now describes it. The meeting service deploys through deploy-product.yml: staging since December 2 and production since December 4 (4.2) | Debasmith | Done |
-| 4 | Does OCI honour a conditional PutObject (If-None-Match: *)? It would close the create race (2.2) | Debasmith | Milestone 2 |
-| 5 | Should replay re-check that the issue and event still exist? | Team | Milestone 2 |
+| 4 | Closed without a test: instead of relying on OCI honouring a conditional PutObject (If-None-Match: *) to close the create race (2.2), we keep one API worker with a per-run lock as the accepted limit (3.1). The same run record backs approved writes in the user API (10), so a second worker would need this question answered first | Debasmith | Done |
+| 5 | Closed: replay keeps returning the recorded IDs without re-checking that the issue and event still exist (2.3) | Team | Done |
 | 6 | Closed (6.2 T5-2): the Calendar call had no timeout; we set socket.setdefaulttimeout(30) at startup (2.2) | Darsh, with Team 5 | Done |
 | 7 | Closed (6.2 T5-3): the package never writes the token file, so the mount is read-only (4.4) | Faizal, with Team 5 | Done |
-| 8 | Do Team 5's Google client libraries install and run on linux/arm64 with Python 3.14? Team 5 reports pure-Python dependencies but has not run them on arm64 (6.2 T5-4); the first smoke check confirms it | Debasmith | First image build |
-| 9 | How graders open the dashboard without the admin login | Debasmith | Before Milestone 2 |
+| 8 | Closed (6.2 T5-4): Team 5's Google client libraries install and run on linux/arm64 with Python 3.14. The first deploy's smoke check, which creates and reads a real calendar event, passed on December 2 (4.2) | Debasmith | Done |
+| 9 | Closed: the Grafana dashboard at https://dsm-status.packapunch.xyz needs no login ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281), 4.5) | Debasmith | Done |
 | 10 | Closed: every push to dev deploys ds-dev and every push to main deploys ds (#123). The meeting service follows the same rule: dev deploys staging and main deploys production (Observed: first production deploy on December 4, release v0.3.0, 4.2) | Debasmith and Faizal | Done |
-| 11 | Which second calendar-contract v0.1.0 implementation (Team 2 or Team 7) we install for the swap check, its tag, its Python requirement and its test-account setup | Faizal, with that team | Before deploy |
+| 11 | Closed: the swap check was dropped, since work on the Milestone 1 demo stopped on December 2, so no second calendar implementation is installed. Swapping by configuration is covered by tests/test_factories.py and tests/test_config.py | Faizal | Done |
 
 # 8. Agent service (Milestone 2)
 
-Owner: Vikram. Status: built and merged into dev in #114 (model interface and loop), #116 (tools, proposals and approvals, saved state, API) and #118 (containment). Verified on the scripted model and a fake API client; one live Groq call passes (Observed). Sign-in and the real API client were merged in #124 (Observed). A live run on staging is Planned.
+Owner: Vikram. Status: built and merged into dev in #114 (model interface and loop), #116 (tools, proposals and approvals, saved state, API) and #118 (containment). Verified on the scripted model and a fake API client; one live Groq call passes (Observed). Sign-in and the real API client were merged in #124 (Observed). Live runs on staging are recorded in [STAGING_CHECK.md](STAGING_CHECK.md) and launch feedback #219 (Observed, Reported).
 
 ## 8.1 What it does
 
@@ -787,7 +787,7 @@ Each tool's preconditions, effects and failures are in product/docs/agent.md.
 - One worker process: the locks, the budget's reservations and Groq's last count are kept in memory.
 - One scenario-1 run per minute on the free tier. Two per minute needs shorter prompts.
 - list_upcoming_events depends on the API service providing upcoming events.
-- The live end-to-end run on staging is Planned, through Debasmith's deployment.
+- The live end-to-end run on staging is recorded in [STAGING_CHECK.md](STAGING_CHECK.md) (run f4429ea476c0).
 
 # 9. Product components (Milestone 2)
 
@@ -826,7 +826,7 @@ Deploy smoke check ── Bearer PRODUCT_API_KEY ──► Milestone 1 service (
 
 # 10. Scenario 1 traced: prepare a review meeting
 
-Scenario 1 is "prepare a review meeting" (product/docs/assumption-groq-budget.md). This is the path in the code on dev. The fast suite runs it with fake providers and the scripted model (USER_PROVIDERS=fake). A run on real accounts is Planned (8.11): on dev, the user's Calendar is unavailable in connections mode (section 9).
+Scenario 1 is "prepare a review meeting" (product/docs/assumption-groq-budget.md). This is the path in the code on dev. The fast suite runs it with fake providers and the scripted model (USER_PROVIDERS=fake). Runs on real accounts are recorded on staging: [STAGING_CHECK.md](STAGING_CHECK.md) and launch feedback #219.
 
 **Identity**
 
@@ -896,7 +896,7 @@ Before execution, the API reloads the stored proposal and approval and checks th
 | Expired or revoked provider grant | Refresh persists replacement tokens; invalid grants require reconnecting | Tests cover rotation, rejected refresh, disconnect retries, and reconnect. |
 | Instructions planted in retrieved content | The agent treats tool output as untrusted and the API requires stored approval | The planted instruction causes zero writes; a legitimate approved request executes. |
 
-Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging evidence remains pending.
+Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging checks are future work F2 to F4 in [READINESS.md](READINESS.md#future-work).
 
 # 12. Running the agent in the background (Built, extra credit, issue #207)
 
@@ -1048,7 +1048,7 @@ The four cases from issue #207, each with a scripted-model test on fakes (no net
 | 3. Timeout after a provider accepted a write, then a later failure | Only execute writes, and it is the existing path: the workflow's run record keeps the issue unknown and looks it up before any create (#148, 2.2); an unknown event stops at outcome_unknown and is never created again (2.3). The approval stays, so approving again resumes. The job itself is already proposed and does not change | test_executing_a_job_proposal_after_a_lost_tracker_response_makes_one_card; test_a_job_proposal_stops_at_an_unknown_event; plus the existing test_adapter_http.py and test_failures.py cases |
 | 4. Limits and cancellation | A user over the job limits gets 429 job_limit with Retry-After. Cancel stops a queued job at once and a running one before its next model or tool call; a cancelled job keeps any proposal it already made pending (the user may still approve or reject it) | test_a_fourth_open_job_is_429; test_the_daily_job_limit; test_cancel_a_queued_job; test_cancel_a_running_job_stops_before_the_next_call; test_cancel_after_the_proposal_keeps_it_pending; test_jobs_wait_while_writes_are_paused |
 
-Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the browser, come back, approve, and check that one card, one event and one agenda exist.
+Staging (Observed, December 6): a job submitted at 20:01 ET ended with a proposal that was approved from the job page, and run 7255d04ebd2f created one card, one event and one agenda ([EVALUATION.md](EVALUATION.md#staging-observed-by-hand-not-measured-by-the-harness)).
 
 ## 12.7 Limits and cancellation
 
@@ -1084,6 +1084,17 @@ Staging (Planned): Darsh's flow from the issue, end to end. Submit, close the br
 - A job that needs an answer ends; the user continues in the chat, not in the background.
 - A job read grant is valid for up to the 120-second lease of each attempt; the HMAC key is one shared secret for the api and agent containers.
 - Google Calendar connections in testing mode expire after 7 days (brief, assumption 7). A job that finds the connection expired fails with the reconnect message.
+
+# Revision notes, 2026-12-09, final state for v0.4.0
+
+Brought every remaining Planned or open item to its final state for release v0.4.0:
+
+- Status: final for Milestone 3. The Milestone 1 live trace, the deployed calendar swap and the second calendar implementation were dropped, since work on the Milestone 1 demo stopped on December 2 (1.3, the Milestone 1 status table, the work table, open question 11).
+- Open questions 4 and 5 closed with the current behaviour: one API worker with a per-run lock instead of a conditional PutObject, and replay without re-checking the providers. The run record still backs approved writes in the user API (10).
+- 4.5 Observability: the uptime monitoring, dashboard and Discord alert from #281, Observed. Application telemetry and log retention moved to the readiness record's future work (F14), the database alert to F6.
+- Open questions 8 and 9 closed: the first deploy's smoke check ran on arm64, and the #281 dashboard needs no login.
+- 8 and 9: live staging runs point to STAGING_CHECK.md and #219; the two-account and outside-user checks point to the readiness record's future work. 12: the December 6 staging job run, Observed.
+- 1.4 Usage: the endpoint's real hosts; since #259 only the deploy smoke check calls it.
 
 # Revision notes, 2026-12-09, launch decision
 

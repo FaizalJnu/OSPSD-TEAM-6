@@ -16,10 +16,6 @@ The recorded answers cover these questions:
 
 Conversation 2 answered our first set of questions instead, listed in that conversation.
 
-## Team discussion
-
-**Pending: added when the notes arrive (owner Vikram, Dec 3).**
-
 ## Conversations
 
 All four conversations are recorded.

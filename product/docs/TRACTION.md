@@ -61,7 +61,7 @@ The primary comparison uses the **team/TA-excluded staging cohort**.
 | Scenario-1 conversations ending in an approved, successful proposal | At least 60% | 1 of 2, 50% | Below target for the reported cohort. |
 | Median first-message-to-approval time | At most 3 minutes | 6 minutes 33 seconds, n=1 | Above the target time; only one approval was measured. |
 | Users preparing a second review in the same week | At least 3 | 0 | Below target. |
-| Scenario-2 questions answered with a complete reply and no tool error | At least 80% | Not measured by this query | No measured result available. |
+| Scenario-2 questions answered with a complete reply and no tool error | At least 80% | Not measured: the launch-week query does not separate scenario-2 questions | Measuring it is [future work F7](READINESS.md#future-work). |
 
 The 20% request approval share uses five agent runs. The 50% completion rate uses
 two proposed conversations. The all-account completion rate is 7/9, or 77.8%, but

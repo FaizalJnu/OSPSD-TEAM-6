@@ -257,10 +257,10 @@ shape are in [product/README.md](../README.md#background-jobs).
   Nothing secret is stored. It never matches a session token, so every other route
   refuses it.
 
-## Not yet
+## Limits
 
-* `current_user` comes from sign-in (Darsh), and the `ApiClient` implementation from
-  the API service's operations (Darsh). Until then, tests use `tests/fake_api.py`.
+* `current_user` comes from sign-in, and the `ApiClient` implementation calls the user
+  API (#124). Tests use `tests/fake_api.py`.
 * One worker process: the per-conversation, per-proposal and per-user locks, the
   in-flight counts, the budget's reservations and Groq's last count are in memory.
   Usage and message counts come from the database and survive a restart; a second

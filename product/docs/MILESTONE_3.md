@@ -17,16 +17,50 @@ The release before it is [v0.3.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/rele
 - [Load test](LOAD_TEST.md), [game day](GAME_DAY.md) and [staging check](STAGING_CHECK.md).
 - Launch post, December 3, in the course Slack:
   [announcement](https://nyu-cwf8604.slack.com/archives/C0C13TUUZJ5/p1796303391246719).
-- Feedback we filed for other teams: Team 2, by Faizal,
-  [#123](https://github.com/Airbus-A330/OSPSD-Team-2/issues/123), [#124](https://github.com/Airbus-A330/OSPSD-Team-2/issues/124), [#125](https://github.com/Airbus-A330/OSPSD-Team-2/issues/125), [#126](https://github.com/Airbus-A330/OSPSD-Team-2/issues/126) and [#127](https://github.com/Airbus-A330/OSPSD-Team-2/issues/127);
-  Team 3, by Darsh, [#182](https://github.com/Shreyas191/OSPSD-Team-3/issues/182).
-- Feedback we received, each with a visible disposition:
-  [#215](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215) fixed in #230,
-  [#217](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217) in #224 and
-  [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) in #231, with its card-marker request declined;
-  [#256](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/256), [#257](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/257) and [#258](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/258) fixed in #267, #268 and #266;
-  [#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255) and [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) planned (future work F10 and F13 in
-  [READINESS.md](READINESS.md#future-work)).
+
+## Feedback we gave
+
+We tried two products as users. Each summary is our feedback in short; the linked
+issues hold the details.
+
+**Team 2, Kickoff Handoff.** Faizal, December 6:
+[#124](https://github.com/Airbus-A330/OSPSD-Team-2/issues/124), [#125](https://github.com/Airbus-A330/OSPSD-Team-2/issues/125), [#126](https://github.com/Airbus-A330/OSPSD-Team-2/issues/126) and [#127](https://github.com/Airbus-A330/OSPSD-Team-2/issues/127). Team 2's
+repository has no `launch-feedback` label, and we cannot add labels there.
+
+- Worked: Google sign-in, choosing Dropbox or our storage, and the approval flow. Nothing
+  was written before approval, and approving created the Dropbox file, Trello card and
+  Calendar event once each, at the approved time.
+- Stuck: Calendar refused Google accounts outside NYU (#124). The assistant failed with
+  "unusable response" after answering its own questions (#125). Earlier chat turns
+  disappeared, and the card offered no way to request changes (#126). Smaller first-run
+  problems: a stray sign-in box, no return from a Dropbox sign-up, and an event title
+  without the project name (#127). Team 2 closed all four on December 8.
+- [#123](https://github.com/Airbus-A330/OSPSD-Team-2/issues/123) answers Team 2's question about what would make their product usable
+  by another team: an installable calendar package.
+
+**Team 3, Course Autopilot.** Darsh, December 7:
+[#182](https://github.com/Shreyas191/OSPSD-Team-3/issues/182), labelled `launch-feedback`.
+
+- Worked: the main flow. Darsh rejected a proposal, approved a fresh one, and found the
+  two Calendar events, two Trello cards and the Dropbox course plan in the providers.
+  Reloading kept the results.
+- Stuck: the first visit showed "can't reach its service" until a reload. Events had no
+  course code, so searching by course found nothing. The results showed IDs and a Dropbox
+  path without links. A 5 PM deadline became a 4:30 to 5 PM event with no explanation of
+  the default length.
+
+## Feedback we received
+
+| Issue | From | Decision | Change | How we verified it |
+| --- | --- | --- | --- | --- |
+| [#215](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/215): the agent asked for approval in chat without showing the review card | Max (Team 2) | Fixed | [#230](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/230) | Rechecked on staging (55393e9) on December 7 with the reporter's steps: the card with Approve and Reject appeared without the agent asking. |
+| [#217](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/217): which proposal is current, and chat readability | Kristie Lee | Fixed | [#224](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/224) | Rechecked on staging (55393e9) on December 7: after "make it 45 minutes instead", the old card read "Replaced by a newer proposal" with no buttons. |
+| [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219): where results go, and the agenda's raw Markdown and UTC times | Kristie Lee | Four of five points fixed. Declined: meeting details next to the card's creation marker, because Team 4's package writes the marker as the whole description; card details are future work F13 | [#231](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/231) | Rechecked on staging with the reporter's steps: approved a meeting, opened the Calendar link signed in to two Google accounts, read the agenda and checked Connections. |
+| [#256](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/256): an extra title question, and technical text on the card | Dayana (Team 1) | Fixed | [#267](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/267) | A regression test failed before the fix (the card showed `POST /v1/review-meetings`) and passes after. Prompt tests cover the new default prompt, system_v5. |
+| [#257](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/257): agendas lost with their link | sulphemi | Fixed | [#268](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/268) | An API test got 404 before the fix and passes after, with two-account and signed-out tests. On staging (2e0b8f4, December 9) the Agendas page is served and asks to sign in. |
+| [#258](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/258): the Usage page showed an error | sulphemi | Fixed | [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) | A routing test failed before the fix with the missing route `/v1/usage`. On staging (2e0b8f4, December 9), `/v1/usage` reaches the user API (401 JSON signed out) instead of the interface. |
+| [#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255): "The agent is busy" | Dayana (Team 1) | Planned: [future work F10](READINESS.md#future-work), due December 16 | [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) made the limits configurable | Replaying the conversation on staging without a busy reply is part of F10. |
+| [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275): no meeting details on the card, calendar conflicts, the Calendar expiry date | Niriti (Team 5) | Planned: [future work F13](READINESS.md#future-work), due December 16 | — | Each change comes with a test, as F13 says. |
 
 ## Extra-credit claims
 

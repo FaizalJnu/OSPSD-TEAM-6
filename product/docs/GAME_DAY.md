@@ -85,6 +85,7 @@ The responder was never blocked for 15 minutes.
 ## Not done
 
 - Rollback step 4's `/health/providers` check. It needs the stack's `PRODUCT_API_KEY`.
+  It runs on staging as part of [future work F5](READINESS.md#future-work).
 - Rollback step 5 (`git revert`). It does not apply to the sandbox.
 
 ## Runbook gaps and what changed
@@ -103,7 +104,8 @@ The responder was never blocked for 15 minutes.
 - The rollback drill ended on `7ee87c5ee55b0962a9201ed73f2bf718399c79a0`.
   The sandbox was deleted after the December 9 restore drill, as recorded below.
 - The `/health/providers` check after the rollback was not run. It needs the
-  sandbox stack's `PRODUCT_API_KEY`.
+  sandbox stack's `PRODUCT_API_KEY`. The sandbox is deleted, so the check runs on
+  staging as part of [future work F5](READINESS.md#future-work).
 
 ## Database restore drill (Dec 9, 2026)
 
@@ -164,8 +166,8 @@ UNION ALL SELECT 'agent_runs', count(*) FROM agent_runs;
 
 ## Findings
 
-1. **App rollback fails across a migration.** Rolling back to v0.3.0 (dc6e18f) failed: its migrate container can't find revision 0007 (`agent_jobs`, added in #209) and exits 1. A rollback only works to a release that already knows the current database schema. Follow-up: add this rule to RUNBOOK.md, and roll forward with a fix when the schema has moved. Owner: Debasmith.
-2. **Portainer stack files drift from the repo.** The deploy workflow reuses the stack file stored in Portainer and only changes `IMAGE_TAG` and `RELEASE`. When `JOB_GRANT_KEY` was added to `deploy/product-stack.yml`, staging and production never got it, and the key was empty at runtime. Fixed by hand by pasting the repo's stack file into both stacks. Follow-up: make the deploy send `deploy/product-stack.yml` from the repo. Owner: Debasmith.
+1. **App rollback fails across a migration.** Rolling back to v0.3.0 (dc6e18f) failed: its migrate container can't find revision 0007 (`agent_jobs`, added in #209) and exits 1. A rollback only works to a release that already knows the current database schema. Follow-up: done. [Rollback](RUNBOOK.md#rollback) now says to roll back only to a release that knows the current schema, and to roll forward with a fix when the schema has moved.
+2. **Portainer stack files drift from the repo.** The deploy workflow reuses the stack file stored in Portainer and only changes `IMAGE_TAG` and `RELEASE`. When `JOB_GRANT_KEY` was added to `deploy/product-stack.yml`, staging and production never got it, and the key was empty at runtime. Fixed by hand by pasting the repo's stack file into both stacks. Follow-up: done in [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266). The deploy now builds the update from the revision's own `deploy/product-stack.yml` and keeps every environment variable set in Portainer except `IMAGE_TAG` and `RELEASE`.
 3. **Neon's Restore from history on a child branch uses production's history.** The preview at 9:45 showed 1 user and empty tables, which is production's data. Restoring would have overwritten sandbox with the wrong copy. The read-only preview caught it. Follow-up: runbook step 6 above. Owner: Debasmith (done in this doc).
 4. **A Neon branch with an expiry can't have child branches.** Point-in-time branching from `sandbox` was blocked until its expiry was removed. Follow-up: runbook step 2 above. Owner: Debasmith (done in this doc).
 

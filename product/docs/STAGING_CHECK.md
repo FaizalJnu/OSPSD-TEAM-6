@@ -63,8 +63,14 @@ included in the supplied evidence.
    during approval, and ambiguous date-only Calendar expiry wording. Grant lifetime
    was not measured, so no expiry defect is claimed.
 
-Prateek owns the guide/interface follow-up; Vikram owns the conversation/replay
-follow-up. The report does not record fixes for these observations.
+What changed after this run: [#189](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/189) (December 3) fixed findings
+1, 2 and 4. The chat reloads the conversation and its proposal, Done links the
+Trello card, the calendar day and the agenda, and the guide explains making a Trello
+board and list. For finding 3, #189 tells the user when nothing is waiting for
+approval, and [#230](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/230) makes the agent show the review card instead of
+asking in chat. In finding 5, [#224](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/224) renders the Markdown, the
+Calendar expiry wording is [future work F13](READINESS.md#future-work), and the
+working message during approval was kept.
 
 ## Cleanup
 
@@ -73,7 +79,7 @@ follow-up. The report does not record fixes for these observations.
 | Test Calendar event | Removed through Calendar UI; exact-title search returned no results. Trash was not emptied. [Search](staging-check-20261202/calendar-event-removed.jpg) |
 | Test Trello card/list | Reported archived, rather than permanently deleted. |
 | Test board Jd3fWeuY | Closed and recoverable. [Closed board](staging-check-20261202/trello-board-closed.jpg) |
-| Agenda and run record | Retained. An authorized owner must resolve Darsh's verified user prefix and remove only these exact test paths if cleanup is appropriate. Keep the run record until any planned replay check is complete. |
+| Agenda and run record | Retained. Removing exactly these test paths, under Darsh's user prefix, is [future work F8](READINESS.md#future-work). |
 | Application records | Retained. Apply the project's audit-retention procedure; no broad deletion is requested. |
 | Provider connections | Still connected after application sign-out. The saved Trello destination is archived and must be changed before another creation test. |
 

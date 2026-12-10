@@ -49,8 +49,8 @@ can act only as the signed-in person. The deploy smoke check is now the only cal
 of the Milestone 1 service. Production keeps serving the form until v0.4.0 is
 deployed there from release [#282](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/282);
 both 404 checks on production then lift restriction 5.
-The board has been private since December 9, but the 8 cards the form created are still
-on it until the board owner deletes them.
+The board has been private since December 9, and Faizal deleted the 8 cards the form
+created the same day.
 
 ## Release candidate
 
@@ -326,7 +326,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 | Agent run can exceed its planned token reservation | A run can spend more than the admission budget reserved | #264 counts each call's prompt and closed #247, but an underestimated first prompt can still pass the cap. Do not claim a strict 6,000-token cap until the cap is strict. | Vikram | December 16 ([F9](#future-work)) |
 | Google app published but not verified | Any Google account can sign in. Google shows "Google hasn't verified this app" at sign-in and Calendar consent, and caps the app at 100 users of the Calendar scope until verification. Refresh tokens no longer expire after 7 days, but a grant made while the app was in Testing mode may still expire | Confirmed published by Faizal in the Google Cloud console on December 3. The getting-started page explains the warning. Users who connected Calendar before publishing reconnect once. Verification is not requested: launch week's users, two other teams and the course staff, are well under 100 (Estimate). | Faizal | Published December 3; revisit verification if more than 100 users need Calendar |
 | Single host and one replica per service | A host outage affects both environments | The recovery drills are done (game day December 6, database restore December 9), and the external monitor on amster alerts when nyc is down ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281)). The monitor itself runs on one server. | Debasmith | Accepted for the launch-week audience; revisit before widening it |
-| Production still serves the removed form; its cards remain on the team's review board | Until the release, anyone, signed in or not, can still create cards with the team's Trello account on production. The 8 cards hold the titles people typed into the form. | Release [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) and check that `/prepare` and `POST /runs` return 404 on production, signed in and signed out. The board owner deletes the 8 cards and records the result. | Darsh (release), Faizal (cards) | Release |
+| Production still serves the removed form | Until the release, anyone, signed in or not, can still create cards with the team's Trello account on production. Faizal deleted the 8 cards it had created on December 9. | Release [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) and check that `/prepare` and `POST /runs` return 404 on production, signed in and signed out. | Darsh | Release |
 
 Resolved on December 8: the public [project board](https://github.com/users/FaizalJnu/projects/1)
 exists, and the [brief](BRIEF.md#plan-and-tracker) links it with both milestones.
@@ -375,9 +375,10 @@ merges dev into main.
 - [x] Every check that is not done has an owner, a date and an issue in [Future work](#future-work), and the restrictions it affects stay in place until then.
 - [x] Debasmith confirms the production stack and product-main's own PORTAINER_STACK_ID and PRODUCT_API_KEY (December 3).
 - [x] The version is 0.4.0 and the changelog is dated ([#279](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/279)).
+- [x] The 8 cards the removed form created are deleted from the team's review board (Faizal, December 9).
 - [ ] Release PR #282 is merged into main with a merge commit.
 - [ ] The production deploy and smoke check pass on that exact SHA, and production /health reports it.
-- [ ] Production returns 404 for `/prepare` and `POST /runs`, signed in and signed out, and the form's cards are deleted from the team's review board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)).
+- [ ] Production returns 404 for `/prepare` and `POST /runs`, signed in and signed out ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)).
 - [ ] The real-provider tests pass against main.
 - [ ] v0.4.0 is tagged on that commit, and its GitHub Release links the product, design, brief, tests, evaluation and this record.
 - [ ] Brightspace submission includes the release URL and full SHA.

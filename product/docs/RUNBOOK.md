@@ -102,7 +102,7 @@ Goes back to the previous image. Takes about two minutes.
 4. Check `curl -sS https://<host>/health` shows the old commit, and `/health/providers` is healthy.
 5. Staging and production only: revert the bad commit in git (pull request with `git revert`). Otherwise the next merge redeploys it. This step does not apply to the sandbox.
 
-Rolling back the image does not roll back the database. Migrations are meant to be additive, so older code still works on the newer schema. If a migration damaged data, also follow [Restore the database](#restore-the-database).
+Rolling back the image does not roll back the database, so roll back only to a release that already knows the current schema. An older release's `migrate` container exits 1 on a revision it doesn't know, and the API never starts: in the December 9 game day, v0.3.0 could not start on a database at revision 0007 ([findings](GAME_DAY.md#findings)). Before step 2, check that the target commit has every file in `product/src/meeting_prep/db/migrations/versions/` that the current release has. If it doesn't, roll forward with a fix instead. If a migration damaged data, also follow [Restore the database](#restore-the-database).
 
 ### Find the previous release for the sandbox
 

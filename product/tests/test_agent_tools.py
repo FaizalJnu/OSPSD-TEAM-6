@@ -26,7 +26,9 @@ class Harness:
     def __init__(self) -> None:
         self.api = FakeApi()
         self.proposed: list[tuple[Action, ...]] = []
-        self.registry = meeting_tools(self.api, "user-a", self.propose, lambda: NOW)
+        self.registry = meeting_tools(
+            self.api, "user-a", self.propose, lambda: NOW, "America/New_York"
+        )
 
     def propose(self, actions: tuple[Action, ...]) -> Proposal:
         self.proposed.append(actions)
@@ -54,7 +56,7 @@ def test_the_four_tools_and_their_schemas(tools):
         "propose_review_meeting",
     }
     propose = specs["propose_review_meeting"].parameters
-    assert propose["required"] == ["title", "start", "end"]
+    assert propose["required"] == ["title", "start"]  # end defaults to 1 hour (#210)
     assert propose["additionalProperties"] is False
 
 
@@ -75,6 +77,9 @@ def test_list_upcoming_events_reads_as_the_user(tools):
                 "title": "Sprint review",
                 "start": "2026-11-20T20:00:00Z",
                 "end": "2026-11-20T20:30:00Z",
+                # Computed in code, in the user's time zone, so the model need not (#228).
+                "start_local": "Friday 2026-11-20 15:00 (UTC-05:00)",
+                "end_local": "Friday 2026-11-20 15:30 (UTC-05:00)",
             }
         ]
     }
@@ -157,6 +162,9 @@ def test_propose_review_meeting_creates_a_proposal_and_executes_nothing(tools):
     assert result["proposal_id"] == "p1"
     assert result["proposal_hash"] == proposal_hash("user-a", actions)
     assert isinstance(result["effects"], list) and len(result["effects"]) == 3
+    # In the start's own offset, as the review card shows it (#228).
+    assert result["start_local"] == "Friday 2026-11-20 15:00 (UTC-05:00)"
+    assert result["end_local"] == "Friday 2026-11-20 15:30 (UTC-05:00)"
     assert tools.api.calls == []  # nothing executed, nothing read
 
 

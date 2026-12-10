@@ -39,6 +39,8 @@ class FakeApi:
         self.calls: list[tuple[str, str, object]] = []
         self.failures: dict[str, ApiError] = {}
         self.outcome: OutcomeStatus = "succeeded"
+        # Extra keys for each outcome's detail, such as the run's issue, event and agenda.
+        self.detail: dict[str, object] = {}
 
     async def list_open_issues(self, user: str, limit: int) -> list[OpenIssue]:
         self._call("list_open_issues", user, limit)
@@ -61,7 +63,11 @@ class FakeApi:
         self._call("execute", user, proposal.id)
         if not approval_matches(approval, proposal, user):
             raise ApiError("approval_required", "the approval does not match")
-        details: Mapping[str, object] = {"run_id": "3f9a1c0d7b2e", "status": self.outcome}
+        details: Mapping[str, object] = {
+            "run_id": "3f9a1c0d7b2e",
+            "status": self.outcome,
+            **self.detail,
+        }
         return [
             ActionOutcome(index, action.kind, self.outcome, details)
             for index, action in enumerate(proposal.actions)

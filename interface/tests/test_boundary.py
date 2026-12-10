@@ -41,3 +41,14 @@ def test_no_module_imports_a_provider_sdk_or_database():
 
 def test_the_check_itself_catches_a_forbidden_import():
     assert imported_roots("import boto3\nfrom google.oauth2 import x") >= {"boto3", "google"}
+
+
+def test_no_module_reads_the_team_accounts_key():
+    # PRODUCT_API_KEY opens the Milestone 1 service, which writes with the team's own
+    # Trello, Calendar and storage. The interface acts only as the signed-in person.
+    package = Path(meeting_interface.__file__).parent
+    readers = sorted(
+        path.name for path in package.rglob("*.py") if "PRODUCT_API_KEY" in path.read_text()
+    )
+
+    assert readers == []

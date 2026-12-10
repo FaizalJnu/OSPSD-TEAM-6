@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from meeting_prep.agent.api_client import ApiError
 from meeting_prep.agent.app import create_app, current_user
 from meeting_prep.agent.budget import BudgetLimits, TokenBudget
-from meeting_prep.agent.loop import Limits
+from meeting_prep.agent.loop import Limits, prompt_estimate
 from meeting_prep.agent.model import Message, ModelError, ScriptedModel, ScriptStep
 from meeting_prep.agent.proposals import (
     REVIEW_MEETING,
@@ -138,7 +138,8 @@ def test_a_message_runs_the_loop_with_the_system_prompt_and_saves_the_exchange(d
     sent = agent.model.calls[0]
     assert sent.messages[0].role == "system" and sent.messages[0].content == system_prompt()
     assert sent.messages[1] == Message("system", current_date_line(NOW, "America/New_York"))
-    assert sent.max_tokens == 6_000
+    # The run's 6,000 tokens less the first prompt's estimate (#247)
+    assert sent.max_tokens == 6_000 - prompt_estimate(sent.messages, sent.tools, None)
     assert api.calls == [("list_open_issues", "user-a", 20)]
     shown = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
     assert shown == [
@@ -155,8 +156,17 @@ def test_the_next_message_sends_the_whole_history_back(db_url, api):
     agent.say(conversation, "Is that all?")
 
     roles = [message.role for message in agent.model.calls[2].messages]
-    # The prompt, the date line, then the saved history and the new message.
-    assert roles == ["system", "system", "user", "assistant", "tool", "assistant", "user"]
+    # The prompt, the date line, the proposal state, then the history and the new message.
+    assert roles == [
+        "system",
+        "system",
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+    ]
 
 
 def test_tool_calls_a_run_stopped_before_are_answered_so_the_history_stays_valid(db_url, api):
@@ -204,7 +214,7 @@ def test_each_run_tells_the_model_the_date_from_the_clock_in_the_conversations_z
 
     (sent,) = agent.model.calls
     assert sent.messages[1].content == f"Current date and time for the user: {expected}."
-    assert PROMPT_VERSION == "system_v2"
+    assert PROMPT_VERSION == "system_v5"
 
 
 def test_system_v1_is_chosen_by_the_constructor_and_runs_without_the_date_line(db_url, api):
@@ -238,7 +248,8 @@ def test_the_date_line_moves_with_the_clock_and_is_not_saved(db_url, api):
 
     second = agent.model.calls[1].messages
     assert second[1].content is not None and "Tuesday 2026-11-24 09:00" in second[1].content
-    assert [m.role for m in second].count("system") == 2  # the first run's line was not kept
+    # The prompt, the date line and the proposal state: the first run's line was not kept.
+    assert [m.role for m in second].count("system") == 3
     shown = agent.client().get(f"/v1/conversations/{conversation}").json()
     assert [m["role"] for m in shown["messages"]] == ["user", "assistant", "user", "assistant"]
 
@@ -563,7 +574,7 @@ def test_a_failed_run_is_explained_by_its_record_and_holds_no_secrets(db_url, ap
     assert record["error"] == "the model request failed (InternalServerError, 500)"
     assert (record["model"], record["prompt_version"], record["model_calls"]) == (
         "scripted",
-        "system_v2",
+        "system_v5",
         3,
     )
     assert (record["prompt_tokens"], record["completion_tokens"]) == (30, 15)
@@ -600,6 +611,49 @@ def test_a_proposal_is_recorded_as_a_policy_decision(db_url, api):
             "superseded": None,
         }
     ]
+
+
+# --- The run's token cap covers each call's prompt (#247) ---
+
+
+def test_a_scenario_1_run_at_its_measured_size_is_unchanged(db_url, api):
+    """`job_scenario_1_full` run 2 in the #207 evaluation: 4,123 tokens in, 661 out."""
+    script: list[ScriptStep] = [
+        call("list_upcoming_events", "{}", id="events", prompt=1_103, completion=200),
+        call("propose_review_meeting", json.dumps(MEETING), prompt=1_350, completion=250),
+        answer("Here is the Sprint 12 review.", prompt=1_670, completion=211),
+    ]
+    agent = Agent(db_url, script, api)
+
+    reply = agent.say(agent.conversation(), "Prepare the Sprint 12 review.")
+    record = agent.store.get_run("user-a", reply["run_id"])
+
+    assert reply["stop_reason"] == "completed" and reply["proposal"]["status"] == "pending"
+    sent = [c.max_tokens for c in agent.model.calls]
+    assert all(limit > used for limit, used in zip(sent, (200, 250, 211), strict=True))
+    assert record is not None and record["stop_reason"] == "completed"
+    assert (record["prompt_tokens"], record["completion_tokens"]) == (4_123, 661)
+
+
+def test_a_run_that_would_pass_the_cap_stops_with_token_limit_and_is_saved(db_url, api):
+    """`job_scenario_1_next` run 1 in #207: 4 calls, 6,677 tokens of a 6,000 cap."""
+    script: list[ScriptStep] = [
+        call("list_upcoming_events", "{}", id="events", prompt=1_103, completion=200),
+        call("list_open_issues", "{}", id="issues", prompt=1_300, completion=200),
+        call("list_open_issues", "{}", id="again", prompt=1_600, completion=200),
+        answer("never sent", prompt=1_901, completion=173),
+    ]
+    agent = Agent(db_url, script, api)
+
+    reply = agent.say(agent.conversation(), "Prepare my next review.")
+    record = agent.store.get_run("user-a", reply["run_id"])
+
+    assert reply["stop_reason"] == "token_limit" and reply["reply"] is None
+    assert len(agent.model.calls) == 3  # the fourth prompt could not fit in what was left
+    assert record is not None and record["stop_reason"] == "token_limit"
+    assert (record["prompt_tokens"], record["completion_tokens"]) == (4_003, 600)
+    assert record["prompt_tokens"] + record["completion_tokens"] <= DEFAULT_LIMITS.max_total_tokens
+    assert record["model_calls"] == 3 and len(record["steps"]) == 3
 
 
 # --- Isolation ---

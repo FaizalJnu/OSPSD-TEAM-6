@@ -10,17 +10,27 @@ that do not exist. Errors use our body: ``{"error": {"code", "message"}}``.
     GET  /v1/proposals/{id}
     POST /v1/proposals/{id}/approve          {"proposal_hash": ...}
     POST /v1/proposals/{id}/reject
+    POST /v1/jobs                            {"text": ..., "time_zone": ...}, Idempotency-Key
+    GET  /v1/jobs?status=&limit=&cursor=
+    GET  /v1/jobs/{id}
+    POST /v1/jobs/{id}/cancel
+
+Jobs run the agent in the background (DESIGN.md section 12): 202 for a new job, 200
+for a repeat of the same key and request, 409 ``idempotency_conflict`` for the same
+key with another request, 429 ``job_limit`` over a per-user limit.
 
 A request body over 16 KB, or a message over 4,000 characters, is 413. A user over
 their message limit is 429 ``rate_limited``, and a run that does not fit the shared
 token budget is 429 ``busy``; both set Retry-After and never call the model.
 """
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,11 +39,14 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from meeting_prep.agent.api_client import ActionOutcome
+from meeting_prep.agent.budget import BudgetLimits, TokenBudget
 from meeting_prep.agent.http_api import HttpApiClient
+from meeting_prep.agent.jobs import JobStatus, job_grant
 from meeting_prep.agent.model import GroqModel
 from meeting_prep.agent.model import Message as ChatMessage
 from meeting_prep.agent.proposals import Proposal, proposal_view
-from meeting_prep.agent.service import MESSAGE_CHARACTERS, AgentError, AgentService
+from meeting_prep.agent.service import DEFAULT_LIMITS, MESSAGE_CHARACTERS, AgentError, AgentService
+from meeting_prep.agent.worker import JobWorker, build_worker
 from meeting_prep.api.sign_in import AuthError, SessionAuth, agent_principal, validate_origin
 from meeting_prep.config import require
 from meeting_prep.db import create_engine_for
@@ -48,6 +61,8 @@ STATUS = {
     "payload_too_large": 413,
     "rate_limited": 429,
     "busy": 429,
+    "job_limit": 429,
+    "idempotency_conflict": 409,
     "stale_proposal": 409,
     "proposal_superseded": 409,
     "proposal_rejected": 409,
@@ -85,30 +100,60 @@ class NewMessage(_Body):
     text: str = Field(min_length=1, max_length=MESSAGE_CHARACTERS)
 
 
+class NewJob(_Body):
+    text: str = Field(min_length=1, max_length=MESSAGE_CHARACTERS)
+    time_zone: str = Field(min_length=1, max_length=64, description="IANA, e.g. America/New_York")
+
+
 class Approve(_Body):
     proposal_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+def forward_credentials(user: str) -> str | None:
+    """What the agent sends the user API for ``user``: the signed-in session in a
+    request, or the running job's read-only grant in the worker (DESIGN.md 12.5)."""
+    principal = agent_principal.get()
+    if principal is not None and principal.user.id == user:
+        return principal.token
+    grant = job_grant.get()
+    if grant is not None and grant[0] == user:
+        return grant[1]
+    return None
+
+
 def create_live_app() -> FastAPI:
+    budget = TokenBudget(
+        BudgetLimits.from_env(os.environ, tokens_per_run=DEFAULT_LIMITS.max_total_tokens)
+    )
     engine = create_engine_for(require(os.environ, "DATABASE_URL"))
     auth = SessionAuth(IdentityStore(engine), require(os.environ, "PUBLIC_ORIGIN"))
     api_url = validate_origin(require(os.environ, "MEETING_API_URL"), "MEETING_API_URL")
-
-    def session_for(user: str) -> str | None:
-        principal = agent_principal.get()
-        return principal.token if principal is not None and principal.user.id == user else None
-
     service = AgentService(
         AgentStore(engine),
         GroqModel.from_env(),
-        HttpApiClient(api_url, session_for),
+        HttpApiClient(api_url, forward_credentials),
+        budget=budget,
         writes_paused=ControlStore(engine).writes_paused,
     )
-    return create_app(service, auth=auth)
+    return create_app(service, auth=auth, worker=build_worker(service, os.environ))
 
 
-def create_app(service: AgentService, *, auth: SessionAuth | None = None) -> FastAPI:
-    app = FastAPI(title="Meeting prep agent")
+def create_app(
+    service: AgentService, *, auth: SessionAuth | None = None, worker: JobWorker | None = None
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # The background job worker lives and dies with this process (DESIGN.md 12.3).
+        task = None if worker is None else asyncio.create_task(worker.run_forever())
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    app = FastAPI(title="Meeting prep agent", lifespan=lifespan)
     app.add_middleware(BodyLimit, limit=BODY_BYTES)
 
     if auth is not None:
@@ -171,6 +216,35 @@ def create_app(service: AgentService, *, auth: SessionAuth | None = None) -> Fas
     def reject(proposal_id: str, user: CurrentUser) -> dict[str, object]:
         return _with_outcomes(service.reject(user, proposal_id), [])
 
+    @app.post("/v1/jobs", status_code=202)
+    async def submit_job(
+        body: NewJob,
+        user: CurrentUser,
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    ) -> JSONResponse:
+        if idempotency_key is None:
+            raise AgentError("invalid_request", "Idempotency-Key: the header is required")
+        job, created = await service.submit_job(user, idempotency_key, body.text, body.time_zone)
+        return JSONResponse(status_code=202 if created else 200, content=job)
+
+    @app.get("/v1/jobs")
+    def list_jobs(
+        user: CurrentUser,
+        status: JobStatus | None = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        cursor: Annotated[str | None, Query(max_length=32)] = None,
+    ) -> dict[str, object]:
+        jobs, next_cursor = service.list_jobs(user, status, limit, cursor)
+        return {"jobs": jobs, "next_cursor": next_cursor}
+
+    @app.get("/v1/jobs/{job_id}")
+    def get_job(job_id: str, user: CurrentUser) -> dict[str, object]:
+        return service.job(user, job_id)
+
+    @app.post("/v1/jobs/{job_id}/cancel")
+    def cancel_job(job_id: str, user: CurrentUser) -> dict[str, object]:
+        return service.cancel_job(user, job_id)
+
     @app.exception_handler(AgentError)
     def agent_error(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, AgentError)
@@ -191,7 +265,8 @@ def create_app(service: AgentService, *, auth: SessionAuth | None = None) -> Fas
     def invalid(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, RequestValidationError)
         problem = error.errors()[0]
-        if problem["type"] == "string_too_long" and problem["loc"][-1] == "text":
+        jobs = request.url.path.startswith("/v1/jobs")  # a long job text is 400 (12.4)
+        if problem["type"] == "string_too_long" and problem["loc"][-1] == "text" and not jobs:
             return _too_large(f"text: at most {MESSAGE_CHARACTERS} characters")
         field = "body" if problem["type"] == "json_invalid" else problem["loc"][-1]
         return _error(400, "invalid_request", f"{field}: {problem['msg']}")

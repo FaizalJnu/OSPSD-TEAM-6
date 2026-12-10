@@ -9,12 +9,12 @@ It is for student project leads who run a regular review meeting.
 
 ## 1. Sign in
 
-1. Open the link the team shared with you.
+1. Open https://dsm.packapunch.xyz in any browser. There is nothing to install.
 2. Select **Sign in with Google** at the top right, and choose your Google account.
 
-The app is still in Google's testing mode, so only accounts the team has added can sign
-in. If Google says the app is not verified or you are not allowed, send the email
-address you use with Google to the team and ask to be added.
+Any Google account can sign in. Google has not verified Meeting Prep yet, so Google may
+say **Google hasn't verified this app**. Select **Advanced**, then the **Go to** link to
+continue.
 
 Your sign-in lasts 8 hours. If the page shows **Sign in with Google** again, your
 session ended: sign in again. Nothing you prepared is lost.
@@ -41,11 +41,23 @@ New to Trello? Make the board and list first, then come back to step 3:
 
 To send cards somewhere else later, select **Choose a list** again.
 
-Google's testing mode applies here too: your Google account must be on the team's
-test-user list, and the Calendar connection expires after 7 days. Trello access lasts
+If Google says **Google hasn't verified this app** when you connect Calendar, select
+**Advanced**, then the **Go to** link, as when you signed in. Trello access lasts
 30 days. When a connection expires, its card says **Needs attention**: select **Reconnect**.
 
 ## 3. Ask the agent
+
+The quickest way is the home page. Select **Home** (or the Meeting Prep logo), type
+what you need in **New request**, check the time zone, and select **Ask the agent**.
+The chat opens with the agent's answer. The chips above the box show whether Google
+Calendar and Trello are connected; select one marked **not connected** or
+**needs attention** to fix it. Select a suggestion under the box to start from it.
+
+To let the agent work while you do something else, turn on **Run in the background**
+before you ask. The request appears under **Today** with its status, which updates by
+itself. Select it to see the result and approve it. **See all jobs** opens the Jobs page.
+
+You can also use the chat directly:
 
 1. Select **Ask the agent**.
 2. Check the **Time zone** box. Times you mention are read in that zone.
@@ -63,7 +75,7 @@ to start over.
 
 ## 4. Check the proposal, then approve or reject it
 
-When the agent is ready, it shows a **Proposed changes** card with:
+When the agent is ready, it shows a **Current proposal** card with:
 
 * the meeting title,
 * the day and time, with its time offset,
@@ -76,7 +88,8 @@ Read it. Then:
   event and the agenda document.
 * **Reject** creates nothing.
 * To change something, don't approve. Tell the agent what to change; it shows a new
-  card, and the old one can no longer be approved.
+  **Current proposal** card, and the old one becomes **Replaced by a newer proposal**,
+  with no buttons. Only the current card can be approved.
 
 ## 5. See what happened
 
@@ -89,10 +102,24 @@ After you approve, the card shows each change:
 | **Not sure** | It may have been created. Check your tracker and calendar before asking again. |
 
 When it is done, the card links to the Trello card, to that day in Google Calendar, and to
-the agenda. Select **Read the agenda** to see the document Meeting Prep stored.
+the agenda. The Calendar link opens the Google account you connected, so the event is
+there even if your browser's default account is another one. Select **Read the agenda**
+to see the meeting, its agenda and its links, with times in your time zone.
+
+The card also shows a **Run** code. It is your reference for that meeting: include it if
+you report a problem.
 
 If the agent asks you to approve but no **Approve** button appears, nothing is waiting
 for approval. Ask it to propose the meeting again, or select **New conversation**.
+
+### Find an agenda later
+
+Select **Agendas** in the menu to reopen agendas from meetings you completed
+through an approved proposal. The list is newest first; select **Older agendas**
+for earlier meetings. Sign in with the same account that prepared the meeting.
+You do not need the old chat or a saved link. A document removed from storage will
+still be unavailable when you open its old link. Meetings made by the
+shared-account form are not added to anyone's personal history.
 
 ## 6. If something goes wrong
 
@@ -110,14 +137,10 @@ The page always says what happened and what to do next. The common cases:
 | A connection card says **Needs attention** | Access expired or was revoked. Select **Reconnect** on the Connections page. |
 | Access was not granted | On the provider's page, allow access, or select **Connect** again. |
 
-## Prepare a meeting by hand
+## Light or dark
 
-**Prepare by hand** runs the same workflow without the agent: fill in the title, date,
-start and end time, time zone and agenda items (one per line), then select
-**Prepare meeting**. The page shows each step: start the run, open the tracker issue,
-book the calendar event, save the agenda, finish. Sending the same form again never
-creates a second issue or event: it finishes whatever did not finish, or says the
-meeting was already prepared.
+Meeting Prep follows your device's light or dark setting. To choose, select the moon or
+sun button at the top right. The page remembers your choice in this browser.
 
 ## Disconnect a provider
 

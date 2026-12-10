@@ -63,8 +63,14 @@ included in the supplied evidence.
    during approval, and ambiguous date-only Calendar expiry wording. Grant lifetime
    was not measured, so no expiry defect is claimed.
 
-Prateek owns the guide/interface follow-up; Vikram owns the conversation/replay
-follow-up. The report does not record fixes for these observations.
+What changed after this run: [#189](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/189) (December 3) fixed findings
+1, 2 and 4. The chat reloads the conversation and its proposal, Done links the
+Trello card, the calendar day and the agenda, and the guide explains making a Trello
+board and list. For finding 3, #189 tells the user when nothing is waiting for
+approval, and [#230](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/230) makes the agent show the review card instead of
+asking in chat. In finding 5, [#224](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/224) renders the Markdown, the
+Calendar expiry wording is [future work F13](READINESS.md#future-work), and the
+working message during approval was kept.
 
 ## Cleanup
 
@@ -73,7 +79,7 @@ follow-up. The report does not record fixes for these observations.
 | Test Calendar event | Removed through Calendar UI; exact-title search returned no results. Trash was not emptied. [Search](staging-check-20261202/calendar-event-removed.jpg) |
 | Test Trello card/list | Reported archived, rather than permanently deleted. |
 | Test board Jd3fWeuY | Closed and recoverable. [Closed board](staging-check-20261202/trello-board-closed.jpg) |
-| Agenda and run record | Retained. An authorized owner must resolve Darsh's verified user prefix and remove only these exact test paths if cleanup is appropriate. Keep the run record until any planned replay check is complete. |
+| Agenda and run record | Retained. Removing exactly these test paths, under Darsh's user prefix, is [future work F8](READINESS.md#future-work). |
 | Application records | Retained. Apply the project's audit-retention procedure; no broad deletion is requested. |
 | Provider connections | Still connected after application sign-out. The saved Trello destination is archived and must be changed before another creation test. |
 
@@ -81,20 +87,23 @@ Only the uniquely named test Calendar event was edited/deleted by this test. The
 report did not inventory other events before and after, so it is not a general
 audit of all Calendar changes.
 
-## Live checks still open
+## Live checks outside this run
 
-- Context reading: the request supplied dummy agenda text and asked to avoid
-  existing personal content. No model/tool trace was inspected. The brief's full
-  scenario of deriving the agenda from open issues and Calendar context is unverified.
-- Replay: repeat the approved backend operation and verify unchanged provider
+Each is listed with an owner, a due date and an issue under [future work](READINESS.md#future-work)
+in the readiness record.
+
+- Context reading (F4): the request supplied dummy agenda text and asked to avoid
+  existing personal content. No model/tool trace was inspected, so this run does
+  not show the agenda being derived from open issues and Calendar context.
+- Replay (F4): repeat the approved backend operation and verify unchanged provider
   counts; repeating chat text alone does not exercise that guarantee.
-- D5: two-account ID substitution, old-session replay after sign-out, restart
-  persistence, provider refresh/revoke/reconnect and live limits still need evidence.
-  Use supported public interface routes and an authorized internal harness; a
-  proxy 404 for the internal-only agent is not an isolation result.
-- D8: an outside user must follow the guide, return later and disconnect a provider.
-- Release: bucket isolation, production configuration and the actual team launch
-  decision remain separate gates in [READINESS.md](READINESS.md).
+- D5 (F2 and F3): two-account ID substitution, old-session replay after sign-out,
+  restart persistence, provider refresh/revoke/reconnect and live limits. Use
+  supported public interface routes and an authorized internal harness; a proxy 404
+  for the internal-only agent is not an isolation result.
+- D8 (F4): an outside user follows the guide, returns later and disconnects a provider.
+- Release: bucket isolation is restriction 4 (F1); the team's launch decision is
+  recorded in [READINESS.md](READINESS.md).
 
 Further context-reading tests need controlled accounts and dummy provider content.
 Preserve the earlier restriction on existing personal Calendar items. Credentials,

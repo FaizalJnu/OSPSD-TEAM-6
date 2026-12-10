@@ -1,7 +1,10 @@
 """Fixes from the signed-in staging check: resuming a chat, result links, the agenda."""
 
+import pytest
+
 from meeting_interface.agent_client import AgentError
 from meeting_interface.agent_models import ChatLine, MessageReply, Outcome, OutcomeStatus
+from meeting_interface.chat import asks_for_approval
 from meeting_interface.documents_client import DocumentsError
 from meeting_interface.fake_agent import REVIEW, proposal
 from tests.conftest import ORIGIN, TOKEN
@@ -104,6 +107,71 @@ def test_an_ordinary_reply_has_no_such_note(client, fake_agent):
     assert "Nothing is waiting for your approval" not in page
 
 
+# Team 2's staging test on Dec 6 (#215): the agent asked this with no card on screen.
+TEAM_2_ASK = "Would you like me to submit this proposal?"
+
+
+def test_asking_to_submit_without_a_proposal_says_what_to_do(client, fake_agent):
+    fake_agent.next_reply = MessageReply(
+        "Here is the proposed meeting: Sprint review, Fri 11 Dec 2026, 15:00 to 15:30. "
+        + TEAM_2_ASK,
+        "completed",
+        "r-1",
+        None,
+        None,
+    )
+
+    page = client.post("/chat/messages", data=FIRST).text
+
+    assert "Nothing is waiting for your approval" in page
+    assert "/approve" not in page
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        TEAM_2_ASK,
+        "Please approve the proposal above.",
+        "Do you approve this meeting?",
+        "The proposal is pending your approval.",
+        "Shall I submit it?",
+        "Shall I go ahead and create the meeting?",
+        "Should I proceed?",
+        "Do you want me to proceed with this meeting?",
+        "Shall I create it now?",
+        "Would you like me to book this meeting?",
+        "Let me know if you'd like me to go ahead.",
+        "Shall we proceed?",
+    ],
+)
+def test_a_reply_asking_for_approval_or_leave_to_act_is_recognised(text):
+    assert asks_for_approval(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "hello",
+        # The agent's questions for details (#210): nothing was asked to approve.
+        "Could you confirm: 1. End time 2. Title? Once I have those details I'll prepare the "
+        "proposal.",
+        "Please confirm the start time.",
+        "What end time should I use? Once I have it, I'll prepare the proposal for your approval.",
+        "Should the agenda include the release? After you confirm, I will propose the meeting.",
+        "Which title should I use? Once you confirm, I'll prepare the proposal for you.",
+        "Should I create a separate card for each issue?",
+        "Would you like me to add the release to the agenda?",
+        "If you want me to create the meeting, what end time should I use?",
+        "Which time should I book: 15:00 or 16:00?",
+        "Once you tell me the title, I'll submit the proposal.",
+        "Should the meeting be 30 minutes or an hour?",
+    ],
+)
+def test_a_question_for_details_is_not_taken_for_an_approval_request(text):
+    assert not asks_for_approval(text)
+
+
 # --- What a finished request shows ---------------------------------------------------------
 
 
@@ -120,7 +188,10 @@ def test_done_shows_the_card_event_and_agenda_with_links(client, fake_agent):
 
     assert f'href="https://trello.com/c/{CARD}"' in page
     assert 'href="https://calendar.google.com/calendar/r/day/2026/12/4"' in page
-    assert 'href="/agenda?path=/meetings/2026-12-04-sprint-review-f4429ea476c0.md"' in page
+    assert (
+        'href="/agenda?path=/meetings/2026-12-04-sprint-review-f4429ea476c0.md&amp;offset=-05%3A00"'
+        in page
+    )
     assert "f4429ea476c0" in page
 
 
@@ -152,7 +223,9 @@ def test_the_agenda_is_read_with_the_session(client, fake_documents):
     page = client.get("/agenda", params={"path": "/meetings/a.md"}).text
 
     assert fake_documents.calls == [(TOKEN, "/meetings/a.md")]
-    assert "# Sprint review" in page
+    # Not in the API's shape: shown formatted as it is (#219), never as raw Markdown.
+    assert "<strong>Sprint review</strong>" in page
+    assert "# Sprint review" not in page
     assert "&lt;b&gt;Open bugs&lt;/b&gt;" in page
     assert TOKEN not in page
 

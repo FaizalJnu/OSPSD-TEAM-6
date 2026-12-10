@@ -4,16 +4,20 @@ What to do when something breaks in the deployed product, and how to do the rout
 
 On call during launch week: Debasmith (deploys, infra). Escalate to the owner of the broken part: Darsh (sign-in, connections), Vikram (agent, kill switch, Trello), Prateek (interface), Faizal (storage service).
 
+On-call backup: Vikram. Reach the team in Slack. If the site is down, check `curl https://dsm.packapunch.xyz/health` from a phone.
+
 ## Quick facts
 
-| | Staging | Production |
-|---|---|---|
-| URL | https://dsm-staging.packapunch.xyz | https://dsm.packapunch.xyz |
-| Git branch | `dev` | `main` |
-| Portainer stack | `meeting-prep-staging` | `meeting-prep-prod` |
-| GitHub environment | `product-dev` | `product-main` |
-| Neon branch | `staging` | `production` |
-| Containers | `dsm-staging-*` | `dsm-prod-*` |
+| | Staging | Production | Sandbox |
+|---|---|---|---|
+| URL | https://dsm-staging.packapunch.xyz | https://dsm.packapunch.xyz | https://dsm-sandbox.packapunch.xyz |
+| Git branch | `dev` | `main` | none: the image is set by hand |
+| Portainer stack | `meeting-prep-staging` | `meeting-prep-prod` | `meeting-prep-sandbox` |
+| GitHub environment | `product-dev` | `product-main` | none: the deploy workflow never touches it |
+| Neon branch | `staging` | `production` | `sandbox` |
+| Containers | `dsm-staging-*` | `dsm-prod-*` | `dsm-sandbox-*` |
+
+The sandbox is set up by hand, for game days and load tests, and uses fake providers only. See [Sandbox stack](../../deploy/PRODUCT.md#sandbox-stack-game-day-and-load-tests).
 
 Each stack runs five containers:
 
@@ -39,14 +43,16 @@ unset KEY
 ```
 
 - `/health` shows the running commit in `commit`. Compare it with the latest commit on the branch. It needs no key.
+- `/health` is served by the `m1` container, so it can be ok while the `api`, `web` or `agent` container is down.
 - `/health/providers` shows whether storage, tracker and calendar respond. It needs the environment's `PRODUCT_API_KEY` (from the stack variables) and returns 401 `unauthorized` without it.
 
-Then in Portainer, open the stack and check that every container is running and healthy (`migrate` should show exited with code 0).
+Then in Portainer, open the stack and check that every container is running and healthy (`migrate` should show exited with code 0). Do this every time, even when `/health` is ok.
 
 | Symptom | Likely cause | Go to |
 |---|---|---|
 | 404 on every path | Stack is down, or Traefik has no router for the host | [Stack down](#stack-down) |
 | 502 or 504 | A container is stopped, restarting or unhealthy | [Container crashing](#container-crashing) |
+| `/health` ok, but a container is restarting or unhealthy | That container is failing; `/health` comes from `m1`, so it does not show this | [Container crashing](#container-crashing) |
 | `/health` fine, `/health/providers` shows calendar failing with `invalid_grant` | The Milestone 1 calendar token expired (every 7 days) | [Renew the calendar token](#renew-the-calendar-token) |
 | Sign-in fails with `redirect_uri_mismatch` | Google OAuth client is missing this origin | Ask Darsh to add the redirect URI |
 | Sign-in says access blocked | The user is not on the Google test-user list | Ask Darsh to add them |
@@ -88,15 +94,23 @@ If production is broken after a deploy, roll back first and debug after.
 
 Goes back to the previous image. Takes about two minutes.
 
-1. Find the last good commit: GitHub > Actions > Deploy product, filter by branch, open the last green run before the bad one, copy the full commit SHA.
+1. Find the last good commit: GitHub > Actions > Deploy product, filter by branch, open the last green run before the bad one, copy the full commit SHA. For the sandbox, which GitHub Actions does not deploy, see [Find the previous release for the sandbox](#find-the-previous-release-for-the-sandbox).
 2. Portainer > Stacks > the stack > Editor. In the environment variables set:
    - `IMAGE_TAG` = `sha-<full sha>`
    - `RELEASE` = `<full sha>`
 3. Click **Update the stack** with **Re-pull image** turned on.
 4. Check `curl -sS https://<host>/health` shows the old commit, and `/health/providers` is healthy.
-5. Revert the bad commit in git (pull request with `git revert`). Otherwise the next merge redeploys it.
+5. Staging and production only: revert the bad commit in git (pull request with `git revert`). Otherwise the next merge redeploys it. This step does not apply to the sandbox.
 
-Rolling back the image does not roll back the database. Migrations are meant to be additive, so older code still works on the newer schema. If a migration damaged data, also follow [Restore the database](#restore-the-database).
+Rolling back the image does not roll back the database, so roll back only to a release that already knows the current schema. An older release's `migrate` container exits 1 on a revision it doesn't know, and the API never starts: in the December 9 game day, v0.3.0 could not start on a database at revision 0007 ([findings](GAME_DAY.md#findings)). Before step 2, check that the target commit has every file in `product/src/meeting_prep/db/migrations/versions/` that the current release has. If it doesn't, roll forward with a fix instead. If a migration damaged data, also follow [Restore the database](#restore-the-database).
+
+### Find the previous release for the sandbox
+
+GitHub Actions does not deploy the sandbox, so it has no Deploy product runs of its own.
+
+- The current release is the commit `/health` shows. The stack's `IMAGE_TAG` is `sha-<that commit>`.
+- The previous release is the last green Deploy product run on `dev` before that commit. Copy its full commit SHA.
+- Every `dev` deploy pushed an image tagged `sha-<full sha>`, so that tag exists. Continue with step 2 above.
 
 ### Stack down
 
@@ -108,6 +122,8 @@ Rolling back the image does not roll back the database. Migrations are meant to 
 
 1. Portainer > Containers > the container > Logs. The last lines usually name the problem.
 2. `... is not set`: a stack variable is missing. Add it under the stack's environment variables and update the stack (no re-pull needed).
+
+   If the variable is already in the stack's environment variables, the stack file is not passing it on. Open Portainer > Stacks > the stack > Editor and compare the environment keys with `deploy/product-stack.yml`. A misspelled key means the container never gets the variable. Fix the key and click **Update the stack** (no re-pull needed).
 3. Database connection errors: check Neon is up and that `DATABASE_URL` points at the right branch.
 4. `migrate` exited non-zero: the API will not start. Read the migrate logs. Roll back if the migration came with the latest deploy.
 
@@ -177,7 +193,7 @@ The Milestone 1 API uses a Google Calendar token for the test account. Google's 
    ```
 5. Check `/health/providers` shows calendar healthy, then delete the local copy.
 
-User connections (each user's own calendar) are separate. Those also expire after 7 days in testing mode, and the user reconnects from the interface.
+User connections (each user's own calendar) are separate. The Google app is published, so they no longer expire after 7 days. A connection made while the app was in testing mode may still expire; the user reconnects from the interface.
 
 ## Rotate a secret
 
@@ -186,6 +202,47 @@ User connections (each user's own calendar) are separate. Those also expire afte
 - **Trello or Google client secrets**: get new values from the owner (Vikram or Darsh), update the stack variables and the GitHub secrets.
 
 Never paste secrets in the team chat or commit them. Send them by direct message.
+
+## Monitoring
+
+Dashboard (read-only, no login): https://dsm-status.packapunch.xyz
+
+| What | How |
+|---|---|
+| Checks | blackbox_exporter fetches prod and staging `/health` every 30 s, and prod `/health/providers` (with prod's `PRODUCT_API_KEY`) every 60 s |
+| Storage | Prometheus, kept 30 days |
+| Dashboard and alerts | Grafana. Alerts go to Debasmith on Discord with the runbook link, and again when they clear |
+| Where it runs | Portainer stack `dsm-monitoring` on amster (the storage service's server), not nyc, so it still alerts if nyc goes down |
+| Config | `deploy/monitoring-stack.yml` and `deploy/monitoring/`, copied to `/opt/monitoring/` on amster. The prod key is only in `/opt/monitoring/blackbox/prod-api-key` (owner `nobody`, mode 400). The Discord webhook URL and the Grafana admin password are stack variables. |
+
+Alert rules:
+
+- **Production /health failing:** prod `/health` fails for 2 minutes. See [Health check failing](#health-check-failing).
+- **Production provider check failing:** prod `/health/providers` fails for 5 minutes. See [Provider check failing](#provider-check-failing).
+
+### Update the monitoring config
+
+1. Change the files in `deploy/monitoring/`, copy them to amster (`scp -r deploy/monitoring amster:/tmp/monitoring`), then `sudo cp -r /tmp/monitoring/. /opt/monitoring/`.
+2. Folders must be 755 and files 644, except `prod-api-key`, which stays 400. Grafana runs as uid 472 and gets `permission denied` otherwise.
+3. Restart the container whose config changed (`dsm-monitor-grafana` or `dsm-monitor-prometheus`). Blackbox reads a new key on its next probe.
+
+### Alert test (Dec 9, 2026, America/New_York)
+
+| Time | Event |
+|---|---|
+| 5:34 pm | Stopped `dsm-prod-m1` on prod. `/health` returned 404. |
+| 5:36 pm | Discord: **Firing**, Production /health failing, with the runbook link |
+| 5:40 pm | Started `dsm-prod-m1`. `/health` ok again. |
+| 5:41 pm | Discord: **Resolved** |
+
+Time to detect: 2 minutes, the rule's wait time. The alert cleared on its own after the fix.
+
+Earlier the same day the provider alert also fired for real: the probe had staging's key and got 401 for 5 minutes. It cleared on its own at 5:32 pm once prod's key was set.
+
+### Known gaps
+
+- No app-level metrics yet: run IDs in every log line, p50/p95/p99 latency, model tokens and queued work need OpenTelemetry in the product code.
+- Monitoring runs on one server with no backup. If amster is down, nothing alerts. Fallback: `curl https://dsm.packapunch.xyz/health` from a phone, and the Deploy product smoke check.
 
 ## Alerts
 
@@ -208,4 +265,4 @@ Fires when `/health/providers` reports a provider down.
 
 ## Teardown
 
-Scheduled for Dec 16, 2026. Remove both Portainer stacks, the `/opt/meeting-prep/` folders, the GHCR images, the Neon branches, and the GitHub environments. Revoke the Trello token and remove the Google test users.
+Scheduled for Dec 16, 2026. Remove both Portainer stacks, the `/opt/meeting-prep/` folders, the GHCR images, the Neon branches, and the GitHub environments. Revoke the Trello token, and move the Google app back to testing or delete its OAuth client.

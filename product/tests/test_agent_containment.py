@@ -209,7 +209,7 @@ def test_only_the_last_20_messages_are_sent_to_the_model(db_url, api):
     agent.say(conversation, "newest")
 
     sent = agent.model.calls[0].messages
-    history = sent[2:]  # after the prompt and the date line
+    history = sent[3:]  # after the prompt, the date line and the proposal state
     assert len(history) <= 20
     assert history[0].role == "user"  # cut where no tool result loses its call
     assert history[-1] == Message("user", "newest")

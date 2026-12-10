@@ -13,7 +13,17 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, SecretStr
 
-from meeting_prep.agent.loop import AgentResult, CancelToken, Limits, run
+from meeting_prep.agent.loop import (
+    MESSAGE_OVERHEAD,
+    AgentResult,
+    CancelToken,
+    Counted,
+    Limits,
+    estimate_tokens,
+    prompt_estimate,
+    run,
+    untrusted,
+)
 from meeting_prep.agent.model import (
     Message,
     ModelError,
@@ -22,6 +32,7 @@ from meeting_prep.agent.model import (
     ScriptedCall,
     ScriptedModel,
     ScriptExhausted,
+    ScriptStep,
     ToolCall,
     Usage,
 )
@@ -113,7 +124,8 @@ def test_completes_with_a_final_answer():
     assert (result.prompt_tokens, result.completion_tokens, result.total_tokens) == (10, 5, 15)
     assert (result.model, result.model_calls) == ("scripted", 1)
     (sent,) = model.calls
-    assert sent.max_tokens == 1_000  # the whole budget
+    # The whole budget less the prompt's estimate
+    assert sent.max_tokens == 1_000 - prompt_estimate(PROMPT, sent.tools, None)
     assert [tool.name for tool in sent.tools] == ["login", "lookup"]
     assert sent.tools[1].parameters == Lookup.model_json_schema()
     assert sent.messages == tuple(PROMPT)
@@ -132,7 +144,10 @@ def test_calls_a_tool_and_then_answers():
     assert step.error is None
     assert handled == ["lookup 7"]
     second = model.calls[1]
-    assert second.max_tokens == 1_000 - 15  # the remaining budget
+    # The remaining budget less the next prompt: the provider's count of the first
+    # prompt and reply, and an estimate of the tool's result
+    counted = 10 + 5 + MESSAGE_OVERHEAD + estimate_tokens(second.messages[-1:])
+    assert second.max_tokens == 1_000 - 15 - counted
     assert second.messages[-2].tool_calls == (ToolCall("call-1", "lookup", '{"issue_id": "7"}'),)
     assert second.messages[-1].tool_call_id == "call-1"
     wrapped = tool_message(result)["untrusted_data"]
@@ -281,24 +296,131 @@ def test_timeout_around_a_tool_that_hangs_and_a_tools_own_timeout_is_not_ours():
     ]
 
 
-def test_token_limit_when_the_budget_is_spent():
-    model = ScriptedModel([call("lookup", '{"issue_id": "7"}', prompt=20, completion=5)])
+FIRST_PROMPT = prompt_estimate(PROMPT, registry().specs(), None)
 
-    result = run_script(model, limits=Limits(max_total_tokens=25))
+
+def test_token_limit_when_the_budget_is_spent():
+    spent = call("lookup", '{"issue_id": "7"}', prompt=FIRST_PROMPT, completion=5)
+    model = ScriptedModel([spent])
+
+    result = run_script(model, limits=Limits(max_total_tokens=FIRST_PROMPT + 5))
 
     assert result.stop_reason == "token_limit"
     assert len(result.steps) == 1  # the tool ran; the next model call had no budget
-    assert len(model.calls) == 1 and result.total_tokens == 25
+    assert len(model.calls) == 1 and result.total_tokens == FIRST_PROMPT + 5
 
 
 def test_token_limit_when_the_reply_is_cut_off():
+    first = call("lookup", '{"issue_id": "7"}', prompt=FIRST_PROMPT, completion=5)
     cut = ModelResponse("Issue 7 is", (), Usage(10, 40), "scripted", "length")
-    model = ScriptedModel([call("lookup", '{"issue_id": "7"}'), cut])
+    model = ScriptedModel([first, cut])
+    # The second prompt, as the loop estimates it, with 40 tokens left for its reply
+    counted = FIRST_PROMPT + 5 + MESSAGE_OVERHEAD
+    tool_result = estimate_tokens([Message("tool", tool_message_text(), tool_call_id="call-1")])
+    limit = FIRST_PROMPT + 5 + counted + tool_result + 40
 
-    result = run_script(model, limits=Limits(max_total_tokens=55))
+    result = run_script(model, limits=Limits(max_total_tokens=limit))
 
     assert result.stop_reason == "token_limit" and result.final_text is None
     assert model.calls[1].max_tokens == 40
+    assert result.total_tokens <= limit
+
+
+def tool_message_text() -> str:
+    """The lookup tool's result for issue 7, as the loop sends it to the model."""
+    return json.dumps(untrusted("lookup", {"issue_id": "7", "title": "Fix login"}))
+
+
+# --- The run's token cap covers each call's prompt (#247) ---
+
+BIG = "x" * 6_000  # a tool result of about 3,000 estimated tokens
+
+
+async def big(args: Lookup) -> dict[str, object]:
+    return {"issue_id": args.issue_id, "description": BIG}
+
+
+def spends(completion: int, tool: str | None = None) -> ScriptStep:
+    """A model turn that wants ``completion`` tokens, and a tool call when ``tool`` is named.
+
+    The prompt it reports is the plain estimate of what it was sent, which never passes
+    the loop's own estimate: these tests show the accounting when the estimate holds.
+    ``undercounted`` covers a provider that counts more. Its reply stops at
+    ``max_tokens``, cut off ("length"), as the provider's does.
+    """
+
+    async def step(sent: ScriptedCall) -> ModelResponse:
+        prompt = estimate_tokens(sent.messages, sent.tools)
+        used = min(completion, sent.max_tokens)
+        if used < completion:
+            return ModelResponse(None, (), Usage(prompt, used), "scripted", "length")
+        if tool is None:
+            return ModelResponse("Done.", (), Usage(prompt, used), "scripted", "stop")
+        made = (ToolCall(f"call-{len(sent.messages)}", tool, '{"issue_id": "7"}'),)
+        return ModelResponse(None, made, Usage(prompt, used), "scripted", "tool_calls")
+
+    return step
+
+
+def test_a_run_that_would_cross_the_cap_stops_before_the_call():
+    """#207 run 1 spent 6,677 of 6,000: the last call's prompt was not counted."""
+    model = ScriptedModel([spends(300, "big"), spends(300, "big"), spends(300)])
+    limits = Limits(max_steps=8, max_seconds=30, max_total_tokens=6_000)
+
+    result = run_script(model, limits=limits, tools=registry(Tool("big", "x", Lookup, big)))
+
+    assert result.stop_reason == "token_limit" and result.final_text is None
+    assert len(model.calls) == 2 and len(result.steps) == 2
+    assert result.total_tokens <= 6_000
+    # The third call's prompt alone would have passed the cap; before #247 it was made.
+    third = estimate_tokens(result.messages, model.calls[0].tools)
+    assert result.total_tokens + third > 6_000
+
+
+def test_a_call_gets_only_the_tokens_its_prompt_leaves():
+    model = ScriptedModel([spends(300, "big"), spends(2_000)])
+    limits = Limits(max_steps=8, max_seconds=30, max_total_tokens=6_000)
+
+    result = run_script(model, limits=limits, tools=registry(Tool("big", "x", Lookup, big)))
+
+    first, second = model.calls
+    first_prompt = estimate_tokens(first.messages, first.tools)
+    counted = Counted(len(PROMPT) + 1, first_prompt + 300 + MESSAGE_OVERHEAD)
+    left = 6_000 - first_prompt - 300 - prompt_estimate(second.messages, second.tools, counted)
+    assert second.max_tokens == left and 0 < left < 2_000  # lowered so the call fits
+    assert result.stop_reason == "token_limit"  # the reply was cut off at what was left
+    assert result.total_tokens <= 6_000
+
+
+def test_a_run_exactly_at_the_cap_makes_the_call_and_stops_there():
+    model = ScriptedModel([answer("Done.", prompt=FIRST_PROMPT, completion=1)])
+
+    result = run_script(model, limits=Limits(max_total_tokens=FIRST_PROMPT + 1))
+
+    assert model.calls[0].max_tokens == 1
+    assert (result.stop_reason, result.final_text) == ("completed", "Done.")
+    assert result.total_tokens == FIRST_PROMPT + 1
+
+
+def test_a_run_one_token_short_of_the_cap_makes_no_call():
+    model = ScriptedModel([answer("never")])
+
+    result = run_script(model, limits=Limits(max_total_tokens=FIRST_PROMPT))
+
+    assert result.stop_reason == "token_limit"
+    assert model.calls == [] and result.total_tokens == 0 and result.model_calls == 0
+
+
+def test_a_continued_run_starts_from_the_providers_count():
+    first = run_script(ScriptedModel([answer("Nothing to do.", prompt=40, completion=7)]))
+    assert first.counted == Counted(len(PROMPT) + 1, 40 + 7 + MESSAGE_OVERHEAD)
+    model = ScriptedModel([answer("Still nothing.")])
+    more = [*first.messages, Message("system", "Answer again.")]
+
+    go(run(more, model, registry(), LIMITS, clock=Clock(), counted=first.counted))
+
+    added = estimate_tokens(more[-1:])
+    assert model.calls[0].max_tokens == 1_000 - first.counted.tokens - added
 
 
 # --- Stops ---
@@ -410,3 +532,65 @@ def test_tool_names_are_unique_and_well_formed():
 def test_limits_must_be_positive(limits):
     with pytest.raises(ValueError):
         Limits(**limits)
+
+
+# --- When the provider counts more prompt than the loop estimated (review of #264) ---
+
+
+def undercounted(spent: int, cap: int, extra: int) -> ScriptStep:
+    """A model double that honors ``max_tokens`` but counts ``extra`` more prompt tokens.
+
+    The loop's estimate of the prompt is what it left out of ``max_tokens``: the cap less
+    the ``spent`` tokens and ``max_tokens``. The double reports that plus ``extra``, uses
+    every output token it was allowed, and asks for a tool, so the loop would go on.
+    """
+
+    async def step(sent: ScriptedCall) -> ModelResponse:
+        estimate = cap - spent - sent.max_tokens
+        usage = Usage(estimate + extra, sent.max_tokens)
+        made = (ToolCall("over", "lookup", '{"issue_id": "7"}'),)
+        return ModelResponse(None, made, usage, "scripted", "tool_calls")
+
+    return step
+
+
+def test_a_first_prompt_counted_above_the_estimate_passes_the_cap_by_that_much_and_stops():
+    """Darsh's counterexample: the estimate is not an upper bound, and max_tokens limits
+    only the completion. The run can pass the cap by the prompt's undercount, no more,
+    records the provider's own counts, and makes no further model call."""
+    model = ScriptedModel([undercounted(0, 6_000, 854), answer("never")])
+
+    result = run_script(model, limits=Limits(max_steps=8, max_total_tokens=6_000))
+
+    assert model.calls[0].max_tokens == 6_000 - FIRST_PROMPT
+    assert len(model.calls) == 1  # nothing left: the second call is never made
+    assert result.stop_reason == "token_limit" and len(result.steps) == 1
+    assert result.prompt_tokens == FIRST_PROMPT + 854  # the provider's count, not clamped
+    assert result.total_tokens == 6_000 + 854  # over the cap by exactly the undercount
+
+
+def test_a_later_prompt_counted_above_the_estimate_passes_the_cap_by_that_much_and_stops():
+    first = call("lookup", '{"issue_id": "7"}', prompt=FIRST_PROMPT, completion=5)
+    spent = FIRST_PROMPT + 5
+    model = ScriptedModel([first, undercounted(spent, 6_000, 300), answer("never")])
+
+    result = run_script(model, limits=Limits(max_steps=8, max_total_tokens=6_000))
+
+    assert len(model.calls) == 2 and result.stop_reason == "token_limit"
+    assert result.total_tokens == 6_000 + 300
+
+
+def test_an_undercount_that_still_fits_is_absorbed_by_the_next_calls_count():
+    """Each later estimate starts from the provider's count, so one undercount that
+    stays under the cap does not carry over to the next call."""
+    over = call("lookup", '{"issue_id": "7"}', prompt=FIRST_PROMPT + 50, completion=10)
+    model = ScriptedModel([over, answer("ok")])
+
+    result = run_script(model, limits=Limits(max_steps=8, max_total_tokens=6_000))
+
+    first, second = model.calls
+    counted = Counted(len(PROMPT) + 1, FIRST_PROMPT + 50 + 10 + MESSAGE_OVERHEAD)
+    assert second.max_tokens == (
+        6_000 - (FIRST_PROMPT + 50 + 10) - prompt_estimate(second.messages, second.tools, counted)
+    )
+    assert result.stop_reason == "completed" and result.total_tokens <= 6_000

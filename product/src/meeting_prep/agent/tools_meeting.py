@@ -16,8 +16,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from meeting_prep.agent.api_client import ApiClient, ApiError
 from meeting_prep.agent.proposals import OPERATIONS, REVIEW_MEETING, Action, Proposal
 from meeting_prep.agent.tools import Tool, ToolError, ToolRegistry
+from meeting_prep.agent.weekdays import local_time
+from meeting_prep.run_record import is_meeting_prep_title
 
 DOCUMENT_CHARACTERS = 20_000
+# The most issues GET /v1/issues/open returns in one call; it has no further pages.
+OPEN_ISSUES_MAX = 25
+# A meeting proposed without an end time lasts this long (#210).
+DEFAULT_LENGTH = timedelta(hours=1)
 _TIME = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$"
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -50,7 +56,12 @@ class ReadDocument(_Arguments):
 class ProposeReviewMeeting(_Arguments):
     title: str = Field(min_length=1, max_length=120)
     start: str = Field(pattern=_TIME, description="RFC 3339 with an offset, whole seconds")
-    end: str = Field(pattern=_TIME, description="After start, at most 8 hours later")
+    end: str | None = Field(
+        None,
+        pattern=_TIME,
+        description="After start, at most 8 hours later. Leave out if the user gave no end "
+        "time: the meeting is then 1 hour.",
+    )
     agenda: list[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("title")
@@ -69,26 +80,54 @@ class ProposeReviewMeeting(_Arguments):
 
     @model_validator(mode="after")
     def a_real_meeting(self) -> ProposeReviewMeeting:
-        start, end = _instant(self.start), _instant(self.end)
+        start = _instant(self.start)
+        end = start + DEFAULT_LENGTH if self.end is None else _instant(self.end)
         if not start < end <= start + timedelta(hours=8):
             raise ValueError("end must be after start, and at most 8 hours later")
         return self
 
 
 def meeting_tools(
-    api: ApiClient, user: str, propose: Propose, now: Callable[[], datetime]
+    api: ApiClient,
+    user: str,
+    propose: Propose,
+    now: Callable[[], datetime],
+    time_zone: str | None = None,
 ) -> ToolRegistry:
-    """The tools for one request by ``user``. ``propose`` stores a pending proposal."""
+    """The tools for one request by ``user``. ``propose`` stores a pending proposal.
+
+    Results that hold a time also give it with its weekday, computed here, so the model
+    never works out a weekday itself (#228): events in ``time_zone`` (the user's), a
+    proposal in its start's own offset, as the review card shows it.
+    """
 
     async def list_open_issues(args: ListOpenIssues) -> dict[str, object]:
-        issues = await _read(api.list_open_issues(user, args.limit))
-        return {"issues": [{"id": issue.id, "title": issue.title} for issue in issues]}
+        # Cards Meeting Prep created for earlier meetings are not agenda material (#212).
+        # They are dropped before the limit: while a full page held some, ask for more,
+        # up to what the API returns in one call.
+        wanted = min(args.limit, OPEN_ISSUES_MAX)
+        asked = wanted
+        while True:
+            issues = await _read(api.list_open_issues(user, asked))
+            real = [issue for issue in issues if not is_meeting_prep_title(issue.title)]
+            if len(real) >= wanted or len(issues) < asked or asked >= OPEN_ISSUES_MAX:
+                break
+            asked = min(OPEN_ISSUES_MAX, asked + len(issues) - len(real))
+        return {"issues": [{"id": issue.id, "title": issue.title} for issue in real[:wanted]]}
 
     async def list_upcoming_events(args: ListUpcomingEvents) -> dict[str, object]:
         events = await _read(api.list_upcoming_events(user, args.days))
         return {
             "events": [
-                {"id": e.id, "title": e.title, "start": e.start, "end": e.end} for e in events
+                {
+                    "id": e.id,
+                    "title": e.title,
+                    "start": e.start,
+                    "end": e.end,
+                    "start_local": local_time(e.start, time_zone),
+                    "end_local": local_time(e.end, time_zone),
+                }
+                for e in events
             ]
         }
 
@@ -105,13 +144,26 @@ def meeting_tools(
         start, current = _instant(args.start), now()
         if not current <= start <= current + timedelta(days=365):
             raise ToolError("invalid_time", "start must be within the next 365 days")
-        arguments = {"title": args.title, "start": args.start, "end": args.end}
+        # In the start's own offset, as the user gave it.
+        local_start = datetime.fromisoformat(args.start.replace("Z", "+00:00"))
+        end = args.end or (local_start + DEFAULT_LENGTH).isoformat()
+        arguments = {"title": args.title, "start": args.start, "end": end}
         proposal = propose((Action(REVIEW_MEETING, {**arguments, "agenda": args.agenda}),))
-        return {
+        if proposal.status == "executed":
+            # The same changes already ran (#199): nothing new to approve.
+            return {
+                "proposal_id": proposal.id,
+                "status": "already_executed",
+                "note": "This exact meeting was already created. There is nothing to approve; "
+                "do not ask the user to approve it.",
+            }
+        result: dict[str, object] = {
             "proposal_id": proposal.id,
             "proposal_hash": proposal.hash,
             "status": "pending_approval",
             "operation": OPERATIONS[REVIEW_MEETING],
+            "start_local": local_time(args.start),
+            "end_local": local_time(end),
             "effects": [
                 "creates a tracker issue",
                 "books a calendar event",
@@ -119,12 +171,21 @@ def meeting_tools(
             ],
             "note": "Nothing has changed yet. The user must approve this exact proposal.",
         }
+        if args.end is None:
+            result["end"] = end
+            result["end_defaulted"] = True
+            result["note"] = (
+                f"{result['note']} No end time was given, so the meeting is 1 hour; "
+                "tell the user, and that they can ask for a different end time."
+            )
+        return result
 
     return ToolRegistry(
         [
             Tool(
                 "list_open_issues",
-                "List the user's open tracker issues, newest first. Read only.",
+                "List the user's open tracker issues, newest first, without the cards "
+                "Meeting Prep created. Read only.",
                 ListOpenIssues,
                 list_open_issues,
             ),

@@ -1,14 +1,17 @@
 """The shared Groq token budget, and each user's message rate limit. Pure: no I/O.
 
 All users share one Groq organization: 8,000 tokens per minute and 200,000 per day
-for openai/gpt-oss-120b. We plan below that, at 7,000 and 180,000, and at one
-scenario-1 run per minute (docs/assumption-groq-budget.md). Before a run starts, it
+for openai/gpt-oss-120b on the original account. Defaults plan below that, at 7,000
+and 180,000, and at one scenario-1 run per minute (docs/assumption-groq-budget.md).
+The live service can configure those budgets and the provider's minute quota
+through deployment settings. Before a run starts, it
 must fit three counts:
 
 * the tokens runs used in the last 60 seconds and the last 24 hours, read from
   ``agent_runs`` so they survive a restart;
-* the tokens reserved by runs still in flight (each reserves ``max_total_tokens``, the
-  most a run can spend);
+* the tokens reserved by runs still in flight (each reserves ``max_total_tokens``, its
+  cap; a run passes it only when the provider counts a prompt above the loop's
+  estimate, see ``loop.py``);
 * Groq's own count from the last response (``x-ratelimit-remaining-tokens`` until
   ``x-ratelimit-reset-tokens``), less the headroom we keep under its limit.
 
@@ -16,12 +19,13 @@ A run that does not fit is refused before the model is called, with the seconds 
 which it would fit.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from math import ceil
 
 from meeting_prep.agent.model import RateLimit
+from meeting_prep.config import ConfigError
 
 MINUTE = timedelta(minutes=1)
 DAY = timedelta(days=1)
@@ -35,6 +39,41 @@ class BudgetLimits:
     tokens_per_day: int = 180_000
     provider_tokens_per_minute: int = 8_000  # Groq's own limit; the gap is headroom
     tokens_per_run: int = 6_000  # reserved by each run in flight: its max_total_tokens
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str], *, tokens_per_run: int = 6_000) -> BudgetLimits:
+        """Deployment quotas; blank settings keep the measured free-tier defaults."""
+        defaults = cls()
+        limits = cls(
+            tokens_per_minute=_positive(env, "AGENT_TOKENS_PER_MINUTE", defaults.tokens_per_minute),
+            tokens_per_day=_positive(env, "AGENT_TOKENS_PER_DAY", defaults.tokens_per_day),
+            provider_tokens_per_minute=_positive(
+                env, "AGENT_PROVIDER_TOKENS_PER_MINUTE", defaults.provider_tokens_per_minute
+            ),
+            tokens_per_run=tokens_per_run,
+        )
+        if limits.tokens_per_minute < tokens_per_run:
+            raise ConfigError("AGENT_TOKENS_PER_MINUTE must accommodate one run")
+        if limits.tokens_per_day < tokens_per_run:
+            raise ConfigError("AGENT_TOKENS_PER_DAY must accommodate one run")
+        if limits.tokens_per_minute > limits.provider_tokens_per_minute:
+            raise ConfigError(
+                "AGENT_TOKENS_PER_MINUTE must not exceed AGENT_PROVIDER_TOKENS_PER_MINUTE"
+            )
+        return limits
+
+
+def _positive(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ConfigError(f"{name} must be a positive integer") from None
+    if value <= 0:
+        raise ConfigError(f"{name} must be a positive integer")
+    return value
 
 
 @dataclass

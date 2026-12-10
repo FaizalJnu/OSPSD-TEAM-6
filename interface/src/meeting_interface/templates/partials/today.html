@@ -1,0 +1,25 @@
+<div id="today" class="today{% if refreshed %} refreshed{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}{% if refresh %} hx-get="/today?watching={{ watching | urlencode }}" hx-trigger="every {{ refresh_seconds }}s" hx-swap="outerHTML"{% endif %}>
+{% if today_error %}
+<div class="error" role="alert">
+  <h2>{{ today_help.title }}</h2>
+  <p><strong>What to do:</strong> {{ today_help.next_step }}</p>
+  {% if today_error.retry_after %}<p>Try again in about {{ today_error.retry_after }} seconds.</p>{% endif %}
+</div>
+{% elif not today %}
+<p class="note empty">No jobs today. Ask above, or turn on Run in the background.</p>
+{% else %}
+<ul class="today-jobs">
+  {% for job in today %}
+  {% set state = job_state(job, (proposals or {}).get(job.id)) %}
+  {% set pill = job_pill(state) %}
+  <li class="job-card{% if job.id == new_id %} new{% endif %}" data-job-status="{{ job.status }}" data-pill="{{ pill }}">
+    <span class="job-main">
+      <a class="t" href="/jobs/{{ job.id }}">{{ job.text | truncate(120) }}</a>
+      <span class="d">Submitted {{ submitted_at(job.created_at) }}</span>
+    </span>
+    <span class="st {{ pill }}{% if job.id in popped %} pop{% endif %}">{% if pill in ("run", "ready") %}<i aria-hidden="true"></i>{% endif %}{{ job_status_label(state) }}{% if pill == "wait" %}<span aria-hidden="true"> <b>.</b><b>.</b><b>.</b></span>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+</div>

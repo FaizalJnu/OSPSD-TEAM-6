@@ -43,6 +43,14 @@ class ConversationRecord:
     created_at: datetime
 
 
+@dataclass(frozen=True)
+class SavedAgenda:
+    path: str
+    title: str
+    start: str
+    end: str
+
+
 def new_id() -> str:
     return uuid.uuid4().hex
 
@@ -206,6 +214,21 @@ class AgentStore:
             )
             return None if row is None else _proposal(row)
 
+    def executed_proposal(self, user: str, proposal_hash: str) -> Proposal | None:
+        """The user's newest executed proposal with exactly this hash, if any (#199)."""
+        with self._session() as session:
+            row = session.scalar(
+                select(ProposalRow)
+                .where(
+                    ProposalRow.user_id == user,
+                    ProposalRow.proposal_hash == proposal_hash,
+                    ProposalRow.status == "executed",
+                )
+                .order_by(ProposalRow.updated_at.desc())
+                .limit(1)
+            )
+            return None if row is None else _proposal(row)
+
     def pending_proposal(self, user: str, conversation_id: str) -> Proposal | None:
         with self._session() as session:
             row = session.scalar(
@@ -216,6 +239,27 @@ class AgentStore:
                 )
             )
             return None if row is None else _proposal(row)
+
+    def conversation_proposals(
+        self,
+        user: str,
+        conversation_id: str,
+        statuses: Sequence[ProposalStatus],
+        limit: int = 10,
+    ) -> list[Proposal]:
+        """The conversation's newest proposals with these statuses, oldest first (#212)."""
+        with self._session() as session:
+            rows = session.scalars(
+                select(ProposalRow)
+                .where(
+                    ProposalRow.conversation_id == conversation_id,
+                    ProposalRow.user_id == user,
+                    ProposalRow.status.in_(statuses),
+                )
+                .order_by(ProposalRow.created_at.desc())
+                .limit(limit)
+            ).all()
+            return [_proposal(row) for row in reversed(rows)]
 
     def change_status(
         self,
@@ -309,6 +353,42 @@ class AgentStore:
                     )
                 )
             return True
+
+    def saved_agendas(self, user: str, *, offset: int = 0, limit: int = 25) -> list[SavedAgenda]:
+        """Completed meeting agendas, joined and filtered by the owner on both tables."""
+        with self._session() as session:
+            rows = session.execute(
+                select(ProposalRow, OutcomeRow)
+                .join(OutcomeRow, OutcomeRow.proposal_id == ProposalRow.id)
+                .where(
+                    ProposalRow.user_id == user,
+                    ProposalRow.status == "executed",
+                    OutcomeRow.user_id == user,
+                    OutcomeRow.kind == "create_review_meeting",
+                    OutcomeRow.status == "succeeded",
+                )
+                .order_by(OutcomeRow.recorded_at.desc(), OutcomeRow.id.desc())
+                .offset(offset)
+                .limit(limit)
+            )
+            result = []
+            for proposal, outcome in rows:
+                agenda = outcome.detail.get("agenda")
+                actions = proposal.actions
+                if not isinstance(agenda, dict) or outcome.action_index >= len(actions):
+                    continue
+                arguments = actions[outcome.action_index].get("arguments", {})
+                path = agenda.get("path")
+                title, start, end = (arguments.get(key) for key in ("title", "start", "end"))
+                if (
+                    isinstance(path, str)
+                    and path.startswith("/reviews/")
+                    and isinstance(title, str)
+                    and isinstance(start, str)
+                    and isinstance(end, str)
+                ):
+                    result.append(SavedAgenda(path, title, start, end))
+            return result
 
     def outcomes(self, user: str, proposal_id: str) -> list[ActionOutcome]:
         with self._session() as session:

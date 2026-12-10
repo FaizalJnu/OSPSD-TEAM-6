@@ -1,4 +1,4 @@
-"""Words the person sees: step names and what to do after each error.
+"""Words the person sees: what to do after each error, and job and stop reasons.
 
 This module only translates. It holds no product rules: whether a step ran,
 failed, or may have happened, and whether a retry is safe, always come from the
@@ -8,23 +8,9 @@ API service.
 from dataclasses import dataclass
 
 from meeting_interface.api_client import API_UNREACHABLE, BAD_RESPONSE
-from meeting_interface.models import StepStatus
 
-# design §1.3: the five steps, in order.
-STEP_LABELS = {
-    "claim_run": "Start the run",
-    "create_issue": "Open the tracker issue",
-    "create_event": "Book the calendar event",
-    "write_agenda": "Save the agenda",
-    "finish_run": "Finish",
-}
-
-STATUS_LABELS = {
-    StepStatus.OK: "Done",
-    StepStatus.FAILED: "Failed",
-    StepStatus.UNKNOWN: "Not sure",
-    StepStatus.PENDING: "Not run",
-}
+# Shown next to a run ID, which otherwise reads as an unexplained code (#219).
+RUN_REFERENCE = "Your reference for this meeting. Include it if you report a problem."
 
 
 @dataclass(frozen=True)
@@ -45,8 +31,8 @@ ERROR_HELP = {
         "Fix the field named below and send it again.",
     ),
     "unauthorized": ErrorHelp(
-        "This page is not allowed to use the service.",
-        "Tell the team: the interface's API key is missing or wrong.",
+        "You are not signed in.",
+        "Sign in again, then try again.",
     ),
     "permission_denied": ErrorHelp(
         "A connected service refused access.",
@@ -99,18 +85,6 @@ UNKNOWN_ERROR = ErrorHelp(
     "Something went wrong.",
     "Try again. If it keeps happening, tell the team which step failed.",
 )
-
-
-def step_label(name: str) -> str:
-    return STEP_LABELS.get(name, name.replace("_", " ").capitalize())
-
-
-def status_label(status: StepStatus) -> str:
-    return STATUS_LABELS[status]
-
-
-def error_help(code: str) -> ErrorHelp:
-    return ERROR_HELP.get(code, UNKNOWN_ERROR)
 
 
 # Why a run ended without a reply (agent service stop reasons, product/docs/agent.md).
@@ -217,3 +191,81 @@ CONNECTION_HELP = {
 
 def connection_help(code: str) -> ErrorHelp:
     return CONNECTION_HELP.get(code) or ERROR_HELP.get(code, UNKNOWN_ERROR)
+
+
+# The job routes' errors (product/README.md, Background jobs). Other codes fall back
+# to the chat's help.
+JOB_HELP = {
+    "job_limit": ErrorHelp(
+        "You have reached the limit for background jobs.",
+        "At most 3 jobs can wait or run at once, and 20 a day. Wait for one to finish, "
+        "or cancel one, then submit again.",
+    ),
+    "idempotency_conflict": ErrorHelp(
+        "This form was already used for a different request.",
+        "Reload the Jobs page and submit your request again.",
+    ),
+    "writes_paused": ErrorHelp(
+        "New requests are paused by the team.",
+        "Your jobs and proposals are still here. Submit it again later.",
+    ),
+    "not_found": ErrorHelp(
+        "That job or proposal was not found.",
+        "Go back to the Jobs page and open it from your list.",
+    ),
+    "unauthorized": ErrorHelp(
+        "You are not signed in.",
+        "Sign in, then open the Jobs page again.",
+    ),
+    "invalid_request": ErrorHelp(
+        "The agent could not read that request.",
+        "Check the request is under 4,000 characters, reload the Jobs page and submit again.",
+    ),
+}
+
+# Why a job failed (its error code), and what to do next. A run limit uses the chat's
+# stop reasons.
+JOB_FAILURES = {
+    "expired": "No worker picked the job up within 30 minutes. Submit it again.",
+    "worker_lost": "The job was interrupted three times. Submit it again.",
+    "interrupted": "The job was interrupted. Submit it again.",
+    "internal_error": "Something went wrong while the job ran. Submit it again.",
+}
+
+JOB_STATUS_LABELS = {
+    "queued": "Waiting to start",
+    "running": "Running",
+    "proposed": "Ready for your approval",
+    "needs_input": "The agent answered",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+}
+
+# Once a proposed job's proposal is decided, its label follows the proposal (#227):
+# its status, and once executed, how its outcomes went.
+JOB_PROPOSAL_LABELS = {
+    "approved": "Approved",
+    "executed": "Approved and run",
+    "rejected": "Rejected",
+    "superseded": "Replaced by a newer proposal",
+    "succeeded": "Done",
+    "failed": "Failed",
+    "uncertain": "Not sure it happened",
+}
+
+
+def job_help(code: str) -> ErrorHelp:
+    return JOB_HELP.get(code) or agent_help(code)
+
+
+def job_failure_text(code: str) -> str:
+    return JOB_FAILURES.get(code) or stop_reason_text(code)
+
+
+def job_status_label(state: str) -> str:
+    """The label for a job's state: its own status, or its decided proposal's (jobs.job_state)."""
+    return (
+        JOB_STATUS_LABELS.get(state)
+        or JOB_PROPOSAL_LABELS.get(state)
+        or state.replace("_", " ").capitalize()
+    )

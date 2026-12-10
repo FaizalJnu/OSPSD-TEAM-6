@@ -20,6 +20,20 @@ uv run mypy                              # strict on src/
 
 CI also runs the Postgres migration tests (see Tests).
 
+### Agent token budget
+
+The live agent reads `AGENT_TOKENS_PER_MINUTE` (default 7000),
+`AGENT_TOKENS_PER_DAY` (180000), and `AGENT_PROVIDER_TOKENS_PER_MINUTE` (8000).
+They are shared across users; each run still reserves up to 6000 tokens. The local
+minute budget must fit a run and must not exceed the provider quota; the daily
+budget must also fit a run. Invalid settings stop startup and name the variable.
+Blank settings use the defaults. The deployment stack passes all three to the agent.
+
+The default can admit only about one full scenario-1 turn per minute. The operator
+can raise the budget after confirming the account/model quota. Raising a local
+setting does not increase the provider's allowance. Provider 429s, remaining-token
+feedback, per-user limits and the per-run cap still apply.
+
 ## Run the fixed workflow locally
 
 For a local run with all three in-memory providers, start the API from `product/`:
@@ -89,11 +103,12 @@ connected, or that needs reconnecting, returns `503`.
 | `GET /v1/connections/trello/callback` | Checks the one-use request token, connects Trello and redirects to `/connections`. The list is not chosen yet. |
 | `GET /v1/connections/trello/boards` | Returns `boards`, each with `id` and `name`, read with the user's own token. |
 | `GET /v1/connections/trello/boards/{board_id}/lists` | Returns `lists`, each with `id` and `name`. |
-| `PUT /v1/connections/trello/list` | Send `board_id` and `list_id`. Saves the list for new cards and returns `connection`, shaped like an entry of `GET /v1/connections`, with `settings` holding `board_id`, `list_id` and `list_name`. |
+| `PUT /v1/connections/trello/list` | Send `board_id` and `list_id`. Saves the list for new cards and returns `connection`, shaped like an entry of `GET /v1/connections`, with `settings` holding `board_id`, `list_id`, `list_name` and `board_name` (the board's name is left out if it is not among the account's open boards). |
 | `DELETE /v1/connections/trello` | Deletes the token at Trello and removes the connection, returning `204`. A token Trello already refuses is removed too. |
 | `GET /v1/issues/open?limit=10` | Returns `issues` containing `id` and `title`. |
 | `GET /v1/calendar/upcoming?days=14` | Returns `events` containing `id`, `title`, `start`, and `end`. |
 | `GET /v1/documents?path=/reviews/agenda.md` | Returns the logical `path` and UTF-8 `content`, capped at 32 KiB. |
+| `GET /v1/documents/agendas?offset=0` | Session only. Returns up to 25 saved agenda links from the user's completed proposals, newest first, and `next_offset` for older pages. Reads stored outcomes, without a model or provider write. |
 | `POST /v1/proposals/{id}/execute` | Send `approval_id` and `proposal_hash`. Returns `outcomes` with the action index, kind, status, and detail. Terminal outcomes are saved for replay. A resumable provider failure leaves the proposal approved for retry. |
 
 Each entry of `connections` has `provider` (`google_calendar` or `trello`),
@@ -122,6 +137,38 @@ message "Choose a Trello list for new cards in Connections, then try again." A
 connection that needs attention gives "Reconnect Trello in Connections, then try
 again."
 
+## Background jobs
+
+A signed-in user can submit a request to the agent and close the interface
+(DESIGN.md section 12). A worker inside the agent process runs one job at a time,
+after any chat run, and the job ends with a pending proposal that the user
+approves later with `POST /v1/proposals/{id}/approve`, as in the chat. Set
+`JOB_GRANT_KEY` (at least 32 characters, the same value) on the agent and the user
+API. Without it, the worker does not start and logs why, and jobs stay queued until
+they expire.
+
+These routes are on the agent service, for the signed-in user only; another user's
+job is `404`:
+
+| Endpoint | Request and result |
+| --- | --- |
+| `POST /v1/jobs` | Send `text` (1 to 4,000 characters) and `time_zone` (IANA), with an `Idempotency-Key` header (1 to 64 printable ASCII characters). `202` with a new queued job; `200` with the same job for the same key and request; `409 idempotency_conflict` for the same key with another request; `400 invalid_request`; `429 job_limit` with `Retry-After` (3 open jobs, 20 a day, and a job counts as a message); `503 writes_paused`. |
+| `GET /v1/jobs?status=&limit=&cursor=` | Returns `jobs`, newest first, and `next_cursor` (`null` on the last page). `limit` is 1 to 50, default 20. |
+| `GET /v1/jobs/{id}` | Returns the job. |
+| `POST /v1/jobs/{id}/cancel` | A queued job is `cancelled` at once. A running job stops before its next model or tool call. A finished job is returned unchanged. |
+
+A job has `id`, `status` (`queued`, `running`, `proposed`, `needs_input`, `failed`
+or `cancelled`), `text`, `time_zone`, `conversation_id`, `proposal` (`id`,
+`proposal_hash` and its current `status`), `reply`, `error` (`code` and `message`),
+`attempts`, `created_at`, `started_at` and `finished_at`. A job still queued after
+30 minutes fails with `expired`; a job whose worker stopped three times fails with
+`worker_lost`.
+
+While a job runs, the agent reads through the user API with the job's read-only
+grant instead of a session. `GET /v1/issues/open`, `GET /v1/calendar/upcoming` and
+`GET /v1/documents` accept it for that job's user, while that attempt of the job is
+running. Every other route refuses it with `401`, `execute` and approval included.
+
 ## Kill switch
 
 One setting stops new agent runs and every provider write. It is a row in the
@@ -138,7 +185,9 @@ uv run --env-file .env python -m meeting_prep.kill_switch off --reason "why" --b
 While it is on, these return `503` with the code `writes_paused`, before any model
 or provider call:
 
-* `POST /v1/conversations/{id}/messages` and `POST /v1/proposals/{id}/approve` (agent)
+* `POST /v1/conversations/{id}/messages`, `POST /v1/proposals/{id}/approve` and
+  `POST /v1/jobs` (agent). The job worker also claims no job while it is on; queued
+  jobs wait, and expire after 30 minutes.
 * `POST /v1/proposals/{id}/execute` (user API)
 * `POST /v1/review-meetings` (the Milestone 1 service, which reads it only when
   `DATABASE_URL` is set)
@@ -166,6 +215,7 @@ switch is on, because its request is refused.
 | `src/meeting_prep/agent/` | The agent: `model.py` (`ModelClient`, `GroqModel` from `GROQ_API_KEY` and `AGENT_MODEL`, and `ScriptedModel` for tests), `tools.py` (tool registry with validated pydantic arguments), `loop.py` (the loop, its limits and stop reasons). Never imports the registry, adapters, orchestrator or fakes; the model, tools and loop import no web framework | Vikram |
 | `src/meeting_prep/agent/app.py`, `service.py`, `tools_meeting.py`, `proposals.py`, `api_client.py` | The agent service: its HTTP API, conversations, the meeting tools, proposals and approvals, and the `ApiClient` it reads and executes through. See `docs/agent.md` | Vikram |
 | `src/meeting_prep/db/tables/agent.py`, `db/agent_store.py` | The agent's tables (migration `0002`) and their user-scoped queries | Vikram |
+| `src/meeting_prep/agent/jobs.py`, `agent/worker.py`, `db/job_store.py`, `api/job_grants.py` | Background agent jobs: types and limits, the worker, the `agent_jobs` table (migration `0007`) and the user API's read-grant check | Vikram |
 | `src/meeting_prep/db/tables/connections.py`, `db/connection_store.py` | Provider connections and their one-use authorization challenges (migration `0005`): tokens sealed before writing, queries scoped to one user, refresh one at a time | Faizal |
 | `src/meeting_prep/token_cipher.py` | Encrypts provider tokens with `CONNECTION_TOKEN_KEY`; a token copied to another user's row does not open | Faizal |
 | `src/meeting_prep/api/providers.py`, `api/provider_tokens.py` | Builds each signed-in user's providers from their own connections, and renews Google access tokens | Faizal |

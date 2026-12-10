@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Jobs: Meeting prep{% endblock %}
+{% block content %}
+<h1>Background jobs</h1>
+<p>Ask the agent to work while you do something else, for example "Prepare my next sprint
+review from our open issues". You can close this page. When the job ends with a proposal,
+open it here and approve it. Nothing is created until you approve.</p>
+
+{% if not request.state.user %}
+<p class="error" role="alert">Sign in to use background jobs. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+{% else %}
+<form id="job-form" hx-post="/jobs" hx-target="#job-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+  <input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ idempotency_key }}">
+  <label>Time zone
+    <select name="time_zone">
+      {% for zone in time_zones %}
+      <option value="{{ zone }}"{% if zone == default_zone %} selected{% endif %}>{{ zone }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Request <textarea name="text" rows="3" maxlength="4000" required></textarea></label>
+  <button type="submit">Run in the background</button>
+</form>
+<div id="job-result" aria-live="polite"></div>
+
+<h2>Your jobs</h2>
+{% include "partials/jobs_list.html" %}
+{% endif %}
+{% endblock %}

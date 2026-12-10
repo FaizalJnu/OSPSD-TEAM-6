@@ -1,0 +1,64 @@
+{% if signed_out %}
+<article id="job" class="job" data-job-status="signed_out">
+  <p class="error" role="alert">Your session has ended. <a href="{{ sign_in_url }}">Sign in with Google</a> and open this job again.</p>
+</article>
+{% elif error %}
+<article id="job" class="job" data-job-status="error">
+  <div class="error" role="alert">
+    <h2>{{ help.title }}</h2>
+    <p><strong>What to do:</strong> {{ help.next_step }}</p>
+    {% if error.retry_after %}<p>Try again in about {{ error.retry_after }} seconds.</p>{% endif %}
+  </div>
+</article>
+{% else %}
+{# Read again while the job waits or runs, and once its pending proposal is decided (#227). #}
+<article id="job" class="job" data-job-status="{{ job.status }}"{% if job.active %} hx-get="/jobs/{{ job.id }}/status" hx-trigger="every {{ refresh_seconds }}s" hx-swap="outerHTML"{% elif proposal and proposal.status == "pending" %} hx-get="/jobs/{{ job.id }}/status" hx-trigger="proposal-decided from:body" hx-swap="outerHTML"{% endif %}>
+  <h1>{{ job_status_label(job_state(job, proposal)) }}</h1>
+  <dl class="ids">
+    <dt>Request</dt><dd>{{ job.text }}</dd>
+    <dt>Submitted</dt><dd>{{ local_time(job.created_at, job.time_zone) }}</dd>
+    {% if job.started_at %}<dt>Started</dt><dd>{{ local_time(job.started_at, job.time_zone) }}</dd>{% endif %}
+    {% if job.finished_at %}<dt>Finished</dt><dd>{{ local_time(job.finished_at, job.time_zone) }}</dd>{% endif %}
+  </dl>
+
+  {% if job.status == "queued" %}
+  <p class="note" role="status">Waiting for the agent. It starts after any chat in progress. This page updates by itself.</p>
+  {% elif job.status == "running" %}
+  <p class="note" role="status">The agent is reading your issues, calendar and documents. This page updates by itself.</p>
+  {% endif %}
+
+  {% if job.reply %}
+  <div class="message agent"><span class="who">Agent</span><div class="text">{{ render_reply(job.reply) }}</div></div>
+  {% endif %}
+
+  {% if job.status == "failed" and job.error %}
+  <div class="error" role="alert">
+    <h2>The job did not finish.</h2>
+    <p><strong>What to do:</strong> {{ job_failure_text(job.error.code) }}</p>
+  </div>
+  {% elif job.status == "cancelled" %}
+  <p class="note" role="status">This job was cancelled.{% if not job.proposal %} Nothing was proposed.{% endif %}</p>
+  {% endif %}
+
+  {% if job.status == "needs_input" and job.conversation_id %}
+  <form method="post" action="/jobs/{{ job.id }}/continue">
+    <button type="submit">Answer in the chat</button>
+  </form>
+  {% endif %}
+
+  {% if job.active %}
+  <form class="decision">
+    <button class="ghost" hx-post="/jobs/{{ job.id }}/cancel" hx-target="#job" hx-swap="outerHTML">Cancel</button>
+  </form>
+  {% endif %}
+
+  {% if proposal %}
+  {% include "partials/proposal.html" %}
+  {% elif proposal_error %}
+  <div class="error" role="alert">
+    <h2>{{ proposal_help.title }}</h2>
+    <p><strong>What to do:</strong> {{ proposal_help.next_step }}</p>
+  </div>
+  {% endif %}
+</article>
+{% endif %}

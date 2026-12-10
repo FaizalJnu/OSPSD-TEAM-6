@@ -1,4 +1,4 @@
-"""Calls to the agent service: conversations, messages, proposals, approvals.
+"""Calls to the agent service: conversations, messages, proposals, approvals, jobs.
 
 The interface never approves or executes anything itself. It sends the agent
 service the proposal hash the person saw, and the agent service and the API
@@ -10,7 +10,7 @@ from typing import Any, Protocol
 
 import httpx2 as httpx
 
-from meeting_interface.agent_models import Conversation, MessageReply, Proposal
+from meeting_interface.agent_models import Conversation, Job, JobPage, MessageReply, Proposal
 from meeting_interface.api_client import API_UNREACHABLE, BAD_RESPONSE
 
 
@@ -47,6 +47,16 @@ class AgentClient(Protocol):
 
     def reject(self, proposal_id: str) -> Proposal: ...
 
+    def submit_job(self, text: str, time_zone: str, idempotency_key: str) -> Job:
+        """Queue a background job; the same key and request return the same job."""
+        ...
+
+    def list_jobs(self, limit: int = 20) -> JobPage: ...
+
+    def get_job(self, job_id: str) -> Job: ...
+
+    def cancel_job(self, job_id: str) -> Job: ...
+
 
 class HttpAgentClient:
     def __init__(self, http: httpx.Client, token: str | None = None) -> None:
@@ -82,15 +92,32 @@ class HttpAgentClient:
     def reject(self, proposal_id: str) -> Proposal:
         return self._call("POST", f"/v1/proposals/{proposal_id}/reject", None, Proposal.from_json)
 
+    def submit_job(self, text: str, time_zone: str, idempotency_key: str) -> Job:
+        body = {"text": text, "time_zone": time_zone}
+        headers = {"Idempotency-Key": idempotency_key}
+        return self._call("POST", "/v1/jobs", body, Job.from_json, headers)
+
+    def list_jobs(self, limit: int = 20) -> JobPage:
+        return self._call("GET", f"/v1/jobs?limit={limit}", None, JobPage.from_json)
+
+    def get_job(self, job_id: str) -> Job:
+        return self._call("GET", f"/v1/jobs/{job_id}", None, Job.from_json)
+
+    def cancel_job(self, job_id: str) -> Job:
+        return self._call("POST", f"/v1/jobs/{job_id}/cancel", None, Job.from_json)
+
     def _call[T](
         self,
         method: str,
         path: str,
         body: dict[str, Any] | None,
         parse: Callable[[dict[str, Any]], T],
+        extra_headers: dict[str, str] | None = None,
     ) -> T:
         try:
-            headers = {} if self._token is None else {"Authorization": f"Bearer {self._token}"}
+            headers = dict(extra_headers or {})
+            if self._token is not None:
+                headers["Authorization"] = f"Bearer {self._token}"
             response = self._http.request(method, path, json=body, headers=headers)
         except httpx.HTTPError as error:
             raise AgentError(API_UNREACHABLE, "the agent could not be reached") from error

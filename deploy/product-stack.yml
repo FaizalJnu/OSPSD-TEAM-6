@@ -2,6 +2,7 @@
 # from this file:
 #   meeting-prep-staging  ENV_NAME=staging  PUBLIC_HOST=dsm-staging.packapunch.xyz  (dev)
 #   meeting-prep-prod     ENV_NAME=prod     PUBLIC_HOST=dsm.packapunch.xyz          (main)
+#   meeting-prep-sandbox  ENV_NAME=sandbox  PUBLIC_HOST=dsm-sandbox.packapunch.xyz  (by hand, fakes only)
 # GitHub Actions sets IMAGE_TAG and RELEASE on every deploy. Every other variable is
 # set once in Portainer; deploy/PRODUCT.md lists them.
 
@@ -13,6 +14,7 @@ x-backend-env: &backend-env
   GOOGLE_SIGNIN_CLIENT_SECRET: ${GOOGLE_SIGNIN_CLIENT_SECRET:-}
   USER_PROVIDERS: ${USER_PROVIDERS:-connections}
   CONNECTION_TOKEN_KEY: ${CONNECTION_TOKEN_KEY}
+  JOB_GRANT_KEY: ${JOB_GRANT_KEY:-}
   TRELLO_APP_KEY: ${TRELLO_APP_KEY:-}
   TRELLO_APP_SECRET: ${TRELLO_APP_SECRET:-}
   USER_STORAGE_PROVIDER: ${USER_STORAGE_PROVIDER:-}
@@ -61,7 +63,7 @@ services:
     labels:
       - traefik.enable=true
       # Sign-in, provider callbacks and the agent's reads and approved writes.
-      - traefik.http.routers.dsm-${ENV_NAME}-api.rule=Host(`${PUBLIC_HOST}`) && (PathPrefix(`/v1/auth`) || PathPrefix(`/v1/connections`) || PathPrefix(`/v1/documents`) || PathPrefix(`/v1/calendar`) || PathPrefix(`/v1/issues`) || PathRegexp(`^/v1/proposals/[^/]+/execute$$`))
+      - traefik.http.routers.dsm-${ENV_NAME}-api.rule=Host(`${PUBLIC_HOST}`) && (PathPrefix(`/v1/auth`) || PathPrefix(`/v1/connections`) || PathPrefix(`/v1/documents`) || PathPrefix(`/v1/calendar`) || PathPrefix(`/v1/issues`) || Path(`/v1/usage`) || PathRegexp(`^/v1/proposals/[^/]+/execute$$`))
       - traefik.http.routers.dsm-${ENV_NAME}-api.entrypoints=websecure
       # OAuth callback URLs carry one-time codes, so Traefik must not log them.
       - traefik.http.routers.dsm-${ENV_NAME}-api.observability.accessLogs=false
@@ -104,7 +106,11 @@ services:
       PUBLIC_ORIGIN: https://${PUBLIC_HOST}
       MEETING_API_URL: https://${PUBLIC_HOST}
       GROQ_API_KEY: ${GROQ_API_KEY}
+      JOB_GRANT_KEY: ${JOB_GRANT_KEY:-}
       AGENT_MODEL: ${AGENT_MODEL:-openai/gpt-oss-120b}
+      AGENT_TOKENS_PER_MINUTE: ${AGENT_TOKENS_PER_MINUTE:-7000}
+      AGENT_TOKENS_PER_DAY: ${AGENT_TOKENS_PER_DAY:-180000}
+      AGENT_PROVIDER_TOKENS_PER_MINUTE: ${AGENT_PROVIDER_TOKENS_PER_MINUTE:-8000}
       RELEASE: ${RELEASE:-unknown}
     # The agent must call the API over HTTPS. This sends PUBLIC_HOST to Traefik on
     # this host, so the call stays on the server and the wildcard cert still matches.
@@ -121,8 +127,7 @@ services:
       PUBLIC_ORIGIN: https://${PUBLIC_HOST}
       API_BASE_URL: https://${PUBLIC_HOST}
       AGENT_BASE_URL: http://dsm-${ENV_NAME}-agent:8001
-      PRODUCT_API_KEY: ${PRODUCT_API_KEY}
-    # Sign-in and Milestone 1 requests share one base URL, so they go through Traefik.
+    # Calls to the user API (sign-in, connections, documents, usage) go through Traefik.
     extra_hosts:
       - "${PUBLIC_HOST}:host-gateway"
     networks: [default, proxy]

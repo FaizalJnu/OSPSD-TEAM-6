@@ -35,5 +35,6 @@ Which tool you used and what it produced. "I reviewed every line and can explain
 - [ ] ruff check, ruff format --check, mypy, and pytest pass locally; CI is green
 - [ ] Tests cover the new behavior; a bug fix starts with a failing test
 - [ ] docs/API.md, TESTING.md, and README updated where behavior or setup changed
+- [ ] CHANGELOG.md has a line under Unreleased if users or API clients see a change
 - [ ] No .env, keys, or other secrets committed
 - [ ] I reviewed my own diff

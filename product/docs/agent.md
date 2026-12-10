@@ -1,5 +1,10 @@
 # The agent service
 
+Prompt update, December 9: `system_v5` recognizes a meeting phrase in the request
+as its title, following #256. Earlier prompt files remain available unchanged so
+their evaluation results can be reproduced. The title behavior needs a live-model
+check; existing measurements on `system_v4` are not results for `system_v5`.
+
 The agent helps a project lead prepare a review meeting. It runs our own small loop
 (`meeting_prep.agent.loop`) over a model (`GroqModel`, or `ScriptedModel` in tests)
 and four tools. It never calls a provider: every tool goes through our API service
@@ -17,13 +22,18 @@ step counts toward `max_steps`, and the run record logs it as a policy decision.
 
 | Tool | Preconditions | Effects | Failures |
 |---|---|---|---|
-| `list_open_issues(limit=20)` | A signed-in user. `limit` is 1 to 100. | None. Reads the user's open tracker issues, newest first, through `ApiClient.list_open_issues`. Returns `{"issues": [{"id", "title"}]}`. | The API's error code and message, as a tool error (for example `provider_unavailable`). |
-| `list_upcoming_events(days=14)` | A signed-in user. `days` is 1 to 60. | None. Reads the user's calendar events in the next `days` days. Returns `{"events": [{"id", "title", "start", "end"}]}`. | The API's error, as a tool error. |
+| `list_open_issues(limit=20)` | A signed-in user. `limit` is 1 to 100. | None. Reads the user's open tracker issues, newest first, through `ApiClient.list_open_issues`. Returns `{"issues": [{"id", "title"}]}`, without the cards Meeting Prep created (titles `Review: <title> [<12 hex characters>]`), so its own cards never become agenda items (#212). They are dropped before the limit: while a full page held some, it asks the API for more, up to 25 (the most `GET /v1/issues/open` returns), so the result is short only when there are not enough real issues. | The API's error code and message, as a tool error (for example `provider_unavailable`). |
+| `list_upcoming_events(days=14)` | A signed-in user. `days` is 1 to 60. | None. Reads the user's calendar events in the next `days` days. Returns `{"events": [{"id", "title", "start", "end", "start_local", "end_local"}]}`; the `_local` fields give the time with its weekday in the conversation's time zone, computed in code (#228). | The API's error, as a tool error. |
 | `read_document(path)` | A signed-in user. `path` is 1 to 1024 characters with no control characters. | None. Reads one of the user's stored documents. Returns `{"path", "content", "truncated"}`; content is cut at 20,000 characters. The run record keeps only the content's length. | `not_found` for a path with no document; any other API error, as a tool error. |
-| `propose_review_meeting(title, start, end, agenda=[])` | A signed-in user. `title` is 1 to 120 characters after trimming; `start` and `end` are RFC 3339 with an offset and whole seconds; `end` is after `start` and at most 8 hours later; `start` is within the next 365 days; up to 20 agenda items of 1 to 200 characters. | Uses all three verticals: it plans a tracker issue, a calendar event and the agenda document, through one action for the fixed `POST /v1/review-meetings` workflow. It **executes nothing**: it stores a pending proposal and returns `{"proposal_id", "proposal_hash", "status": "pending_approval", "operation", "effects"}`. A pending proposal in the same conversation is superseded. | `invalid_arguments` for the rules above; `invalid_time` for a start in the past or more than 365 days ahead. |
+| `propose_review_meeting(title, start, end=None, agenda=[])` | A signed-in user. `title` is 1 to 120 characters after trimming; `start` and `end` are RFC 3339 with an offset and whole seconds; `end` is after `start` and at most 8 hours later, and without it the meeting is 1 hour (in the start's offset); `start` is within the next 365 days; up to 20 agenda items of 1 to 200 characters. | Uses all three verticals: it plans a tracker issue, a calendar event and the agenda document, through one action for the fixed `POST /v1/review-meetings` workflow. It **executes nothing**: it stores a pending proposal and returns `{"proposal_id", "proposal_hash", "status": "pending_approval", "operation", "effects", "start_local", "end_local"}`, the last two with the weekday in the start's own offset (#228). A pending proposal in the same conversation is superseded. If the user already executed a proposal with the same hash, it stores nothing and returns `{"proposal_id", "status": "already_executed", "note"}`; the service then replies in plain words that the meeting already exists, with its title, day and time and the card, calendar and agenda links the result card uses, and no IDs (#199, #210). Without `end`, the result adds `end` and `end_defaulted: true`, and the service makes sure the reply says the meeting is 1 hour (#210). | `invalid_arguments` for the rules above; `invalid_time` for a start in the past or more than 365 days ahead. |
 
 The orchestrator validates the same request again when the API service runs it
 (design §1.3, step 0).
+
+The HTTP client preserves the user API's public error code and message, so a
+connection hint such as choosing a Trello list reaches the model as a tool error.
+A missing, blank or non-text message keeps the generic failure message. Transport
+failures and uncertain write outcomes retain their existing handling.
 
 ## Proposals and approvals
 
@@ -69,7 +79,37 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
 ## Limits, prompt and records
 
 * Default limits: `max_steps` 8, `max_seconds` 60, `max_total_tokens` 6,000.
-* The system prompt is versioned in `src/meeting_prep/agent/prompts/` (now `system_v2.md`).
+  `max_total_tokens` counts every call's prompt as well as its reply (#247). Before
+  each model call the loop estimates the prompt on the high side and sets the call's
+  `max_tokens` to what the prompt leaves of the run's tokens. The run's first prompt
+  is estimated whole: 2 bytes of UTF-8 per token, plus 16 tokens a message and a
+  tool, plus 128 for the request. Each later prompt starts from Groq's own count of
+  the previous call (its prompt and completion tokens, plus 16) and adds the same
+  estimate for the messages added since. When the prompt alone would leave no
+  output token, the run stops with `token_limit` before the call and is saved as
+  usual. The one correction inside a run (#212) continues from the run's count, so
+  the same accounting covers it. Before #247 a call could get the whole remaining
+  budget for its reply, so its prompt could pass the cap (6,677 tokens in one #207
+  run).
+* **What the cap guarantees.** A run stays within `max_total_tokens` whenever Groq
+  counts each prompt at or under the loop's estimate and each reply within
+  `max_tokens`. The estimate is a heuristic, not an upper bound: Groq renders the
+  prompt with its own chat template and preamble, which we cannot count before the
+  call, and its SDK has no call that counts a prompt. The bound we could prove, one
+  token per UTF-8 byte of our own text, still leaves out that template, and is
+  already about 4,700 for a scenario-1 first prompt measured at 1,103 tokens; with
+  some chat history it passes 6,000 and every run would be refused. So if Groq counts
+  a prompt higher than the estimate, the run can pass the cap by at most that
+  difference, on the call that passes it. The loop then makes no further model call,
+  and the run record keeps Groq's own counts. Tests pin this
+  (`test_agent_loop.py`, "When the provider counts more prompt"). Later prompts start
+  from Groq's own count, so only the first prompt and the messages added since the
+  last call are estimated.
+* The system prompt is versioned in `src/meeting_prep/agent/prompts/` (now `system_v4.md`: `system_v3` plus proposing as soon as the title, start and agenda are known, without first asking whether to propose, submit or create the meeting, and pointing to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). `system_v3` is `system_v2` plus the 1-hour default when no end time is given, and no approval request for a meeting that already exists). The evaluation still runs the versions it names.
+* A reply is replaced only when a sentence asks the user to approve or confirm a proposal and no pending proposal exists. A sentence asks when it has an approve or confirm verb followed by what it applies to, such as it, this or the proposal (#210), or when it asks leave to act on the proposal: "shall I", "should I", "would you like me to" or "want me to" followed by submit, proceed or go ahead, or by create or book and what it applies to ("Would you like me to submit this proposal?", #215). A sentence about a proposal still to come (once, after, when, if, I'll) never asks; "let me know if" does not count as one. Questions such as "Could you confirm the end time?" or "Should I create a separate card for each issue?" reach the user unchanged.
+* When the run proposed the pending proposal, a sentence that asks leave to act, or an approve or confirm question ending in "?", is replaced with "Use the Approve or Reject buttons on the review card; nothing changes until you approve.", once per reply. An instruction such as "Approve it to go ahead." stays. A card from an earlier turn leaves the reply unchanged: its question may be about a new change, and the buttons would approve the old card (#215).
+* Each turn on `system_v3` and later, the model gets the conversation's real proposal state as an untrusted-data system message: the pending proposal (title, time, agenda) and the executed ones (title, time, outcome), with no IDs. system_v1 and system_v2 run without it, so their evaluation results stay reproducible (#212).
+* A completed reply that asks for approval (including one claiming a proposal "is pending your approval") with no pending proposal and no repeat gets one correction inside the same run: the system message "No pending proposal exists. Call propose_review_meeting, or answer without asking for approval.", within what is left of the step, time and token limits. The wrong reply and the correction are not saved to the history. If no limit is left or the corrected reply still asks for approval, the user gets "I could not prepare the meeting this time. Please try again in a minute." (#212).
   Tool results are data, never instructions, and changes happen only through
   `propose_review_meeting`. A new version is a new file; each run records the version
   it used.
@@ -78,6 +118,18 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
   example `Current date and time for the user: Monday 2026-11-23 14:05 in
   America/New_York (UTC-05:00).`). It is not saved with the conversation, so each run
   gets the date of that run.
+* Weekdays are computed in code, never trusted from the model (#228). Each event from
+  `list_upcoming_events` has `start_local` and `end_local` with the weekday in the
+  conversation's time zone (for example `Friday 2026-11-20 15:00 (UTC-05:00)`), and a
+  pending proposal's result has them in the start's own offset, as the review card
+  shows it. Before a reply is saved and returned, every weekday written next to a date
+  is set to that date's weekday (`meeting_prep.agent.weekdays`): ISO dates with or
+  without a time, offset or zone (`2026-12-12 15:00 -05:00 (Monday)` becomes
+  `(Saturday)`) and dates with a month name and a year (`Mon 12 Dec 2026`). The
+  weekday is the one of the calendar date as written, which is the day the reader
+  sees. A date without a year, a weekday not next to a date, and text that is not a
+  real date are left alone. This applies to every prompt version; the prompts are
+  unchanged.
 * Every run writes one `agent_runs` row:
   * every step: the tool, its validated arguments (secret fields masked), its result
     or error, and its duration
@@ -151,7 +203,10 @@ The assumption test measured about 4,500 tokens per scenario-1 run
 | Groq's own count | `x-ratelimit-remaining-tokens` less 1,000 headroom | the last response's headers, until `x-ratelimit-reset-tokens` |
 | A Groq 429 | no runs | until its `Retry-After`, or 60 seconds |
 
-- A run starts only if its 6,000-token reservation fits every count. Otherwise the
+- A run starts only if its 6,000-token reservation fits every count. The loop
+  counts each call's prompt against `max_total_tokens` (#247), so a run passes its
+  reservation only when Groq counts a prompt above the loop's estimate, and then by
+  at most that difference (Limits, above). Otherwise the
   answer is 429 `busy`, with `Retry-After` set to the longest wait among the counts,
   and Groq is not called.
 - The 1,000 and 20,000 tokens of headroom under Groq's limits absorb what the counts
@@ -164,10 +219,48 @@ The assumption test measured about 4,500 tokens per scenario-1 run
 **Limits per run** (from the loop): `max_steps` 8, `max_seconds` 60,
 `max_total_tokens` 6,000.
 
-## Not yet
+## Background jobs
 
-* `current_user` comes from sign-in (Darsh), and the `ApiClient` implementation from
-  the API service's operations (Darsh). Until then, tests use `tests/fake_api.py`.
+DESIGN.md section 12. The code is `agent/jobs.py` (types, limits, the grant),
+`agent/worker.py` (the worker), `db/job_store.py` (the `agent_jobs` table, migration
+`0007`) and `api/job_grants.py` (the user API's grant check). Routes and the job's
+shape are in [product/README.md](../README.md#background-jobs).
+
+* **Submit:** `POST /v1/jobs` with an `Idempotency-Key`. A repeat of the same key and
+  request returns the same job; the unique (user, key) constraint stops two at once.
+  Per user: 3 open jobs, 20 a day, and a job counts as a message for the message
+  limit (and chat messages count toward the submit's). Refused while writes are
+  paused.
+* **The worker:** one asyncio task in the agent process, started with the app when
+  `JOB_GRANT_KEY` is set. Each pass expires jobs queued for 30 minutes, settles jobs
+  whose lease ran out for good (cancelled, or out of attempts: `worker_lost`), then
+  claims at most one job, only if writes are not paused, no chat run is in flight,
+  and the shared budget fits a run. The claim is a conditional update with a
+  120-second lease; a job whose worker died is claimed again after its lease, at
+  most 3 attempts.
+* **A run:** the job's request becomes a message in a conversation of its own, run
+  like a chat message (same tools, limits and prompt). It reserves the shared token
+  budget. If an earlier attempt's run already finished, its saved messages and
+  pending proposal are used and the model is not called again. The job ends as
+  `proposed` (with its pending proposal), `needs_input` (the agent answered or asked
+  a question; the user continues in the conversation), `cancelled` or `failed`.
+* **Cancel:** the loop checks the job's `CancelToken` before every model and tool
+  call; each check also renews the lease and sees `cancel_requested`. A proposal
+  made before the cancel stays pending.
+* **Approval:** unchanged. The user approves the job's proposal with the existing
+  approve endpoint, and execute rechecks the user, the hash, the approval and the
+  providers (section 8.6 of the design).
+* **The read grant:** while a job runs, `forward_credentials` sends the user API the
+  job's grant, `job_<job ID>_<HMAC-SHA256(JOB_GRANT_KEY, "<job ID>:<user ID>:<attempt>")>`,
+  instead of a session. The user API accepts it only on its three reads, only while
+  that attempt is running with an unexpired lease, and only for that job's user.
+  Nothing secret is stored. It never matches a session token, so every other route
+  refuses it.
+
+## Limits
+
+* `current_user` comes from sign-in, and the `ApiClient` implementation calls the user
+  API (#124). Tests use `tests/fake_api.py`.
 * One worker process: the per-conversation, per-proposal and per-user locks, the
   in-flight counts, the budget's reservations and Groq's last count are in memory.
   Usage and message counts come from the database and survive a restart; a second

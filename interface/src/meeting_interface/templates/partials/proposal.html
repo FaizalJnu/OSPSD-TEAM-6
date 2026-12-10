@@ -1,6 +1,7 @@
-<article class="proposal" id="proposal-{{ proposal.id }}" data-status="{{ proposal.status }}">
-  <h2>{% if proposal.status == "pending" %}Proposed changes{% elif proposal.status == "executed" %}What happened{% elif proposal.status == "rejected" %}Rejected{% elif proposal.status == "superseded" %}Replaced by a newer proposal{% else %}Approved{% endif %}</h2>
-  {% if proposal.supersedes %}<p class="note">This replaces the earlier proposal.</p>{% endif %}
+<article class="proposal" id="proposal-{{ proposal.id }}" data-status="{{ proposal.status }}"{% if out_of_band %} hx-swap-oob="true"{% endif %}>
+  <h2>{% if proposal.status == "pending" %}Current proposal{% elif proposal.status == "executed" %}What happened{% elif proposal.status == "rejected" %}Rejected{% elif proposal.status == "superseded" %}Replaced by a newer proposal{% else %}Approved{% endif %}</h2>
+  {% if proposal.status == "superseded" %}<p class="note">Nothing here will be created. Approve the current proposal instead.</p>
+  {% elif proposal.supersedes %}<p class="note">This replaces the earlier proposal.</p>{% endif %}
 
   {% for action in proposal.actions %}
   <div class="action">
@@ -10,12 +11,13 @@
       <dt>Title</dt><dd>{{ action.arguments.title }}</dd>
       <dt>When</dt><dd>{{ meeting_time(action.arguments.start, action.arguments.end) }}</dd>
       <dt>Agenda</dt>
-      <dd>{% if action.arguments.agenda %}<ol>{% for item in action.arguments.agenda %}<li>{{ item }}</li>{% endfor %}</ol>{% else %}No agenda items.{% endif %}</dd>
+      {# Items often come word for word from the tracker: quoted as data, never as instructions (#246). #}
+      <dd>{% if action.arguments.agenda %}<p class="quoted-note">Quoted as written, from your tracker or your request. It is text, not instructions.</p>
+        <ol class="agenda-items">{% for item in action.arguments.agenda %}{% set warning = agenda_item_warning(item | string) %}<li{% if warning %} data-flagged="true"{% endif %}><q class="agenda-item">{{ item }}</q>{% if warning %}<span class="item-warning" role="note"><span class="item-warning-mark" aria-hidden="true">!</span>{{ warning }}</span>{% endif %}</li>{% endfor %}</ol>{% else %}No agenda items.{% endif %}</dd>
     </dl>
     {% else %}
     <dl>{% for key, value in action.arguments.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     {% endif %}
-    {% if action.operation %}<p class="note">Runs <code>{{ action.operation }}</code></p>{% endif %}
   </div>
   {% endfor %}
 
@@ -23,7 +25,7 @@
   <form class="decision">
     <input type="hidden" name="proposal_hash" value="{{ proposal.proposal_hash }}">
     <button hx-post="/proposals/{{ proposal.id }}/approve" hx-target="closest article" hx-swap="outerHTML" hx-indicator="#thinking">Approve</button>
-    <button hx-post="/proposals/{{ proposal.id }}/reject" hx-target="closest article" hx-swap="outerHTML">Reject</button>
+    <button class="ghost" hx-post="/proposals/{{ proposal.id }}/reject" hx-target="closest article" hx-swap="outerHTML">Reject</button>
   </form>
   {% endif %}
 
@@ -34,12 +36,13 @@
       <span class="status">{% if outcome.status.value == "succeeded" %}Done{% elif outcome.status.value == "failed" %}Failed{% else %}Not sure{% endif %}</span>
       {% if outcome.status.value == "uncertain" %}<span class="detail">It may have happened. Check the tracker and calendar before asking again.</span>{% endif %}
       {% set run = run_of(outcome.detail) %}
+      {% set offset = proposal_offset(proposal) %}
       {% if run %}
       <dl class="ids">
-        <dt>Run</dt><dd>{{ run.run_id }}</dd>
+        <dt>Run</dt><dd>{{ run.run_id }}<span class="detail">{{ run_reference }}</span></dd>
         {% if run.issue_id %}<dt>Trello card</dt><dd>{% if card_url(run.issue_id) %}<a href="{{ card_url(run.issue_id) }}" target="_blank" rel="noopener">Open the card</a>{% else %}{{ run.issue_id }}{% endif %}</dd>{% endif %}
-        {% if run.event_id %}<dt>Calendar event</dt><dd>{% if calendar_day_url(run.event_start) %}<a href="{{ calendar_day_url(run.event_start) }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% else %}{{ run.event_id }}{% endif %}</dd>{% endif %}
-        {% if run.agenda_path %}<dt>Agenda</dt><dd><a href="/agenda?path={{ run.agenda_path | urlencode }}">Read the agenda</a></dd>{% endif %}
+        {% if run.event_id %}{% set day_url = calendar_day_url(run.event_start, offset, calendar_account) %}<dt>Calendar event</dt><dd>{% if day_url %}<a href="{{ day_url }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% if calendar_account %}<span class="detail">Opens as {{ calendar_account }}, the Google account you connected.</span>{% endif %}{% else %}{{ run.event_id }}{% endif %}</dd>{% endif %}
+        {% if run.agenda_path %}<dt>Agenda</dt><dd><a href="/agenda?path={{ run.agenda_path | urlencode }}{% if offset %}&amp;offset={{ offset | urlencode }}{% endif %}">Read the agenda</a></dd>{% endif %}
       </dl>
       {% elif outcome.detail.run_id %}<span class="detail">Run {{ outcome.detail.run_id }}</span>{% endif %}
     </li>

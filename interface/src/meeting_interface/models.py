@@ -1,6 +1,6 @@
-"""Shapes the interface reads from the API service (design §1.4).
+"""The review-meeting run a proposal's outcome reports (design §1.4).
 
-The interface only displays them; it never decides an outcome itself.
+The interface only displays it; it never decides an outcome itself.
 """
 
 from dataclasses import dataclass, field
@@ -21,17 +21,6 @@ class StepStatus(StrEnum):
             return cls(str(value))
         except ValueError:
             return cls.UNKNOWN
-
-
-@dataclass(frozen=True)
-class RunRequest:
-    title: str
-    start: str  # RFC 3339 with an explicit offset, whole seconds
-    end: str
-    agenda: list[str]
-
-    def to_json(self) -> dict[str, object]:
-        return {"title": self.title, "start": self.start, "end": self.end, "agenda": self.agenda}
 
 
 @dataclass(frozen=True)
@@ -67,16 +56,6 @@ class Run:
             event_end=_text(event.get("end")),
             agenda_path=_text(_object(body.get("agenda")).get("path")),
         )
-
-
-@dataclass(frozen=True)
-class RunResult:
-    replayed: bool
-    run: Run
-
-    @classmethod
-    def from_json(cls, body: dict[str, Any]) -> "RunResult":
-        return cls(replayed=body.get("replayed") is True, run=Run.from_json(body))
 
 
 def _object(value: object) -> dict[str, Any]:

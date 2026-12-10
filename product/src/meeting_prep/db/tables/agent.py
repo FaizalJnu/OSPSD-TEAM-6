@@ -1,4 +1,4 @@
-"""The agent service's tables: conversations, messages, proposals, approvals, outcomes, runs.
+"""The agent service's tables: conversations, messages, proposals, approvals, outcomes, runs, jobs.
 
 Owner: Vikram. Every row carries the user ID it belongs to, and every query in
 ``meeting_prep.db.agent_store`` filters by it, so one user's IDs never reach another
@@ -8,7 +8,17 @@ user's rows.
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from meeting_prep.db.base import Base
@@ -107,3 +117,36 @@ class OutcomeRow(Base):
     status: Mapped[str] = mapped_column(String(16))
     detail: Mapped[dict[str, Any]] = mapped_column(JSON)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AgentJobRow(Base):
+    """One background agent request (DESIGN.md 12.2). The worker comes in part 2."""
+
+    __tablename__ = "agent_jobs"
+    __table_args__ = (
+        # A duplicate submit cannot make a second job, also when two arrive at once.
+        UniqueConstraint("user_id", "idempotency_key"),
+        Index("ix_agent_jobs_status_lease_until", "status", "lease_until"),
+        Index("ix_agent_jobs_user_id_created_at", "user_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(ID, primary_key=True)
+    user_id: Mapped[str] = mapped_column(USER_ID)
+    idempotency_key: Mapped[str] = mapped_column(String(64))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    request_text: Mapped[str] = mapped_column(Text)
+    time_zone: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))
+    conversation_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id"))
+    proposal_id: Mapped[str | None] = mapped_column(ForeignKey("proposals.id"))
+    run_id: Mapped[str | None] = mapped_column(ID)
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    error_message: Mapped[str | None] = mapped_column(String(256))
+    cancel_requested: Mapped[bool] = mapped_column(Boolean)
+    attempts: Mapped[int] = mapped_column(Integer)
+    lease_owner: Mapped[str | None] = mapped_column(String(64))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

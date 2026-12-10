@@ -318,6 +318,11 @@ def _add_trello_routes(
                 "list_id": chosen["id"],
                 "list_name": chosen["name"],
             }
+            # The board's name too, so the person sees where new cards go (#219). A board
+            # that is not among their open boards keeps the list's name alone.
+            board = next((b for b in trello.boards(token) if b["id"] == choice.board_id), None)
+            if board is not None:
+                settings["board_name"] = board["name"]
             store.update_settings(user_id, "trello", settings, auth.clock())
             summary = _trello_summary(store, user_id)
             if summary is None:

@@ -15,7 +15,7 @@
 <body>
   {% set path = request.url.path %}
   {% macro nav_link(href, label, current) -%}
-  <a href="{{ href }}"{% if current %} class="cur" aria-current="page"{% endif %}>{{ label }}</a>
+  <a href="{{ href }}"{% if current %} class="cur" aria-current="page"{% endif %}>{{ label }}</a>{# nosemgrep: var-in-href #}
   {%- endmacro %}
   <header class="top">
     <a class="logo" href="/"><b aria-hidden="true"></b>Meeting Prep</a>
@@ -38,7 +38,7 @@
       {% if request.state.user %}
       <form action="/sign-out" method="post"><button type="submit" class="btn ghost">Sign out</button></form>
       {% else %}
-      <a class="btn" href="{{ sign_in_url }}">Sign in with Google</a>
+      <a class="btn" href="{{ sign_in_url }}">Sign in with Google</a>{# nosemgrep: var-in-href #}
       {% endif %}
     </div>
   </header>

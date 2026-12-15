@@ -20,8 +20,45 @@ To run part of the suite, pass a file or a name filter, for example
 `uv run pytest tests/test_delete.py` or `uv run pytest -k cursor`.
 
 CI runs the lint, format, type, and fast test checks on every pull request, every push
-to `main`, and every release tag. CI has no provider credentials, so the provider
-tests never run there.
+to `main`, and every release tag. It also runs the [security scan](#security-scan-semgrep).
+CI has no provider credentials, so the provider tests never run there.
+
+## Security scan (Semgrep)
+
+[`.github/workflows/semgrep.yml`](.github/workflows/semgrep.yml) scans the whole
+repository on every pull request, every push to `main`, and every release tag. Any
+finding fails the `semgrep` job. To run the same scan locally:
+
+```bash
+uvx semgrep@1.189.0 scan --error --metrics=off \
+  --config p/python --config p/security-audit --config p/owasp-top-ten \
+  --config p/secrets --config p/github-actions --config p/dockerfile
+```
+
+The first scan, on December 15, 2026 at commit 6e6fd90, ran 364 rules on 233 files and
+found 44 problems. None was a secret or an injection flaw.
+
+| Finding | Count | Decision | Why |
+|---|---|---|---|
+| A GitHub Action named by a tag, which its owner can point at other code (`github-actions-mutable-action-tag`) | 25 | Fixed | Every action is pinned to a full commit SHA, with its release in a comment. These jobs hold our deployment and provider credentials. |
+| A template variable as a link target, which could carry a `javascript:` address (`var-in-href`): the sign-in link | 12 | Accepted | The address is a fixed path in our settings (`/v1/auth/sign-in`). |
+| The same rule: the Trello card link | 2 | Accepted | `card_url` returns a link only for a 24-character hexadecimal ID, always under `https://trello.com/c/`. |
+| The same rule: the Google Calendar link | 2 | Accepted | `calendar_day_url` builds it from a parsed date, always under `https://calendar.google.com/`, and encodes the account. |
+| The same rule: the menu links and the connection status on the home page | 2 | Accepted | Their targets are constants in our code. |
+| A URL that is not a constant, which could be a `file://` path (`dynamic-urllib-use-detected`), in `product/scripts/smoke_check.py` | 1 | Accepted | The URL is the operator's command-line argument; the deploy workflow passes our own address. No user input reaches it. |
+
+* **Accepting a finding:** put a `nosemgrep: <rule>` comment on that line and add it to
+  this table. The comment covers only its line, so a new link is still checked.
+* **Updating an action:** change its SHA and the release in the comment together.
+* **What is ours and what is Semgrep's:** the tool and its rules are Semgrep's. The
+  choice of rule sets, the blocking job, the fixes, and the decisions above are ours.
+* **What a clean scan does not show:** Semgrep matches known patterns, so it does not
+  find missing permission checks or flaws in our own logic; the isolation and approval
+  tests cover those. It skips the test folders by default, and it parses the
+  templates only in part because of their Jinja tags. It does not check our
+  dependencies for known vulnerabilities.
+* **Rules can change:** the tool is pinned, but its rules come from Semgrep's registry
+  when the job runs. A new rule can fail a pull request that did not cause the finding.
 
 ## Provider tests
 

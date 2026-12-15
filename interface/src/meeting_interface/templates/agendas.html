@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Your agendas</h1>
 {% if signed_out %}
-<p class="error" role="alert">Sign in to see your agendas. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p class="error" role="alert">Sign in to see your agendas. <a href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% elif problem %}
 <p class="error" role="alert">Your agendas could not be loaded. Check that you are signed in, then try again.</p>
 {% else %}

@@ -196,6 +196,7 @@ src/meeting_interface/
   config.py      Environment settings
   templates/     base.html (header), home.html, chat.html, jobs.html,
                  connections.html, partials/ (today, ask_result, exchange, proposal, ...)
-  static/        app.css, theme.js, home.js, htmx.min.js (vendored), fonts/ (with licenses)
+  static/        app.css, theme.js, home.js, chat.js, enter_sends.js, htmx.min.js (vendored),
+                 fonts/ (with licenses)
 tests/           One file per behavior: pages, chat, jobs, errors, safety, boundary, ...
 ```

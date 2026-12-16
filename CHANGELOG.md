@@ -20,6 +20,15 @@ and author.
   for up to a minute if the agent is busy before it starts. You can still approve
   or reject a proposal yourself.
   [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) (@noobui-omen)
+- **Calendar conflicts in Meeting Prep.** When a proposed meeting overlaps events
+  already in your calendar, the reply gives their times. You can still approve it.
+  [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) (@FaizalJnu)
+- **Fixes from launch feedback.** Connections no longer says that Calendar access ends
+  the day you connect it. For a date that has passed, the agent is told to say so
+  before it asks anything else. The note about the 1-hour default is no longer
+  repeated. Enter sends a message and Shift+Enter adds a line, and **New
+  conversation** is always on the chat page.
+  [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) (@FaizalJnu)
 
 ### Documentation
 

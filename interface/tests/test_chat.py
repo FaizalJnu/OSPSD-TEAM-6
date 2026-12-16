@@ -167,6 +167,22 @@ def test_chat_page_loads_the_script_that_clears_the_box(client):
     assert client.get("/static/chat.js").status_code == 200
 
 
+def test_a_new_conversation_can_be_started_at_any_time(client):
+    """#275: after the first message the button was missing until the page was reloaded."""
+    page = client.get("/chat").text
+
+    assert 'action="/chat/new"' in page and ">New conversation</button>" in page
+
+
+@pytest.mark.parametrize("path", ["/", "/chat"])
+def test_enter_sends_from_both_message_boxes(client, path):
+    page = client.get(path).text
+
+    assert "/static/enter_sends.js?v=" in page
+    assert page.count("data-enter-sends") == 1
+    assert client.get("/static/enter_sends.js").status_code == 200
+
+
 def test_the_open_proposal_is_labelled_current(client):
     page = client.post("/chat/messages", data=FIRST).text
 

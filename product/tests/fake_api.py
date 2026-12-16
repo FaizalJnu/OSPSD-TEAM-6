@@ -27,9 +27,10 @@ class FakeApi:
             "user-b": [OpenIssue("card-9", "B's private issue")],
         }
         self.events: dict[str, list[UpcomingEvent]] = {
+            # The hour before the tests' usual meeting, so it overlaps nothing (#275).
             "user-a": [
                 UpcomingEvent(
-                    "evt-1", "Sprint review", "2026-11-20T20:00:00Z", "2026-11-20T20:30:00Z"
+                    "evt-1", "Sprint review", "2026-11-20T19:00:00Z", "2026-11-20T19:30:00Z"
                 )
             ]
         }

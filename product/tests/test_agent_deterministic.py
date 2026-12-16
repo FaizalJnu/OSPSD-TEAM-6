@@ -6,12 +6,13 @@ with the scripted model and the fake API: no network, no live model. TESTING.md
 maps every deterministic case to its test.
 """
 
+import asyncio
 import json
 from typing import Any
 
 import pytest
 
-from meeting_prep.agent.api_client import ApiError, OpenIssue
+from meeting_prep.agent.api_client import ApiError, OpenIssue, UpcomingEvent
 from meeting_prep.agent.app import create_app
 from meeting_prep.agent.model import ScriptStep
 from meeting_prep.agent.service import AgentService
@@ -294,6 +295,144 @@ def test_a_reply_that_already_says_one_hour_is_not_repeated(db_url, api):
     )
 
     assert agent.say(agent.conversation(), "Prepare it.")["reply"] == text
+
+
+@pytest.mark.parametrize("said", ["1\u2011hour", "one\u00a0hour", "60-minute", "60 minutes"])
+def test_one_hour_is_recognized_however_the_model_writes_it(db_url, api, said):
+    no_end = {key: value for key, value in MEETING.items() if key != "end"}
+    text = f"Here is the review, a {said} meeting since no end time was given."
+    agent = Agent(
+        db_url, [call("propose_review_meeting", json.dumps(no_end), id="call-1"), answer(text)], api
+    )
+
+    assert agent.say(agent.conversation(), "Prepare it.")["reply"] == text
+
+
+def test_a_reply_that_already_offers_another_end_time_is_not_offered_it_twice(db_url, api):
+    """#275: the reply ended with the model's offer and then ours."""
+    no_end = {key: value for key, value in MEETING.items() if key != "end"}
+    text = "Here is the review. Let me know if you'd like to adjust the end time."
+    agent = Agent(
+        db_url, [call("propose_review_meeting", json.dumps(no_end), id="call-1"), answer(text)], api
+    )
+
+    assert agent.say(agent.conversation(), "Prepare it.")["reply"] == (
+        f"{text} No end time was given, so the meeting is 1 hour, until 16:00."
+    )
+
+
+# --- The calendar check on a new proposal (#275) ---
+
+# MEETING is Friday 2026-11-20, 15:00 to 15:30 in New York: 20:00 to 20:30 UTC.
+PROPOSED = "Here is the Sprint 12 review."
+
+
+def busy(*times: tuple[str, str]) -> list[UpcomingEvent]:
+    return [
+        UpcomingEvent(f"evt-{n}", f"Secret title {n}", start, end)
+        for n, (start, end) in enumerate(times)
+    ]
+
+
+def proposing(
+    db_url: str, api: FakeApi, meeting: dict[str, Any] = MEETING, text: str = PROPOSED
+) -> Agent:
+    script = [call("propose_review_meeting", json.dumps(meeting), id="call-1"), answer(text)]
+    return Agent(db_url, script, api)
+
+
+def test_a_proposal_that_overlaps_an_event_says_when(db_url, api):
+    api.events["user-a"] = busy(("2026-11-20T20:15:00Z", "2026-11-20T21:00:00Z"))
+    agent = proposing(db_url, api)
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    assert reply["proposal"]["status"] == "pending"  # a warning, never a refusal
+    assert reply["reply"] == (
+        f"{PROPOSED}\n\nThis overlaps an event already in your calendar: "
+        "Fri 20 Nov 2026, 15:15 to 16:00 (UTC-05:00). "
+        "You can still approve it, or tell me another time."
+    )
+    # What the user saw is what the conversation keeps.
+    saved = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
+    assert saved[-1]["content"] == reply["reply"]
+    # Anyone can send an invitation, so its title never enters the agent's own words.
+    assert "Secret title" not in json.dumps(saved)
+
+
+def test_several_overlaps_are_counted_and_the_first_three_listed(db_url, api):
+    api.events["user-a"] = busy(*[("2026-11-20T20:00:00Z", "2026-11-20T20:30:00Z")] * 5)
+
+    reply = proposing(db_url, api)
+    text = reply.say(reply.conversation(), "Prepare it.")["reply"]
+
+    assert "This overlaps 5 events already in your calendar: " in text
+    assert text.count("15:00 to 15:30") == 3 and "and 2 more" in text
+
+
+@pytest.mark.parametrize(
+    "times",
+    [
+        ("2026-11-20T19:00:00Z", "2026-11-20T20:00:00Z"),
+        ("2026-11-20T15:30:00-05:00", "2026-11-20T16:00:00-05:00"),
+        ("2026-11-20", "2026-11-21"),
+    ],
+    ids=["ends as it starts", "starts as it ends", "not a time with an offset"],
+)
+def test_an_event_that_does_not_overlap_adds_nothing(db_url, api, times):
+    api.events["user-a"] = busy(times)
+    agent = proposing(db_url, api)
+
+    assert agent.say(agent.conversation(), "Prepare it.")["reply"] == PROPOSED
+    # The calendar is read as the signed-in user, only as far as the meeting.
+    assert [c for c in api.calls if c[0] == "list_upcoming_events"] == [
+        ("list_upcoming_events", "user-a", 2)
+    ]
+
+
+def test_a_calendar_that_cannot_be_read_keeps_the_proposal_and_says_so(db_url, api):
+    api.failures["list_upcoming_events"] = ApiError("provider_unavailable", "calendar is down")
+    agent = proposing(db_url, api)
+
+    reply = agent.say(agent.conversation(), "Prepare it.")
+
+    assert reply["proposal"]["status"] == "pending"
+    assert reply["reply"] == f"{PROPOSED}\n\nI could not check your calendar for conflicts."
+
+
+def test_a_slow_calendar_does_not_hold_up_the_reply(db_url, api, monkeypatch):
+    async def never(user: str, days: int) -> list[UpcomingEvent]:
+        await asyncio.sleep(60)
+        return []
+
+    monkeypatch.setattr("meeting_prep.agent.service.CALENDAR_CHECK_SECONDS", 0.01)
+    monkeypatch.setattr(api, "list_upcoming_events", never)
+    agent = proposing(db_url, api)
+
+    reply = agent.say(agent.conversation(), "Prepare it.")["reply"]
+
+    assert reply == f"{PROPOSED}\n\nI could not check your calendar for conflicts."
+
+
+def test_a_meeting_beyond_the_calendar_read_says_it_was_not_checked(db_url, api):
+    far = {**MEETING, "start": "2027-03-05T15:00:00-05:00", "end": "2027-03-05T15:30:00-05:00"}
+    agent = proposing(db_url, api, far)
+
+    reply = agent.say(agent.conversation(), "Prepare it.")["reply"]
+
+    assert "I can only check your calendar 60 days ahead" in reply
+    assert not [c for c in api.calls if c[0] == "list_upcoming_events"]
+
+
+def test_a_later_message_about_the_same_proposal_does_not_check_again(db_url, api):
+    api.events["user-a"] = busy(("2026-11-20T20:00:00Z", "2026-11-20T20:30:00Z"))
+    agent = proposing(db_url, api)
+    agent.model.script.append(answer("It has one agenda item."))
+    conversation = agent.conversation()
+    agent.say(conversation, "Prepare it.")
+
+    assert agent.say(conversation, "What is on it?")["reply"] == "It has one agenda item."
 
 
 def test_system_v3_defaults_the_end_time():
@@ -646,18 +785,22 @@ def test_with_a_card_waiting_a_pointer_to_approve_is_kept(db_url, api, text):
     assert agent.say(agent.conversation(), "Prepare the Sprint 12 review.")["reply"] == text
 
 
-def test_the_service_runs_system_v5_and_keeps_evaluated_versions_available():
+def test_the_service_runs_system_v6_and_keeps_evaluated_versions_available():
     from meeting_prep.agent.service import PROMPT_VERSION, PROMPT_VERSIONS, system_prompt
 
-    assert PROMPT_VERSION == "system_v5"
-    assert PROMPT_VERSIONS == ("system_v1", "system_v2", "system_v3", "system_v4", "system_v5")
-    v4 = system_prompt("system_v4")
+    assert PROMPT_VERSION == "system_v6"
+    assert PROMPT_VERSIONS == tuple(f"system_v{n}" for n in range(1, 7))
+    v4, v5, v6 = (system_prompt(f"system_v{n}") for n in (4, 5, 6))
     assert "Approve and Reject buttons" in v4 and "submit" in v4
     assert "1 hour" in v4  # everything system_v3 says still holds
-    v5 = system_prompt()
-    assert "A meeting phrase in the request is already a usable title" in v5
-    assert "Do not ask for a title again" in v5
-    assert "Approve and Reject buttons" in v5 and "1 hour" in v5
     assert "A meeting phrase" not in v4  # leave the measured prompt unchanged
+    for newer in (v5, v6):
+        assert "A meeting phrase in the request is already a usable title" in newer
+        assert "Do not ask for a title again" in newer
+        assert "Approve and Reject buttons" in newer and "1 hour" in newer
+    # #275: a past date comes first, tools are never named, and code checks the calendar.
+    assert "has already passed" in v6 and "has already passed" not in v5
+    assert "Never name a tool" in v6 and "Never name a tool" not in v5
+    assert "Do not say whether the time is free" in v6
     for older in ("system_v1", "system_v2", "system_v3"):
         assert "Approve and Reject buttons" not in system_prompt(older)

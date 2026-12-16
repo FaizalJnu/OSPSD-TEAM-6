@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block scripts %}<script src="{{ static_url('home.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('home.js') }}" defer></script>
+  <script src="{{ static_url('enter_sends.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1 class="greeting">{{ greeting }}</h1>
 <p class="lead">What should we prepare today? Nothing is created until you approve.</p>
@@ -20,6 +21,7 @@
   <input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ idempotency_key }}">
   <label for="ask-text" class="visually-hidden">Your request</label>
   <textarea id="ask-text" name="text" rows="3" maxlength="4000" required
+            data-enter-sends enterkeyhint="send"
             placeholder="Prepare Friday's sprint review from our open issues"></textarea>
   <div class="row">
     <div class="opts">

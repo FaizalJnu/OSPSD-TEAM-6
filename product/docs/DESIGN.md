@@ -704,7 +704,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 | agent/loop.py | The loop, its limits, stop reasons and cancellation | #114 |
 | agent/tools_meeting.py | The four tools (8.5) | #116 |
 | agent/proposals.py | Proposals, approvals and their hash | #116 |
-| agent/prompts/system_v1.md to system_v4.md | The versioned system prompts. The service uses system_v4 (8.4) | #116, #210, #215 |
+| agent/prompts/system_v1.md to system_v6.md | The versioned system prompts. The service uses system_v6 (8.4) | #116, #210, #215, #256, #275 |
 | agent/service.py, agent/app.py | Conversations, runs, execution and the endpoints. FastAPI is imported only in app.py. Since #124, app.py takes the acting user from the verified session (SessionAuth) | #116, #124 |
 | agent/api_client.py | ApiClient: what the agent needs from the user API (three reads and one execute call), with ApiError and the outcome types | #116 |
 | agent/http_api.py | HttpApiClient: the ApiClient over HTTP. It forwards the current user's session token as a Bearer token and never follows redirects | #124 |
@@ -725,7 +725,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 - Defaults per run: 8 steps, 60 seconds, 6,000 tokens.
 - An unknown tool or invalid arguments does not stop the run. The model gets a structured error as the tool's result, and the step counts.
 - Stop reasons: completed, max_steps, timeout, token_limit, cancelled, rate_limited, model_error. A run that stops early still returns 200, with reply null and its stop reason.
-- The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400. system_v3 adds the 1-hour default when no end time is given (#210). system_v4, the default, tells the model to propose as soon as it knows the title, start and agenda, without asking first, and to point to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). Each run records its version, and the evaluation runs the versions it names.
+- The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400. system_v3 adds the 1-hour default when no end time is given (#210). system_v4 tells the model to propose as soon as it knows the title, start and agenda, without asking first, and to point to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). system_v5 takes a meeting phrase in the request as its title (#256). system_v6, the default, says that a date has passed before asking for anything else, never names a tool, and leaves calendar conflicts to the service (#275). Each run records its version, and the evaluation runs the versions it names.
 
 ## 8.5 Tools
 
@@ -734,7 +734,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 | list_open_issues | Read, through the API | None |
 | list_upcoming_events | Read, through the API | None. It needs the API to provide upcoming events, and the calendar contract has only create and get |
 | read_document | Read, through the API | None |
-| propose_review_meeting(title, start, end, agenda) | Proposal, all three verticals | Creates a proposal for POST /v1/review-meetings. Executes nothing |
+| propose_review_meeting(title, start, end, agenda) | Proposal, all three verticals | Creates a proposal for POST /v1/review-meetings. Executes nothing. The service then checks the calendar and adds the times of any overlapping events to the reply, as a warning only (#275) |
 
 Each tool's preconditions, effects and failures are in product/docs/agent.md.
 

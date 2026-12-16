@@ -42,8 +42,9 @@ New to Trello? Make the board and list first, then come back to step 3:
 To send cards somewhere else later, select **Choose a list** again.
 
 If Google says **Google hasn't verified this app** when you connect Calendar, select
-**Advanced**, then the **Go to** link, as when you signed in. Trello access lasts
-30 days. When a connection expires, its card says **Needs attention**: select **Reconnect**.
+**Advanced**, then the **Go to** link, as when you signed in. Calendar access renews
+itself. Trello access lasts 30 days, and its card shows the date. When a connection
+expires, its card says **Needs attention**: select **Reconnect**.
 
 ## 3. Ask the agent
 
@@ -61,7 +62,8 @@ You can also use the chat directly:
 
 1. Select **Ask the agent**.
 2. Check the **Time zone** box. Times you mention are read in that zone.
-3. Type what you need and select **Send**. For example:
+3. Type what you need and press Enter, or select **Send**. Shift+Enter adds a line. For
+   example:
    * "Prepare Friday's sprint review at 3 pm from our open issues."
    * "Set up the review meeting for next Tuesday, 30 minutes, with the release on the agenda."
 
@@ -83,6 +85,10 @@ When the agent is ready, it shows a **Current proposal** card with:
 * the day and time, with its time offset,
 * the agenda items,
 * the operation it will run.
+
+If the meeting overlaps events in your calendar, the reply above the card gives their
+times. It checks the main calendar of the Google account you connected, up to 60 days
+ahead, and not all-day events. An overlap is only a warning: you can still approve.
 
 Read it. Then:
 

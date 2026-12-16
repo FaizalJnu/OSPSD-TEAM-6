@@ -73,7 +73,7 @@ Trello card, the calendar day and the agenda, and the guide explains making a Tr
 board and list. For finding 3, #189 tells the user when nothing is waiting for
 approval, and [#230](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/230) makes the agent show the review card instead of
 asking in chat. In finding 5, [#224](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/224) renders the Markdown, the
-Calendar expiry wording is [future work F13](READINESS.md#future-work), and the
+Calendar expiry date is gone from Connections ([#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275)), and the
 working message during approval was kept.
 
 ## Cleanup

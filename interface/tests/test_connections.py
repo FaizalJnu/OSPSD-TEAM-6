@@ -37,18 +37,29 @@ def test_not_connected_offers_connect_for_both_providers(client):
     assert "storage needs no connection" in page
 
 
-def test_connected_shows_the_account_expiry_and_disconnect(client, fake_connections):
+def test_connected_shows_the_account_and_disconnect(client, fake_connections):
+    """Calendar renews itself, so it has no date to show (#275)."""
     fake_connections.connections["google_calendar"] = Connection(
-        "google_calendar", "a@example.com", "connected", expires_at="2026-12-09T10:00:00+00:00"
+        "google_calendar", "a@example.com", "connected"
     )
 
     page = client.get("/connections").text
 
     assert 'data-provider="google_calendar" data-status="connected"' in page
     assert "Connected as <strong>a@example.com</strong>" in page
-    assert "until 2026-12-09" in page
+    assert "Access lasts until" not in page
     assert 'action="/connections/google_calendar/disconnect"' in page
     assert 'action="/connections/google_calendar/connect"' not in page
+
+
+def test_a_connection_that_ends_shows_the_date(client, fake_connections):
+    fake_connections.connections["trello"] = Connection(
+        "trello", "me", "connected", expires_at="2027-01-15T10:00:00+00:00"
+    )
+
+    page = client.get("/connections").text
+
+    assert "Access lasts until 2027-01-15. Reconnect after that." in page
 
 
 def test_needs_attention_offers_reconnect(client, fake_connections):

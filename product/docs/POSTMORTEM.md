@@ -96,6 +96,6 @@ access from outside the team.
 | Move product files to a dedicated private bucket (one per environment if possible) with a key that can reach only that bucket. | Debasmith, Faizal | [Future work F1](READINESS.md#future-work) |
 | Add a check that the product bucket can't be read from outside the product, and record it in READINESS.md. | Darsh | [Future work F1](READINESS.md#future-work) |
 | Keep logs beyond a container's lifetime (Loki in the B5 observability stack, or Docker log rotation that survives redeploys). | Debasmith | [Future work F14](READINESS.md#future-work); #281 added uptime monitoring without logs |
-| Let users delete their own agendas in the app, and add a "Handle a deletion request" section to the runbook until then. | Faizal (API), Prateek (interface), Debasmith (runbook) | Runbook section: [future work F15](READINESS.md#future-work). Deletion in the app: after the course |
+| Let users delete their own agendas in the app, and add a "Handle a deletion request" section to the runbook until then. | Faizal (API), Prateek (interface), Debasmith (runbook) | Runbook section done: [Handle a deletion request](RUNBOOK.md#handle-a-deletion-request) (#297). Deletion in the app: after the course |
 | Update PRIVACY.md: the storage service is stopped, the exposure window, and fill in the contact email. | Darsh | Done in #250 |
-| When a container is stopped on purpose, also stop whatever deploys it, and say so in the runbook. | Debasmith | [Future work F15](READINESS.md#future-work) |
+| When a container is stopped on purpose, also stop whatever deploys it, and say so in the runbook. | Debasmith | Done: [Stop a container on purpose](RUNBOOK.md#stop-a-container-on-purpose) (#297) |

@@ -17,6 +17,15 @@ and author.
 
 ## [Unreleased]
 
+### Meeting Prep
+
+#### Added
+
+- **A public status page.** [It](https://faizaljnu.github.io/OSPSD-TEAM-6/) shows whether
+  production is up, the share of checks that succeeded against our 99% target, and
+  what went wrong during launch week.
+  [#304](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/304) (@FaizalJnu)
+
 ## [0.4.0] - 2026-12-09
 
 Meeting Prep after launch week (HW3 Milestone 3): background agent jobs and the

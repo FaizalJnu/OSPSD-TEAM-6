@@ -220,6 +220,21 @@ Alert rules:
 - **Production /health failing:** prod `/health` fails for 2 minutes. See [Health check failing](#health-check-failing).
 - **Production provider check failing:** prod `/health/providers` fails for 5 minutes. See [Provider check failing](#provider-check-failing).
 
+### Status page
+
+https://faizaljnu.github.io/OSPSD-TEAM-6/ is the public page for users. It shows our availability
+target, the current value and the launch-week incidents.
+
+- **Target:** at least 99% of checks on production `/health` succeed over the last 30 days.
+  Planned work counts as downtime. Faizal set it on December 16, after launch week.
+- **Where the value comes from:** the checks above, read through the dashboard's public
+  read-only access. Time when the monitor itself was off counts as neither up nor down.
+- **When it updates:** about every 30 minutes, by the **Status page** workflow on `main`. A
+  merge into `dev` or `main` that changes the page also publishes it.
+- **Add an incident:** add a row to the table in `product/scripts/status_page.html` and merge it.
+- **The page says there is no current figure:** the workflow could not read the monitor. Open
+  the dashboard. If it is down too, check the `dsm-monitoring` stack on amster.
+
 ### Update the monitoring config
 
 1. Change the files in `deploy/monitoring/`, copy them to amster (`scp -r deploy/monitoring amster:/tmp/monitoring`), then `sudo cp -r /tmp/monitoring/. /opt/monitoring/`.

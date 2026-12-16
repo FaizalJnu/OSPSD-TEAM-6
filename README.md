@@ -10,6 +10,7 @@ macOS and Linux. There is nothing to download or install.
 
 [Getting started guide](interface/GETTING_STARTED.md) ·
 [What's new](CHANGELOG.md) ·
+[Status](https://faizaljnu.github.io/OSPSD-TEAM-6/) ·
 [Releases](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases) ·
 [Report a problem](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/new/choose)
 

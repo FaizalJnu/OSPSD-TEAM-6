@@ -6,7 +6,9 @@ The December 9 release is [v0.4.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/rel
 released from `dev` to `main` through [#282](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/282).
 The [production deployment](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48442719685)
 passed at `9fd574053ceb4c0f5fce5e12ff0b5d7e77fbee53`.
-The December 16 staging checks below include later changes on `dev`.
+On December 16 the [OCI storage tests](READINESS.md#oci-storage-verification)
+passed on the same commit. All 26 generated test prefixes were empty after cleanup.
+The staging checks below also cover later changes on `dev`.
 
 ## Product and evidence
 
@@ -88,8 +90,8 @@ deliberately broken release was shown being blocked.
 - The launch decision and its restrictions are in [READINESS.md](READINESS.md) (#278).
 - The shared-account form was removed in v0.4.0 (#259). Live production 404 checks
   passed signed out on December 16; the signed-in check is open under restriction 5.
-- Product storage still shares a bucket with the storage service, which stays off
-  (restriction 4). Separate buckets are not planned (F1).
+- The [bucket decision](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284#issuecomment-7784232156) keeps public storage off
+  under restriction 4 until teardown.
 - All five owners' reflections are in the [retrospective](RETROSPECTIVE.md) (#276).
 - The Brightspace submission takes the release URL, the full SHA and the extra-credit
   claims above, as in the release checklist in [READINESS.md](READINESS.md#release-checklist).

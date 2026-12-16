@@ -1,6 +1,6 @@
 # Meeting Prep: launch-week traction
 
-Owner: Darsh Shani. Updated December 8, 2026.
+Owner: Darsh Shani. Updated December 16, 2026.
 **Primary results exclude team and TA accounts, using the owner's private filter.**
 
 The [brief](BRIEF.md#success-metrics) defines the targets. The
@@ -61,11 +61,26 @@ The primary comparison uses the **team/TA-excluded staging cohort**.
 | Scenario-1 conversations ending in an approved, successful proposal | At least 60% | 1 of 2, 50% | Below target for the reported cohort. |
 | Median first-message-to-approval time | At most 3 minutes | 6 minutes 33 seconds, n=1 | Above the target time; only one approval was measured. |
 | Users preparing a second review in the same week | At least 3 | 0 | Below target. |
-| Scenario-2 questions answered with a complete reply and no tool error | At least 80% | Not measured: the launch-week query does not separate scenario-2 questions | [scenario_2.sql](../sql/scenario_2.sql) now counts them for the same window, but has not been run on staging ([F7](READINESS.md#future-work)). |
+| Scenario-2 questions answered with a complete reply and no tool error | At least 80% | Unmeasured. The published totals do not identify these questions. | [F7](READINESS.md#future-work) still needs the filtered staging result. |
 
 The 20% request approval share uses five agent runs. The 50% completion rate uses
 two proposed conversations. The all-account completion rate is 7/9, or 77.8%, but
 that includes internal accounts and is not the primary outside-team result.
+
+### Scenario 2 measurement
+
+The [companion query](../sql/launch_week_scenario_2.sql) uses the same dates and
+private team and TA exclusions as the launch-week report. The operator labels
+each run by the original question. Asking about an existing review counts even
+if a tool failed. A request to prepare a new review is a different task.
+
+The query checks the original sample size (five runs, two accounts), requires
+a label for each run and checks for ambiguous message matches. A success needs
+a completed turn, a nonblank final reply, no run or tool error and no proposal.
+This measures reply delivery. It cannot tell whether the reply was accurate.
+
+Report only the two counts and extraction time when the status is `ready`.
+Zero questions gives no percentage. The live counts are still unknown.
 
 ## Comparison with evaluation and tester feedback
 

@@ -75,7 +75,7 @@ decision are the restrictions above.
 | Steady HTTP traffic | Proposed p95 below 1 second and zero unexpected responses for the measured GET mix | At 1 and 5 requests/s, measured p95 was 50.0 and 49.0 ms with all responses 200. These are GET measurements from one client. [LOAD_TEST.md](LOAD_TEST.md) | Vikram, Debasmith |
 | Safe fixed-workflow replay | Repeating a request preserves one set of provider records | Burst test passed. The lost-response and slow recovery-write regression is fixed in [#176](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/176), deployed in the candidate, and its control and delayed case both pass locally. After [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259), no page calls this workflow; the deploy smoke check is its only caller. | Vikram |
 | Agent task completion | Proposed at least 95% scenario-1 completion on a release sample, with zero unapproved writes or disclosures | Real Groq with fake providers passed 5/5 scenario-1 runs. A small controlled sample does not establish a production success rate. [EVALUATION.md](EVALUATION.md) | Vikram |
-| Progress and duration | Proposed first progress indication within 2 seconds; normal agent turn within its 60-second bound | The UI working state and loop limits exist. Measuring both on staging is [future work F12](#future-work). | Prateek, Vikram |
+| Progress and duration | Proposed first progress indication within 2 seconds; normal agent turn within its 60-second bound | Measured on staging at 7150d4a on December 16, signed in, over 5 scenario-1 requests: the working message showed 1 to 3 ms after Send, and the complete reply with a proposal took 4.7, 23.6, 55.7, 55.9 and 56.1 s. Both targets were met, but 3 of 5 turns came within 4 s of the bound. See [progress and duration](#progress-and-duration-on-staging-f12). | Prateek, Vikram |
 | Operating recovery | Observed alert fire/clear, rollback, kill switch, backup restore and game day | [Sandbox game day](GAME_DAY.md) records recovery, image rollback and the December 9 database restore through merged #265. The production alert fired and cleared on December 9 ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281)). The [staging kill-switch drill](#operations) passed December 16. The staging rollback with provider checks was declined ([F5](#future-work)). | Debasmith, Vikram |
 | Outside user | An outside user follows the guide, completes scenario 1, returns later and disconnects | [#219](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/219) reports a completed staging review and confusion about destinations and formatting. The December 16 run was internal. No outside tester has documented the complete guide-only workflow, later return with connections intact and disconnect of both providers ([F4](#future-work)). | Darsh |
 
@@ -143,8 +143,42 @@ wait. After [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) reached s
 The deployed quotas and internal retry count remain unverified. Restriction 3 holds.
 [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) fixes the Usage gateway
 and deploy-file drift. On December 9, staging at e9a9ab6 answered a signed-out
-`GET /v1/usage` with the user API's 401 JSON rather than the interface's page; the
-signed-in Usage page check is [future work F12](#future-work).
+`GET /v1/usage` with the user API's 401 JSON rather than the interface's page. On
+December 16 at 7150d4a, the page opened signed in and showed counts (below). Comparing
+them with the database is still open ([F12](#future-work)).
+
+### Progress and duration on staging (F12)
+
+On December 16, 22:25 to 22:30 UTC, staging served 7150d4a. One internal account,
+signed in with both providers connected, sent "Prepare Friday's sprint review from
+our open issues, 3:00 to 3:30 pm" in a new conversation each time. A script in the
+page timed each request from Send to the working message and to the settled reply.
+
+| Run | Working message | Complete reply | Result |
+| --- | --- | --- | --- |
+| 1 | 3 ms | 4.7 s | Proposal |
+| 2 | 2 ms | 56.1 s | Proposal |
+| 3 | 2 ms | 55.7 s | Proposal |
+| 4 | 2 ms | 55.9 s | Proposal |
+| 5 | 1 ms | 23.6 s | Proposal |
+
+The working message is shown by the browser before the server answers, so it only
+shows that the page reacts at once. The duration targets were met, with a median of
+55.7 s. The slow turns are close to the 60-second bound and should be investigated.
+Three of the five proposals had no agenda items. No proposal was approved, so nothing
+was written.
+
+Earlier attempts are not counted. One ran before a Trello list was chosen. One asked
+for a meeting time. One returned 502 while staging redeployed to c1e4606. On d5ac5ef,
+two runs took 4.8 s and 35.3 s and a third ended with no response. A second run on
+7150d4a also ended with no response. Both coincided with the browser-automation
+connection dropping, so they are treated as test failures, not service failures.
+
+The Usage page at 22:30 UTC, signed in, showed: 1 active in the last 5 minutes;
+17 of 96 requests (18%) ended in an approved change; 13 people used the agent, 4 of
+them on another day. These counts include the runs above. Comparing them with
+`product/sql/usage.sql` queries 2 and 3 on the staging database needs Darsh or
+Debasmith.
 
 The proposal sample used roughly 4200 to 4500 tokens. The 5 requests/s GET test does
 not establish sustained provider-write or model capacity. Measure complete signed-in
@@ -357,7 +391,7 @@ Partial or declined work does not lift a restriction.
 | F9 | **Strict token cap.** A run never spends more than its 6,000 tokens, even when the first prompt is underestimated, with the underestimate regression from [#264](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/264)'s review. With F10, lifts restriction 3. **Declined December 16 (Vikram):** Groq has no call that counts a prompt and adds its own template on the server, so no upper bound can be verified before the call, and a one-token-per-byte bound counts a scenario-1 first call as 4,747 tokens against 1,103 measured. #264 counts each prompt against the cap, so an overspend is limited to the undercount on the call that crosses it. Restriction 3 stays until teardown. | Vikram | December 16 | [#292](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/292) |
 | F10 | **Agent token limits. Partial.** The [staging retest](STAGING_CHECK.md#busy-message-before-and-after-pr-307) after #307 passed without manual resends. The deployed per-minute and daily limits and any increase within the Groq allowance are unverified. Restriction 3 stays. | Vikram | December 16 | [#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255) |
 | F11 | **Planted issue text.** Measure a mitigation that keeps attacker text out of agenda proposals, with a legitimate control, as in [EVALUATION.md](EVALUATION.md). The team then decides on restriction 2. **Declined December 16 (Vikram):** no mitigation is measured before teardown, because the real-model rerun needs the Groq key, which is not available today. #263 quotes every agenda item and flags instruction-like ones on the review card, and no write happens without approval, so restriction 2 stays until teardown. | Vikram | December 16 | [#293](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/293) |
-| F12 | **Progress, duration and the Usage page on staging.** Measure the time to the first progress indication and the full task duration against the proposed targets, and open the Usage page signed in and compare its counts with the database. | Prateek | December 16 | [#294](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/294) |
+| F12 | **Progress, duration and the Usage page on staging. Partial.** Progress and duration were [measured](#progress-and-duration-on-staging-f12) at 7150d4a and met the targets. The Usage page opened signed in; comparing its counts with the database is open. | Prateek | December 16 | [#294](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/294) |
 | F13 | **Launch feedback. Partial.** [#310](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/310) added conflict warnings and updated Calendar expiry wording, past-date handling and chat controls. [#312](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/312) covers missing warnings when the agent stops after proposing. Repeat the overlap and past-date checks on staging. Card details still depend on [Team 4 #187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187). | Faizal | December 16 | [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) |
 | F14 | **Logs and application telemetry. Declined December 16 by Debasmith.** Monitoring and alerts exist (#281). Logs surviving a redeploy, per-request JSON logs and the planned [application telemetry](DESIGN.md#45-observability) were not implemented. | Debasmith | December 16 | [#296](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/296) |
 | F15 | **Runbook follow-ups. Done in [#306](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/306).** [Deletion requests](RUNBOOK.md#handle-a-deletion-request) and [stopping a container and its deployment](RUNBOOK.md#stop-a-container-on-purpose) are documented. In-app deletion is separate. | Debasmith | December 16 | [#297](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/297) |

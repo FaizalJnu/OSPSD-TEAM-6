@@ -15,17 +15,17 @@ The audience stays limited to launch-week users while the restrictions apply.
 
 | # | Restriction | Why | Lifted when | Owner |
 | --- | --- | --- | --- | --- |
-| 1 | Launch-week users only: the team, the other teams in the course and the course staff | The Google app is unverified: users see Google's warning, and Calendar is capped at 100 users. Storage separation (restriction 4) is unverified | Restrictions 4 and 5 are lifted. Request Google verification before more than 100 users need Calendar | Faizal |
+| 1 | Launch-week users only: the team, the other teams in the course and the course staff | The Google app is unverified: users see Google's warning, and Calendar is capped at 100 users. Product storage still shares a bucket (restriction 4) | Not before teardown, because restriction 4 stays. Otherwise, request Google verification before more than 100 users need Calendar | Faizal |
 | 2 | Every provider write waits for the user's approval on the page | Planted issue text can still reach an agenda proposal ([EVALUATION.md](EVALUATION.md)); #262 kept approval for every write | A mitigation is measured with a legitimate control ([future work F11](#future-work)) and the team then decides; until then approval stays on every write | Vikram |
 | 3 | About one agent run per minute and 30 full-budget runs a day, across all users. Beyond that, users get a busy refusal | One Groq free-tier account ([capacity estimate](#capacity-estimate)); #247 records a run over its reservation | A run cannot pass its token cap and the deployed limits are raised within a confirmed provider allowance ([future work F9 and F10](#future-work)) | Vikram |
-| 4 | The public storage service and its deploy workflow stay off, and the audience does not widen, until product storage has its own bucket | The [postmortem](POSTMORTEM.md): the public storage service served the bucket that holds users' agendas and run records | Grading storage gets its own empty bucket, product storage is separate, and both the public and signed-in paths are checked ([future work F1](#future-work)) | Debasmith |
-| 5 | Production runs v0.4.0, and `/prepare` and `POST /runs` return 404 there, signed in and signed out | The old form wrote to a team Trello board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)). The fix shipped, but the live route checks are unconfirmed. | Both 404 checks pass on production after the v0.4.0 deploy | Darsh |
+| 4 | The public storage service and its deploy workflow stay off, and the audience does not widen, until product storage has its own bucket | The [postmortem](POSTMORTEM.md): the public storage service served the bucket that holds users' agendas and run records | Not before teardown: separate buckets are not planned ([F1](#future-work)). If the storage service is needed again, it gets its own empty bucket first, and both the public and signed-in paths are checked | Debasmith |
+| 5 | Production runs v0.4.0, and `/prepare` and `POST /runs` return 404 there, signed in and signed out | The old form wrote to a team Trello board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)). The fix shipped in v0.4.0. Signed out, both routes returned 404 on production on December 16 at 15:25 ET. The signed-in check is open | Both routes also return 404 signed in | Darsh |
 
 Who acts, and when:
 
 | Action | When | Owner |
 | --- | --- | --- |
-| Widen the audience | Restrictions 4 and 5 are lifted | Faizal |
+| Widen the audience | Restrictions 4 and 5 are lifted. Not planned before teardown | Faizal |
 | Pause new runs and writes with the [kill switch](RUNBOOK.md#kill-switch); there is no separate sign-up switch | Any cross-account access, a provider write the user did not approve, or duplicate provider records | On call: Debasmith, with Vikram as backup |
 | Roll back the release ([runbook](RUNBOOK.md#rollback)) | The deploy smoke check fails, or a release breaks sign-in or the core scenario | Debasmith |
 
@@ -96,8 +96,8 @@ replayed the same issue and event. The 100 failure samples have status 0 and are
 client read timeouts, not HTTP 5xx. The client connection pool inflated healthy-route
 latency during the API pause. The manual pause marks lagged the real pause, so the
 reported zero-second recovery figure cannot establish MTTR. No agent or model route
-was loaded, and the signed-in session had no provider connections. One known burst
-test card, event and agenda remain for cleanup, as recorded in LOAD_TEST.md.
+was loaded, and the signed-in session had no provider connections. The burst's one test
+card, event and agenda were deleted by December 16, as recorded in LOAD_TEST.md.
 
 The issue #148 reproduction originally failed locally on dev at 83f6946 with
 two cards after a lost response and a 25-second recovery write. PR #176 now keeps
@@ -185,7 +185,8 @@ env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE .venv/bin/pytest -q
 
 The [storage incident](POSTMORTEM.md) occurred despite passing user-API tests.
 Anonymous endpoint checks do not establish that a known object is inaccessible.
-[F1 and F3](#future-work) track bucket separation and the remaining access checks.
+[F1](#future-work) records why the bucket was not separated, and [F3](#future-work) tracks
+the remaining access checks.
 
 ## OCI storage verification
 
@@ -200,6 +201,9 @@ The checks used generated api-tests/<uuid>/ and contract-tests/<uuid>/ prefixes 
 completed their cleanup fixtures without an error. They do not verify isolation through the public storage
 host or real Google/Trello consent. The storage release-preparation branch also
 passed 357 fast tests, lint, formatting and mypy.
+
+The suite passed again on December 16 at fd2f1be: **29 passed**. The storage service's
+code, tests and dependencies there are identical to `main` at 9fd5740 (v0.4.0).
 
 From the repository root:
 
@@ -313,7 +317,7 @@ Reachable from two independent networks (B4 done). Finding: Spectrum's Security 
 
 | Risk | Impact | Mitigation or next decision | Owner | Due |
 | --- | --- | --- | --- | --- |
-| Storage exposure contained as reported; durable separation unverified | Re-enabling public storage against the shared bucket would restore the bypass | Keep public storage and its workflow off. Give any grading storage service its own empty bucket, separate product storage, and verify both public and signed-in paths. [Postmortem](POSTMORTEM.md) | Debasmith, Faizal, Darsh | December 16 ([F1](#future-work)) |
+| Product storage still shares a bucket with the public storage service, which is off | Turning that service back on against the shared bucket would restore the exposure | Accepted until teardown: separate buckets are not planned ([F1](#future-work)). Keep public storage and its workflow off. If it is needed again, give it its own empty bucket first. [Postmortem](POSTMORTEM.md) | Debasmith, Faizal | Teardown |
 | Planted issue text enters an agenda proposal | A user could approve attacker-influenced content | Keep the failure visible and approval on every write (restriction 2), and measure a mitigation with a legitimate control. | Vikram | December 16 ([F11](#future-work)) |
 | No provider check after rollback or database-specific alert | A rollback may leave providers unavailable. A database outage could go unnoticed. | The [kill switch](#operations) was drilled on December 16. The [sandbox drills](GAME_DAY.md) covered recovery, image rollback and database restore. Health and provider alerts remain in place. | Debasmith, Vikram | December 16 ([F5, F6](#future-work)) |
 | Launch-week sample is small; scenario-2 and closing-state results are unmeasured | The measured usage does not establish sustained outside-team adoption | The [traction report](TRACTION.md) records the owner-supplied team/TA-excluded staging results: 2 active accounts, 5 requests, 1/2 completed conversations and a 6:33 median across 1 approval. Filtered production counts are zero. All-account data is separate, and the outcome-cutoff limit remains explicit. Measuring scenario 2 is future work. | Darsh, Vikram | December 16 ([F7](#future-work)) |
@@ -338,19 +342,19 @@ Partial or declined work does not lift a restriction.
 
 | # | Work, and how it is checked | Owner | Due | Issue |
 | --- | --- | --- | --- | --- |
-| F1 | **Private product bucket. Partial.** In the [December 16 checks](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284#issuecomment-7778513567), anonymous bucket requests were refused and the storage hosts returned 404. Debasmith proposed skipping the split. No separate bucket or restricted key was verified. Keep public storage and its workflow off under restriction 4. A known-object check and production agenda read remain open. | Debasmith | December 16 | [#284](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284) |
+| F1 | **Private product bucket. Closed December 16 as not planned (Faizal).** The security issue is patched: the public storage service and its deploy workflow have been off since December 8, and in the [December 16 checks](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284#issuecomment-7778513567) anonymous bucket requests were refused and the storage hosts returned 404. The rest of the fix, separate buckets each with its own key, is not planned: moving live files and changing keys on release day is a bigger risk than keeping the service off. Restriction 4 stays until teardown. Nobody tried to open a known file from outside, or an agenda on production. | Debasmith | December 16 | [#284](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284) |
 | F2 | **Deployed security checks. Partial.** The ten [security rows](#d5-security-evidence) record December 16 results and gaps, including retained-session replay, restart, credential lifecycle, service logs and limits. | Darsh | December 16 | [#285](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/285) |
-| F3 | **Two-account check. Partial.** The [account checks](STAGING_CHECK.md#account-boundaries) passed for own and foreign agenda reads in both directions on 2445cf3. B's later session required sign-in. Verify object, conversation, approval and connection access with status codes, own-account controls and the external storage path after F1. | Darsh | December 16 | [#286](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/286) |
+| F3 | **Two-account check. Partial.** The [account checks](STAGING_CHECK.md#account-boundaries) passed for own and foreign agenda reads in both directions on 2445cf3. B's later session required sign-in. Verify object, conversation, approval and connection access with status codes, own-account controls and the external storage path. | Darsh | December 16 | [#286](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/286) |
 | F4 | **Outside-user check. Open.** Someone outside the team follows the getting-started guide alone, completes scenario 1 (context reading, approval, and one replay without duplicates), returns on a later day and disconnects both providers. | Darsh | December 16 | [#287](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/287) |
 | F5 | **Rollback and kill switch. Partial.** Vikram completed the [staging kill-switch drill](#operations) on December 16. Debasmith declined the schema-compatible staging rollback with authenticated provider and signed-in page checks. Sandbox image rollback and restore are in [GAME_DAY.md](GAME_DAY.md). | Debasmith, Vikram | December 16 | [#288](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/288) |
 | F6 | **Database alert. Declined December 16 by Debasmith.** The current health and provider probes do not cover the database. No database-specific alert was fired or cleared. | Debasmith | December 16 | [#289](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/289) |
-| F7 | **Scenario 2 usage.** Count "what's on for my next review" conversations in the launch-week window and add the result to the [traction report](TRACTION.md). | Darsh | December 16 | [#290](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/290) |
-| F8 | **Test-record cleanup. Partial.** For the [load test](LOAD_TEST.md#provider-writes-not-cleaned-up), only the Calendar deletion remains unconfirmed. For `f4429ea476c0`, the agenda opened at 13:31 ET. At 14:51 ET Debasmith reported that S3 was empty. The exact agenda and run JSON paths remain unverified. Both [December 16 tests](STAGING_CHECK.md#december-16-cleanup) used active lists and retained their new agendas and application records. | Vikram (load test), Darsh (staging run) | December 16 | [#291](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/291) |
+| F7 | **Scenario 2 usage. Partial.** [scenario_2.sql](../sql/scenario_2.sql) counts "what's on for my next review" questions in the launch-week window, and how many were answered. It is tested on a local Postgres. Run it on staging and add the result to the [traction report](TRACTION.md). | Darsh | December 16 | [#290](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/290) |
+| F8 | **Test-record cleanup. Partial.** The [load test](LOAD_TEST.md#provider-writes-not-cleaned-up)'s card, event, agenda and run record are deleted. For `f4429ea476c0`, the agenda opened at 13:31 ET. At 14:51 ET Debasmith reported that S3 was empty. The exact agenda and run JSON paths remain unverified. Both [December 16 tests](STAGING_CHECK.md#december-16-cleanup) used active lists and retained their new agendas and application records. | Vikram (load test), Darsh (staging run) | December 16 | [#291](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/291) |
 | F9 | **Strict token cap.** A run never spends more than its 6,000 tokens, even when the first prompt is underestimated, with the underestimate regression from [#264](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/264)'s review. With F10, lifts restriction 3. **Declined December 16 (Vikram):** Groq has no call that counts a prompt and adds its own template on the server, so no upper bound can be verified before the call, and a one-token-per-byte bound counts a scenario-1 first call as 4,747 tokens against 1,103 measured. #264 counts each prompt against the cap, so an overspend is limited to the undercount on the call that crosses it. Restriction 3 stays until teardown. | Vikram | December 16 | [#292](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/292) |
 | F10 | **Agent token limits. Partial.** The [staging retest](STAGING_CHECK.md#busy-message-before-and-after-pr-307) after #307 passed without manual resends. The deployed per-minute and daily limits and any increase within the Groq allowance are unverified. Restriction 3 stays. | Vikram | December 16 | [#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255) |
 | F11 | **Planted issue text.** Measure a mitigation that keeps attacker text out of agenda proposals, with a legitimate control, as in [EVALUATION.md](EVALUATION.md). The team then decides on restriction 2. **Declined December 16 (Vikram):** no mitigation is measured before teardown, because the real-model rerun needs the Groq key, which is not available today. #263 quotes every agenda item and flags instruction-like ones on the review card, and no write happens without approval, so restriction 2 stays until teardown. | Vikram | December 16 | [#293](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/293) |
-| F12 | **Progress, duration and the Usage page on staging.** Measure the time to the first progress indication and the full task duration against the proposed targets, and open the Usage page signed in and compare its counts with the database. | Prateek | December 16 | [#294](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/294) |
-| F13 | **Launch feedback from [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275).** The Trello card carries the meeting time, the agenda items and a link to the agenda (Team 4's tracker package must accept a description first, [Tyler-Arciniaga/OSPSD-Team-4#187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187)); the proposal warns when the time overlaps an existing event; Connections stops showing the access token's date as the connection's expiry; and the agent checks a past date before asking about it. Each change comes with a test. | Faizal | December 16 | [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) |
+| F12 | **Progress, duration and the Usage page. Partial.** Faizal opened the Usage page signed in on December 15 and it showed its counts. Still open: compare them with the database, and measure the time to the first progress indication and the full task duration against the proposed targets. | Prateek | December 16 | [#294](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/294) |
+| F13 | **Launch feedback from [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275). Partial.** Done in [#310](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/310), each change with tests: the reply warns when the proposed time overlaps an event, Connections no longer shows the access token's date as the connection's expiry, the agent is told to check a past date first, and the smaller points. On staging on December 16 the past date was caught first, but a busy time got no warning, because the run had stopped before its reply; [#312](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/312) fixes that. The card's meeting time, agenda items and agenda link wait on Team 4's package ([their #187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187), no answer). | Faizal | December 16 | [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) |
 | F14 | **Logs and application telemetry. Declined December 16 by Debasmith.** Monitoring and alerts exist (#281). Logs surviving a redeploy, per-request JSON logs and the planned [application telemetry](DESIGN.md#45-observability) were not implemented. | Debasmith | December 16 | [#296](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/296) |
 | F15 | **Runbook follow-ups. Done in [#306](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/306).** [Deletion requests](RUNBOOK.md#handle-a-deletion-request) and [stopping a container and its deployment](RUNBOOK.md#stop-a-container-on-purpose) are documented. In-app deletion is separate. | Debasmith | December 16 | [#297](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/297) |
 
@@ -369,8 +373,8 @@ merged dev into main.
 - [x] The 8 cards the removed form created are deleted from the team's review board (Faizal, December 9).
 - [x] Release PR #282 is merged into main with a merge commit.
 - [x] The [main deployment](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48442719685) passed the production /health revision check and provider smoke check on `9fd574053ceb4c0f5fce5e12ff0b5d7e77fbee53`.
-- [ ] Production returns 404 for `/prepare` and `POST /runs`, signed in and signed out ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)).
-- [ ] The real-provider tests pass against main.
+- [ ] Production returns 404 for `/prepare` and `POST /runs`, signed in and signed out ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)). Signed out: both 404 on December 16. Signed in: open.
+- [x] The real-provider tests pass against main: [29 passed](#oci-storage-verification) on December 16.
 - [x] [v0.4.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.4.0) is tagged on that commit and published.
 - [ ] The GitHub Release links the product, design, brief, tests, evaluation and this record.
 - [ ] Brightspace submission includes the release URL and full SHA.

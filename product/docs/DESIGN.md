@@ -543,7 +543,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 | Provider | Account | Settings |
 |---|---|---|
-| OCI Object Storage | **Deviation:** for launch week we reuse the storage service's bucket, ospsd-testing-bucket (us-ashburn-1, Free Tier), for both the Milestone 1 workflow and per-user documents. The plan was a separate bucket per environment | S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY |
+| OCI Object Storage | **Deviation:** for launch week we reuse the storage service's bucket, ospsd-testing-bucket (us-ashburn-1, Free Tier), for both the Milestone 1 workflow and per-user documents. The plan was a separate bucket per environment, closed as not planned on December 16 ([F1](READINESS.md#future-work)) | S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY |
 | Trello (Milestone 1) | The team test board | TRELLO_API_KEY, TRELLO_TOKEN, TRELLO_LIST_ID |
 | Trello (users) | Our Trello app, for each user's own connection | TRELLO_APP_KEY, TRELLO_APP_SECRET |
 | Google Calendar (Milestone 1) | A test-user Google account, authorized once with python -m team5_calendar.authorize against the project's Desktop OAuth client | Token file on the host at /opt/meeting-prep/\<env\>/calendar-token.json (owner uid 10001, mode 0600), mounted into m1 at /run/meeting-prep; CALENDAR_TOKEN_FILE points to it |

@@ -54,15 +54,16 @@ per-user prefixes were enough to keep stored files private. The signed-in API ke
 users apart, but a public storage service could read the same bucket. Stopping its
 containers did not survive redeployment. The [blameless postmortem](POSTMORTEM.md)
 records the exposure, containment and follow-ups. Incomplete logs cannot rule out
-earlier outside access. Private storage and the access checks are
-[future work F1](READINESS.md#future-work).
+earlier outside access. The public service stays off until teardown. We closed separate
+private storage as not planned on December 16 ([F1](READINESS.md#future-work)); the
+remaining access checks are F2 and F3.
 
 December 9 exposed a second boundary failure: **Prepare by hand** accepted
 signed-out submissions and used the team's provider credentials. Team 1's card
 landed on the team's board, even though the agent used the person's connections.
 [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) removes that form from
-`dev`; production keeps it until v0.4.0 is deployed, and the release checks that
-both routes return 404 there. The
+`dev`, and v0.4.0 removed it from production on December 9. Signed out, both routes
+returned 404 there on December 16. The
 board being private does not prevent writes to the wrong account. We must check
 every entry point, including older pages, against identity and approval rules.
 
@@ -207,8 +208,8 @@ See the [design](DESIGN.md), [readiness record](READINESS.md),
 [evaluation](EVALUATION.md), [load test](LOAD_TEST.md), [game day](GAME_DAY.md) and
 public [project board](https://github.com/users/FaizalJnu/projects/1).
 The [postmortem](POSTMORTEM.md), merged through
-[#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244), is explicitly claimed
-under extra credit in the [Milestone 3 submission record](MILESTONE_3.md#extra-credit-claims).
+[#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244), is one of the seven
+extra-credit claims in the [Milestone 3 submission record](MILESTONE_3.md#extra-credit-claims).
 Background-job evidence and its limits
 are in evaluation; comparing the usage page with the usage query is future work F12.
 We do not claim the deployment-gates extra credit: there is no signed-in deployment

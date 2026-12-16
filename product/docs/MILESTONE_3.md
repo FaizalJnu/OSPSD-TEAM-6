@@ -19,6 +19,8 @@ The December 16 staging checks below include later changes on `dev`.
 - [Load test](LOAD_TEST.md), [game day](GAME_DAY.md) and [staging check](STAGING_CHECK.md).
 - Launch post, December 3, in the course Slack:
   [announcement](https://nyu-cwf8604.slack.com/archives/C0C13TUUZJ5/p1796303391246719).
+- [Demo Day slides](demo-day-slides.pdf), as presented live. They list a private storage
+  bucket as next; we later closed that as not planned ([F1](READINESS.md#future-work)).
 
 ## Feedback we gave
 
@@ -26,8 +28,8 @@ We tried two products as users. Each summary is our feedback in short; the linke
 issues hold the details.
 
 **Team 2, Kickoff Handoff.** Faizal, December 6:
-[#124](https://github.com/Airbus-A330/OSPSD-Team-2/issues/124), [#125](https://github.com/Airbus-A330/OSPSD-Team-2/issues/125), [#126](https://github.com/Airbus-A330/OSPSD-Team-2/issues/126) and [#127](https://github.com/Airbus-A330/OSPSD-Team-2/issues/127). Team 2's
-repository has no `launch-feedback` label, and we cannot add labels there.
+[#124](https://github.com/Airbus-A330/OSPSD-Team-2/issues/124), [#125](https://github.com/Airbus-A330/OSPSD-Team-2/issues/125), [#126](https://github.com/Airbus-A330/OSPSD-Team-2/issues/126) and [#127](https://github.com/Airbus-A330/OSPSD-Team-2/issues/127), all labelled
+`launch-feedback`.
 
 - Worked: Google sign-in, choosing Dropbox or our storage, and the approval flow. Nothing
   was written before approval, and approving created the Dropbox file, Trello card and
@@ -62,34 +64,33 @@ repository has no `launch-feedback` label, and we cannot add labels there.
 | [#257](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/257): agendas lost with their link | sulphemi | Fixed | [#268](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/268) | An API test got 404 before the fix and passes after, with two-account and signed-out tests. On staging (2e0b8f4, December 9) the Agendas page is served and asks to sign in. |
 | [#258](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/258): the Usage page showed an error | sulphemi | Fixed | [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) | A routing test failed before the fix with the missing route `/v1/usage`. On staging (2e0b8f4, December 9), `/v1/usage` reaches the user API (401 JSON signed out) instead of the interface. |
 | [#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255): "The agent is busy" | Dayana (Team 1) | Manual resends mitigated on staging. Quota checks remain open under [F10](READINESS.md#future-work). | [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) made limits configurable. [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) added automatic retries for short waits. | On [December 16](STAGING_CHECK.md#busy-message-before-and-after-pr-307) a title update needed a resend before the fix. After deployment both messages worked on the first send. |
-| [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275): no meeting details on the card, calendar conflicts, the Calendar expiry date | Niriti (Team 5) | Planned: [future work F13](READINESS.md#future-work), due December 16 | — | Each change comes with a test, as F13 says. |
+| [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275): no meeting details on the card, calendar conflicts, the Calendar expiry date, past dates and smaller points | Niriti (Team 5) | Fixed, except the meeting details on the card: Team 4's package must accept a description first, and [our request](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187) has no answer | [#310](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/310), [#312](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/312) | Each change has tests that failed before it. On staging on December 16, a request for a past date was told first that the time had passed. A request at a busy time got its proposal without the warning, because the agent had run out of tokens before its reply; #312 fixes that. |
 
 ## Extra-credit claims
 
-**Claim: blameless postmortem.**
+We claim seven extensions.
 
-- Deliverable: [POSTMORTEM.md](POSTMORTEM.md), covering the real storage-bucket
-  exposure, impact, timeline, contributing causes, containment and owned follow-ups.
-- Merged PR: [#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244).
-- Written by Debasmith; reviewed by Vikram. Darsh links it from the retrospective
-  and includes this explicit claim for Milestone 3.
-- The claim is the documented postmortem. It does not certify that all incident
-  follow-ups or live access checks are complete.
+| Extension | What we built | Evidence | Limits |
+| --- | --- | --- | --- |
+| Blameless postmortem | [POSTMORTEM.md](POSTMORTEM.md): the storage-bucket exposure, its impact, timeline, causes and owned follow-ups. Written by Debasmith, reviewed by Vikram | [#244](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/244), linked from the [retrospective](RETROSPECTIVE.md) | Not every follow-up is done; its table says which |
+| Run in the background | Hand off a request, leave, and review one proposal later on the Jobs page. Nothing is written before approval | [#208](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/208) (design), [#209](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/209), [#214](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/214), [#236](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/236), and the [evaluation](EVALUATION.md#running-in-the-background-207) with a job run on staging | 10 of 12 scenario-1 jobs ended with a correct proposal. All 6 queued jobs waited longer than their target |
+| Usage statistics page | Conversations per day, people using it now, and the share of requests that end in an approved change. Counts only, no names | [#238](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/238), and [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266), which fixed the error a tester reported | Its counts have not been compared with the database ([F12](READINESS.md#future-work)) |
+| Live Demo Day presentation | We presented the product live | [Slides](demo-day-slides.pdf) | |
+| Security scanning in CI | Semgrep runs on every pull request, and a finding blocks a merge into `main` | [#301](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/301). The first scan found 44 problems: 25 fixed, 19 accepted, [each with its reason](../../TESTING.md#security-scan-semgrep) | It matches known patterns. It does not check our own access rules or our dependencies |
+| Compliance readiness | [CONTROLS.md](CONTROLS.md): who can access data, how changes ship, what we log, and which vendors receive data | [#303](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/303), with evidence linked for each control | Our own assessment, not an audit. It lists the controls we do not meet |
+| Status page | [Status page](https://faizaljnu.github.io/OSPSD-TEAM-6/): our uptime target, its current value and the launch-week incidents | [#305](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/305). On December 16 it showed 99.92% of production checks succeeding since December 9, against a target of 99% | We set the target after launch week, so we cannot say whether we met it then. The check does not sign in or use the database |
 
-Other optional work has separate evidence and verification limits:
-
-| Work | Evidence and remaining verification |
-| --- | --- |
-| Background agent | [Evaluation](EVALUATION.md#running-in-the-background-207), with measured limits and current findings. The December 6 staging job run is recorded there. |
-| Usage page | Merged #238; [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) addresses the reported gateway error. Comparing it with the usage query on staging is [future work F12](READINESS.md#future-work). |
-| Automated deployment gates | Not claimed: there is no signed-in end-to-end gate, and no deliberately broken release was shown being blocked. |
+Not claimed: automated deployment gates. There is no signed-in end-to-end gate, and no
+deliberately broken release was shown being blocked.
 
 ## Submission state
 
 - The launch decision and its restrictions are in [READINESS.md](READINESS.md) (#278).
 - The shared-account form was removed in v0.4.0 (#259). Live production 404 checks
-  remain open under restriction 5. Storage isolation is still restriction 4 (F1).
+  passed signed out on December 16; the signed-in check is open under restriction 5.
+- Product storage still shares a bucket with the storage service, which stays off
+  (restriction 4). Separate buckets are not planned (F1).
 - All five owners' reflections are in the [retrospective](RETROSPECTIVE.md) (#276).
-- The Brightspace submission takes the release URL, the full SHA and the postmortem
-  claim with the #244 link, as in the release checklist in [READINESS.md](READINESS.md#release-checklist).
+- The Brightspace submission takes the release URL, the full SHA and the extra-credit
+  claims above, as in the release checklist in [READINESS.md](READINESS.md#release-checklist).
   This repository record does not submit the form.

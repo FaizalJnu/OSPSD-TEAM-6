@@ -16,6 +16,10 @@ follow [semantic versioning](https://semver.org/) as described in
 and author.
 
 ## [Unreleased]
+- **Short waits in Meeting Prep.** Home and Chat automatically retry your message
+  for up to a minute if the agent is busy before it starts. You can still approve
+  or reject a proposal yourself.
+  [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) (@noobui-omen)
 
 ## [0.4.0] - 2026-12-09
 

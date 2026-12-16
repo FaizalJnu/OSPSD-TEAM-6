@@ -49,6 +49,13 @@ Signed out, the page shows only the greeting and **Sign in with Google**.
 
 ## Chat and jobs
 
+Home and Chat retry a foreground message when the agent refuses it before
+starting a run (HTTP 429 `busy`). They share a limit of four retries and 60 seconds
+of waiting per message, following each positive `Retry-After` delay. Each retry
+uses the original conversation and session. If the wait would exceed that limit,
+the page shows the remaining wait and keeps the draft. Timeouts, per-user limits,
+started runs, background jobs and approval decisions never use this retry.
+
 The chat at http://127.0.0.1:8080/chat talks to the agent service. With
 `FAKE_API=1`, a word in the message picks the outcome:
 

@@ -65,7 +65,9 @@ You can also use the chat directly:
    * "Prepare Friday's sprint review at 3 pm from our open issues."
    * "Set up the review meeting for next Tuesday, 30 minutes, with the release on the agenda."
 
-While it works, the page says **Working**. This can take up to a minute.
+While the page says **Working**, leave it open. If the shared agent is busy,
+the page waits up to a minute for your turn and retries automatically. The agent
+can then take up to a minute to answer.
 
 If the agent needs something, such as which day you mean, it asks. Answer in the same box.
 
@@ -130,7 +132,7 @@ The page always says what happened and what to do next. The common cases:
 | This proposal changed since you saw it | Review the newest card in the chat and approve that one. |
 | A newer proposal replaced this one | Approve the newer card instead. |
 | The approved changes could not be made | Select **Approve again**. Nothing that already exists is created twice. If it says part of it may have happened, check your tracker and calendar first. |
-| The agent is busy, or you sent several messages quickly | Wait the time it shows, then send again. |
+| The agent is still busy, or you sent several messages quickly | Your draft stays in the box. Wait the time shown, then send again. |
 | The agent stopped without an answer | Send the request again, or ask for less at once. |
 | Your session has ended | Sign in with Google and send it again. |
 | New requests are paused by the team | The team paused changes for now. Your conversations and proposals are still there; try again later. |

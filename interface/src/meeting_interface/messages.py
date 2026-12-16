@@ -130,7 +130,7 @@ AGENT_HELP = {
         "Wait, then send your message again.",
     ),
     "busy": ErrorHelp(
-        "The agent is busy with other requests.",
+        "The agent is busy. Your message hasn’t been sent yet.",
         "Wait, then send your message again.",
     ),
     "payload_too_large": ErrorHelp(

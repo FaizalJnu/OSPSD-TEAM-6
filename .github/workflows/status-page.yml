@@ -1,0 +1,54 @@
+# Publishes the status page (https://faizaljnu.github.io/OSPSD-TEAM-6/) with the current
+# uptime from the monitor. "Status page" in product/docs/RUNBOOK.md explains the target
+# and how to add an incident.
+name: Status page
+
+on:
+  # GitHub runs schedules from main only. A run can start late when GitHub is busy.
+  schedule:
+    - cron: "7,37 * * * *"
+  # dev and main publish to the same address: a page merged into dev shows there until
+  # main's next run replaces it.
+  push:
+    branches: [main, dev]
+    paths:
+      - ".github/workflows/status-page.yml"
+      - "product/scripts/build_status_page.py"
+      - "product/scripts/status_page.html"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: status-page
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+
+      # The script needs Python 3.14 and nothing else, so the project is not installed.
+      - name: Build the page
+        run: >-
+          uv run --no-project --python 3.14
+          product/scripts/build_status_page.py --out _site/index.html
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

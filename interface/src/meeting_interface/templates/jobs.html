@@ -7,7 +7,7 @@ review from our open issues". You can close this page. When the job ends with a 
 open it here and approve it. Nothing is created until you approve.</p>
 
 {% if not request.state.user %}
-<p class="error" role="alert">Sign in to use background jobs. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p class="error" role="alert">Sign in to use background jobs. <a href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% else %}
 <form id="job-form" hx-post="/jobs" hx-target="#job-result" hx-swap="innerHTML" hx-disabled-elt="find button">
   <input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ idempotency_key }}">

@@ -283,7 +283,8 @@ uv run mypy                                          # type check (strict on src
 
 CI runs the lint, format, type, and fast test checks on every pull request,
 every push to `main`, and every release tag, and repeats the type and fast test
-checks on Python 3.12, the oldest supported version. All of them must pass before a
+checks on Python 3.12, the oldest supported version. It also runs a
+[security scan](TESTING.md#security-scan-semgrep). All of them must pass before a
 merge or a release. CI has no provider credentials, so the `provider` tests
 never run there. Run them yourself before a release.
 

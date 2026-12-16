@@ -5,11 +5,11 @@
 <p class="lead">What should we prepare today? Nothing is created until you approve.</p>
 
 {% if not request.state.user %}
-<p><a class="btn" href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p><a class="btn" href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% else %}
 <ul class="conns" aria-label="Connections">
   {% for chip in chips %}
-  <li>{% if chip.href %}<a class="pill conn-{{ chip.state }}" href="{{ chip.href }}">{% else %}<span class="pill conn-{{ chip.state }}">{% endif %}<span class="dot" aria-hidden="true"></span>{{ chip.label }}{% if chip.note %} <span class="pill-note">{{ chip.note }}</span>{% endif %}{% if chip.href %}</a>{% else %}</span>{% endif %}</li>
+  <li>{% if chip.href %}<a class="pill conn-{{ chip.state }}" href="{{ chip.href }}">{% else %}<span class="pill conn-{{ chip.state }}">{% endif %}<span class="dot" aria-hidden="true"></span>{{ chip.label }}{% if chip.note %} <span class="pill-note">{{ chip.note }}</span>{% endif %}{% if chip.href %}</a>{% else %}</span>{% endif %}</li>{# nosemgrep: var-in-href #}
   {% endfor %}
 </ul>
 

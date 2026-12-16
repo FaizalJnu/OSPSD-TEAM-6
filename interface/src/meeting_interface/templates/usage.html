@@ -5,7 +5,7 @@
 <p class="lead">How Meeting Prep is being used, counted across everyone. Counts only: no names, messages or meetings.</p>
 
 {% if signed_out %}
-<p class="error" role="alert">Sign in to see usage. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p class="error" role="alert">Sign in to see usage. <a href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% elif help %}
 <div class="error" role="alert">
   <h2>{{ help.title }}</h2>

@@ -201,6 +201,8 @@ def http_sender(base_url: str, api_key: str, timeout: float = 180.0) -> Send:
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         )
         try:
+            # The URL is the operator's command-line argument, never a user's input.
+            # nosemgrep: dynamic-urllib-use-detected
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.status, json.loads(response.read() or b"{}")
         except urllib.error.HTTPError as error:

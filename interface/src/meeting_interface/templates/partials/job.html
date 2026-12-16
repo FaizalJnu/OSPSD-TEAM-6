@@ -1,6 +1,6 @@
 {% if signed_out %}
 <article id="job" class="job" data-job-status="signed_out">
-  <p class="error" role="alert">Your session has ended. <a href="{{ sign_in_url }}">Sign in with Google</a> and open this job again.</p>
+  <p class="error" role="alert">Your session has ended. <a href="{{ sign_in_url }}">Sign in with Google</a> and open this job again.</p>{# nosemgrep: var-in-href #}
 </article>
 {% elif error %}
 <article id="job" class="job" data-job-status="error">

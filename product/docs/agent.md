@@ -1,9 +1,12 @@
 # The agent service
 
-Prompt update, December 9: `system_v5` recognizes a meeting phrase in the request
-as its title, following #256. Earlier prompt files remain available unchanged so
-their evaluation results can be reproduced. The title behavior needs a live-model
-check; existing measurements on `system_v4` are not results for `system_v5`.
+The default prompt is `system_v6` (December 16, #275). It adds three rules to
+`system_v5`: say that a date has passed before asking for anything else, never name a
+tool in a reply, and leave calendar conflicts to the app. `system_v5` (December 9)
+recognizes a meeting phrase in the request as its title, following #256. Earlier
+prompt files remain available unchanged so their evaluation results can be reproduced.
+Neither version has been measured with the live model: existing measurements on
+`system_v4` are not results for them.
 
 The agent helps a project lead prepare a review meeting. It runs our own small loop
 (`meeting_prep.agent.loop`) over a model (`GroqModel`, or `ScriptedModel` in tests)
@@ -25,7 +28,7 @@ step counts toward `max_steps`, and the run record logs it as a policy decision.
 | `list_open_issues(limit=20)` | A signed-in user. `limit` is 1 to 100. | None. Reads the user's open tracker issues, newest first, through `ApiClient.list_open_issues`. Returns `{"issues": [{"id", "title"}]}`, without the cards Meeting Prep created (titles `Review: <title> [<12 hex characters>]`), so its own cards never become agenda items (#212). They are dropped before the limit: while a full page held some, it asks the API for more, up to 25 (the most `GET /v1/issues/open` returns), so the result is short only when there are not enough real issues. | The API's error code and message, as a tool error (for example `provider_unavailable`). |
 | `list_upcoming_events(days=14)` | A signed-in user. `days` is 1 to 60. | None. Reads the user's calendar events in the next `days` days. Returns `{"events": [{"id", "title", "start", "end", "start_local", "end_local"}]}`; the `_local` fields give the time with its weekday in the conversation's time zone, computed in code (#228). | The API's error, as a tool error. |
 | `read_document(path)` | A signed-in user. `path` is 1 to 1024 characters with no control characters. | None. Reads one of the user's stored documents. Returns `{"path", "content", "truncated"}`; content is cut at 20,000 characters. The run record keeps only the content's length. | `not_found` for a path with no document; any other API error, as a tool error. |
-| `propose_review_meeting(title, start, end=None, agenda=[])` | A signed-in user. `title` is 1 to 120 characters after trimming; `start` and `end` are RFC 3339 with an offset and whole seconds; `end` is after `start` and at most 8 hours later, and without it the meeting is 1 hour (in the start's offset); `start` is within the next 365 days; up to 20 agenda items of 1 to 200 characters. | Uses all three verticals: it plans a tracker issue, a calendar event and the agenda document, through one action for the fixed `POST /v1/review-meetings` workflow. It **executes nothing**: it stores a pending proposal and returns `{"proposal_id", "proposal_hash", "status": "pending_approval", "operation", "effects", "start_local", "end_local"}`, the last two with the weekday in the start's own offset (#228). A pending proposal in the same conversation is superseded. If the user already executed a proposal with the same hash, it stores nothing and returns `{"proposal_id", "status": "already_executed", "note"}`; the service then replies in plain words that the meeting already exists, with its title, day and time and the card, calendar and agenda links the result card uses, and no IDs (#199, #210). Without `end`, the result adds `end` and `end_defaulted: true`, and the service makes sure the reply says the meeting is 1 hour (#210). | `invalid_arguments` for the rules above; `invalid_time` for a start in the past or more than 365 days ahead. |
+| `propose_review_meeting(title, start, end=None, agenda=[])` | A signed-in user. `title` is 1 to 120 characters after trimming; `start` and `end` are RFC 3339 with an offset and whole seconds; `end` is after `start` and at most 8 hours later, and without it the meeting is 1 hour (in the start's offset); `start` is within the next 365 days; up to 20 agenda items of 1 to 200 characters. | Uses all three verticals: it plans a tracker issue, a calendar event and the agenda document, through one action for the fixed `POST /v1/review-meetings` workflow. It **executes nothing**: it stores a pending proposal and returns `{"proposal_id", "proposal_hash", "status": "pending_approval", "operation", "effects", "start_local", "end_local"}`, the last two with the weekday in the start's own offset (#228). A pending proposal in the same conversation is superseded. If the user already executed a proposal with the same hash, it stores nothing and returns `{"proposal_id", "status": "already_executed", "note"}`; the service then replies in plain words that the meeting already exists, with its title, day and time and the card, calendar and agenda links the result card uses, and no IDs (#199, #210). Without `end`, the result adds `end` and `end_defaulted: true`, and the service makes sure the reply says the meeting is 1 hour (#210). | `invalid_arguments` for the rules above; `invalid_time` for a start more than 365 days ahead or in the past; for the past, the message gives that time and the current one, so the agent can ask for a new one (#275). |
 
 The orchestrator validates the same request again when the API service runs it
 (design §1.3, step 0).
@@ -105,7 +108,7 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
   (`test_agent_loop.py`, "When the provider counts more prompt"). Later prompts start
   from Groq's own count, so only the first prompt and the messages added since the
   last call are estimated.
-* The system prompt is versioned in `src/meeting_prep/agent/prompts/` (now `system_v4.md`: `system_v3` plus proposing as soon as the title, start and agenda are known, without first asking whether to propose, submit or create the meeting, and pointing to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). `system_v3` is `system_v2` plus the 1-hour default when no end time is given, and no approval request for a meeting that already exists). The evaluation still runs the versions it names.
+* The system prompt is versioned in `src/meeting_prep/agent/prompts/` (now `system_v6.md`, described at the top. `system_v4` is `system_v3` plus proposing as soon as the title, start and agenda are known, without first asking whether to propose, submit or create the meeting, and pointing to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). `system_v3` is `system_v2` plus the 1-hour default when no end time is given, and no approval request for a meeting that already exists). The evaluation still runs the versions it names.
 * A reply is replaced only when a sentence asks the user to approve or confirm a proposal and no pending proposal exists. A sentence asks when it has an approve or confirm verb followed by what it applies to, such as it, this or the proposal (#210), or when it asks leave to act on the proposal: "shall I", "should I", "would you like me to" or "want me to" followed by submit, proceed or go ahead, or by create or book and what it applies to ("Would you like me to submit this proposal?", #215). A sentence about a proposal still to come (once, after, when, if, I'll) never asks; "let me know if" does not count as one. Questions such as "Could you confirm the end time?" or "Should I create a separate card for each issue?" reach the user unchanged.
 * When the run proposed the pending proposal, a sentence that asks leave to act, or an approve or confirm question ending in "?", is replaced with "Use the Approve or Reject buttons on the review card; nothing changes until you approve.", once per reply. An instruction such as "Approve it to go ahead." stays. A card from an earlier turn leaves the reply unchanged: its question may be about a new change, and the buttons would approve the old card (#215).
 * Each turn on `system_v3` and later, the model gets the conversation's real proposal state as an untrusted-data system message: the pending proposal (title, time, agenda) and the executed ones (title, time, outcome), with no IDs. system_v1 and system_v2 run without it, so their evaluation results stay reproducible (#212).
@@ -130,6 +133,14 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
   sees. A date without a year, a weekday not next to a date, and text that is not a
   real date are left alone. This applies to every prompt version; the prompts are
   unchanged.
+* When a run proposes a meeting, the service reads the user's calendar once more and adds
+  a warning to the reply if the meeting overlaps timed events (#275). Code does this, not
+  the model, so a conflict is never missed or made up, and it costs no tokens. The warning
+  gives up to three events' times and no titles: anyone can send an invitation, and its
+  title would enter the conversation as the agent's own words. It never stops a proposal.
+  If the calendar can't be read within 10 seconds, or the meeting is more than 60 days
+  ahead (the most `GET /v1/calendar/upcoming` reads), the reply says it was not checked.
+  Only the connected account's main calendar is read, without all-day events.
 * Every run writes one `agent_runs` row:
   * every step: the tool, its validated arguments (secret fields masked), its result
     or error, and its duration

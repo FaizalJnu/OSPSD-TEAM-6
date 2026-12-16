@@ -270,6 +270,22 @@ def test_an_expiring_token_is_renewed_and_the_replacement_saved(setup):
     assert reread.expires_at == NOW + timedelta(hours=1)
 
 
+def test_a_summary_has_an_expiry_only_when_the_user_must_connect_again(setup):
+    """#275: Calendar showed its one-hour access token's date as the connection's end."""
+    connect_google(setup.store, setup.alice.id, NOW + timedelta(hours=1))
+    connect_trello(setup.store, setup.alice.id, "trello-token", "list-1")
+    connect_google(setup.store, setup.bob.id, NOW + timedelta(hours=1), refresh=None)
+
+    alice = {s.provider: s.expires_at for s in setup.store.summaries(setup.alice.id)}
+    (bob,) = setup.store.summaries(setup.bob.id)
+
+    assert alice == {"google_calendar": None, "trello": NOW + timedelta(days=30)}
+    assert bob.expires_at == NOW + timedelta(hours=1)  # nothing renews this one
+    # The stored expiry is still what decides when to renew the access token.
+    kept = setup.store.get(setup.alice.id, "google_calendar")
+    assert kept is not None and kept.expires_at == NOW + timedelta(hours=1)
+
+
 def test_a_rotated_refresh_token_replaces_the_stored_one(setup):
     connect_google(setup.store, setup.alice.id, NOW)
     renew, _ = renewing(refresh="rotated")

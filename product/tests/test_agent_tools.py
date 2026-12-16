@@ -75,11 +75,11 @@ def test_list_upcoming_events_reads_as_the_user(tools):
             {
                 "id": "evt-1",
                 "title": "Sprint review",
-                "start": "2026-11-20T20:00:00Z",
-                "end": "2026-11-20T20:30:00Z",
+                "start": "2026-11-20T19:00:00Z",
+                "end": "2026-11-20T19:30:00Z",
                 # Computed in code, in the user's time zone, so the model need not (#228).
-                "start_local": "Friday 2026-11-20 15:00 (UTC-05:00)",
-                "end_local": "Friday 2026-11-20 15:30 (UTC-05:00)",
+                "start_local": "Friday 2026-11-20 14:00 (UTC-05:00)",
+                "end_local": "Friday 2026-11-20 14:30 (UTC-05:00)",
             }
         ]
     }
@@ -182,3 +182,17 @@ def test_propose_refuses_a_start_outside_the_next_365_days(tools, start, end):
 
     assert error.value.code == "invalid_time"
     assert tools.proposed == []
+
+
+def test_a_past_start_says_so_with_the_current_time_and_no_tool_name(tools):
+    """#275: the user heard about a failed tool instead of a date that has passed."""
+    past = {**MEETING, "start": "2026-11-17T15:00:00-05:00", "end": "2026-11-17T15:30:00-05:00"}
+
+    with pytest.raises(ToolError) as error:
+        tools.call("propose_review_meeting", past)
+
+    assert error.value.code == "invalid_time"
+    assert error.value.message == (
+        "Tuesday 2026-11-17 15:00 (UTC-05:00) has already passed. It is now "
+        "Wednesday 2026-11-18 16:00 (UTC-05:00). Ask the user for a new date or time."
+    )

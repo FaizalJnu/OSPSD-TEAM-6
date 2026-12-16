@@ -53,7 +53,7 @@ def test_the_home_page_links_every_script_and_the_stylesheet(client):
     links = static_links(client.get("/").text)
 
     names = {found.group(1) for link in links if (found := VERSIONED.fullmatch(link))}
-    assert names == {"app.css", "theme.js", "htmx.min.js", "home.js"}
+    assert names == {"app.css", "theme.js", "htmx.min.js", "home.js", "enter_sends.js"}
 
 
 def test_no_template_has_a_plain_static_link():

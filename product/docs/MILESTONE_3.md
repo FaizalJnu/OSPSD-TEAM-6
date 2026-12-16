@@ -83,7 +83,7 @@ Other optional work has separate evidence and verification limits:
 | Work | Evidence and remaining verification |
 | --- | --- |
 | Background agent | [Evaluation](EVALUATION.md#running-in-the-background-207), with measured limits and current findings. The December 6 staging job run is recorded there. |
-| Usage page | Merged #238; [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) addresses the reported gateway error. Comparing it with the usage query on staging is [future work F12](READINESS.md#future-work). |
+| Usage page | Merged #238; [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) fixed the gateway error. On December 16 at 7150d4a, the page opened signed in and showed 17 of 96 requests (18%) ending in an approved change and 13 people, 4 returning. Comparing these with the usage query on staging is still open ([F12](READINESS.md#future-work)). |
 | Automated deployment gates | Not claimed: there is no signed-in end-to-end gate, and no deliberately broken release was shown being blocked. |
 
 ## Submission state

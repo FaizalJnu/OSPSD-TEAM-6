@@ -21,6 +21,14 @@ and author.
   or reject a proposal yourself.
   [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) (@noobui-omen)
 
+### Documentation
+
+- The launch readiness record now has the live kill-switch drill on staging, with
+  its times: new requests and approvals were refused while it was on, and runs
+  worked again once it was off. It also records two rows declined before teardown,
+  with reasons: a strict token cap (F9) and a measured mitigation for planted issue
+  text (F11). Restrictions 2 and 3 stay. [#288] (@Vikram739)
+
 ## [0.4.0] - 2026-12-09
 
 Meeting Prep after launch week (HW3 Milestone 3): background agent jobs and the
@@ -602,3 +610,4 @@ list the known gaps that 0.1.0 fixed.
 [#246]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/246
 [#247]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/247
 [#269]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/269
+[#288]: https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/288

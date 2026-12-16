@@ -342,6 +342,15 @@ class AgentService:
             reply_text = self._checked_text(
                 user, result.final_text, pending, repeated, proposed_now=proposed_now
             )
+            if (
+                reply_text is None
+                and pending is not None
+                and proposed_now
+                and result.stop_reason != "cancelled"
+            ):
+                # The card is complete; only the closing reply is missing (#275).
+                reply_text = _proposal_ready(pending)
+                added.append(Message("assistant", reply_text))
             reply_text = _say_default_end(reply_text, pending, result.steps)
             if reply_text is not None and pending is not None and proposed_now:
                 note = await self._calendar_note(user, pending)
@@ -788,6 +797,17 @@ def _point_to_the_buttons(text: str) -> str:
             pointed = True
     parts.append(text[end:])
     return "".join(parts)
+
+
+def _proposal_ready(proposal: Proposal) -> str:
+    """The reply when a run stopped after it proposed and before it wrote one (#275).
+
+    A board with long titles can leave too few tokens for the closing reply. Without one,
+    the page shows an error above a good card, and no calendar warning.
+    """
+    arguments = proposal.actions[0].arguments if proposal.actions else {}
+    when = _meeting_time(arguments.get("start"), arguments.get("end"))
+    return f'The proposal is ready: "{arguments.get("title")}", {when}. {USE_THE_BUTTONS}'
 
 
 def _already_done(proposal: Proposal, outcomes: Sequence[ActionOutcome]) -> str:

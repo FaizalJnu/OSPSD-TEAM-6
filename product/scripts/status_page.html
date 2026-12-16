@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- Filled in by build_status_page.py. Every dollar sign starts a placeholder. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Prep status</title>
+<meta name="description" content="Meeting Prep's uptime target, its current value and its launch-week incidents.">
+<style>
+:root {
+  --page: #f7f6f1; --card: #ffffff; --line: #e6e5df; --ink: #292929; --head: #0e0f0c;
+  --muted: #62625d; --link: #4a5a00; --ok: #2f6317; --bad: #b42318; --unknown: #7a5200;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #151513; --card: #1f1f1c; --line: #32322e; --ink: #e6e6e0; --head: #fafaf5;
+    --muted: #a3a39b; --link: #d4e26b; --ok: #8fcf5e; --bad: #ff9b8f; --unknown: #e0a84a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 40px 20px 64px; }
+h1, h2 { font-family: Georgia, serif; font-weight: 400; color: var(--head); line-height: 1.2; }
+h1 { font-size: 34px; margin: 0 0 20px; }
+h2 { font-size: 24px; margin: 44px 0 12px; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.now { background: var(--card); border: 1px solid var(--line); border-left: 6px solid currentColor; border-radius: 10px; padding: 16px 20px; }
+.now strong { font-size: 20px; }
+.now p { margin: 4px 0 0; color: var(--ink); }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.unknown { color: var(--unknown); }
+.note { font-size: 14px; color: var(--muted); }
+.figure { margin: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.figure strong { font: 400 48px/1.1 Georgia, serif; color: var(--head); }
+.figure span { font-weight: 600; }
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-top: 1px solid var(--line); }
+thead th { font-size: 14px; color: var(--muted); border-top: 0; }
+tbody th { font-weight: 500; }
+.incidents tbody th { width: 27%; }
+.incidents td:last-child { width: 30%; }
+li { margin-bottom: 10px; }
+/* On a phone each incident reads top to bottom instead of across. */
+@media (max-width: 640px) {
+  .incidents thead { display: none; }
+  .incidents tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+  .incidents tbody th, .incidents td, .incidents td:last-child { display: block; width: auto; border: 0; padding: 3px 12px; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Meeting Prep status</h1>
+
+<div class="now $state">
+<strong>$word</strong>
+<p>Checked $updated. This page updates about every 30 minutes; the
+<a href="https://dsm-status.packapunch.xyz">dashboard</a> is live.</p>
+</div>
+
+<h2>Uptime</h2>
+$uptime
+
+<h2>Our target</h2>
+<p><strong>At least $target% of checks on production succeed, over the last 30 days.</strong></p>
+<p>Every 30 seconds, a server outside our production host asks
+<a href="https://dsm.packapunch.xyz">Meeting Prep</a> whether it is running. The check fails if
+the answer is an error or takes more than 10 seconds. Planned work counts as downtime too.</p>
+
+<h2>Launch week, December 2 to 9</h2>
+<p><strong>Did we meet the target? We can't say.</strong> Monitoring started on December 9, the
+last day of launch week, and we set the target on December 16. We do know that production
+opened two days late, on December 4. Our launch post sent testers to staging, our test
+site.</p>
+
+<h3>Incidents</h3>
+<p>Times are Eastern. Where we only know when a problem was reported or last seen, we say so.</p>
+<table class="incidents">
+<thead><tr><th scope="col">When</th><th scope="col">What happened</th><th scope="col">How it ended</th></tr></thead>
+<tbody>
+<tr>
+<th scope="row">December 1 to December 8, 2:02 am<br><span class="note">Staging</span></th>
+<td>Saved agendas could be read without signing in, through a separate storage service that
+used the same storage.</td>
+<td>We stopped that service. The
+<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/blob/main/product/docs/POSTMORTEM.md">postmortem</a>
+has the full record.</td>
+</tr>
+<tr>
+<th scope="row">December 2 to December 4, 5:49 pm<br><span class="note">Production</span></th>
+<td>Production was not open when launch week began.</td>
+<td>It opened with
+<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/47441048600">version 0.3.0</a>.</td>
+</tr>
+<tr>
+<th scope="row">December 2 to December 9, 7:49 pm<br><span class="note">Staging and production</span></th>
+<td>The Prepare by hand form created cards and events in our team's accounts instead of the
+user's, and worked without signing in.</td>
+<td>We removed the form
+(<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260">#260</a>).</td>
+</tr>
+<tr>
+<th scope="row">December 6, 6:36 to 7:07 pm<br><span class="note">Staging</span></th>
+<td>After a release, returning visitors saw the home page with its old styles.</td>
+<td>Each release now makes browsers load the new files
+(<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/220">#220</a>).</td>
+</tr>
+<tr>
+<th scope="row">December 8, 12:44 pm or earlier, to December 9, 2:29 am or earlier<br><span class="note">Staging</span></th>
+<td>The Prepare by hand form could not create calendar events. Our release check failed on it
+<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48121345303">four times</a>.
+The agent uses each person's own Calendar connection, which that check does not cover.</td>
+<td>The check <a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48202794714">passed
+again</a> on December 9. We did not record the cause.</td>
+</tr>
+<tr>
+<th scope="row">December 8, 5:27 pm, to December 9, 3:57 pm<br><span class="note">Staging</span></th>
+<td>The new Usage page showed an error instead of its numbers.</td>
+<td>We fixed its route
+(<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/258">#258</a>).</td>
+</tr>
+<tr>
+<th scope="row">Reported December 8, 10:40 pm<br><span class="note">Staging</span></th>
+<td>The agent kept answering that it was busy, with one person using it. All users share one
+small allowance from our model provider.</td>
+<td>Still open
+(<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255">#255</a>).</td>
+</tr>
+<tr>
+<th scope="row">December 9, 5:34 to 5:40 pm<br><span class="note">Production</span></th>
+<td>Planned test: we stopped production to see whether our alert works.</td>
+<td>The alert
+<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/blob/main/product/docs/RUNBOOK.md#alert-test-dec-9-2026-americanew_york">arrived
+after 2 minutes</a>, and we started production again.</td>
+</tr>
+</tbody>
+</table>
+
+<h2>What we would change</h2>
+<ul>
+<li><strong>Set the target before launch,</strong> and start checking with the first production
+release. Then we could answer the question above.</li>
+<li><strong>Check what people do, not only whether the app answers.</strong> Most of the problems
+above would have passed our check, because it does not sign in, use the database or ask the
+agent anything. We would add a database check
+(<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/289">#289</a>) and a second target:
+the share of agent requests that get an answer.</li>
+<li><strong>Release without going offline.</strong> Each release replaces the only running copy of
+the app. On December 9 that left production unavailable for
+<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48442719685">at least 20
+seconds</a>.</li>
+<li><strong>Check from more than one place.</strong> All checks come from one server. They miss a
+problem on the way to you, such as an internet provider that blocks our address.</li>
+</ul>
+
+<p class="note">Something not working?
+<a href="https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/new/choose">Report a problem</a>.</p>
+</main>
+</body>
+</html>

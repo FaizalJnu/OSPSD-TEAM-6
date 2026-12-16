@@ -46,6 +46,7 @@ found 44 problems. None was a secret or an injection flaw.
 | The same rule: the Google Calendar link | 2 | Accepted | `calendar_day_url` builds it from a parsed date, always under `https://calendar.google.com/`, and encodes the account. |
 | The same rule: the menu links and the connection status on the home page | 2 | Accepted | Their targets are constants in our code. |
 | A URL that is not a constant, which could be a `file://` path (`dynamic-urllib-use-detected`), in `product/scripts/smoke_check.py` | 1 | Accepted | The URL is the operator's command-line argument; the deploy workflow passes our own address. No user input reaches it. |
+| The same rule, in `product/scripts/build_status_page.py` (added December 16, after the first scan) | 1 | Accepted | The URL is our own monitor's address, or one the operator types. No user input reaches it. |
 
 * **Accepting a finding:** put a `nosemgrep: <rule>` comment on that line and add it to
   this table. The comment covers only its line, so a new link is still checked.

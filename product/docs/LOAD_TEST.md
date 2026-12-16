@@ -128,6 +128,12 @@ one agenda file in the staging bucket. They went to the staging test accounts, a
 script did not clean them up. It sends at most 5 review-meeting bodies across all runs
 (1 used), and every title starts with "Load test".
 
+On December 16, Debasmith reported that the card had been deleted. At 14:31 ET
+he [confirmed](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/291#issuecomment-7783217726)
+that the agenda and run JSON for this load test were gone from the staging
+bucket. Calendar deletion remains unconfirmed. The [December 2 browser
+test](STAGING_CHECK.md#cleanup) used a different run.
+
 ## Limits
 
 - One client on one laptop over the public internet, so latency includes that network

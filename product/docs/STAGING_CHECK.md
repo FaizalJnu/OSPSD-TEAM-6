@@ -1,4 +1,8 @@
-# Staging verification, December 2, 2026
+# Staging verification, December 2 and 16, 2026
+
+[December 16 results](#december-16-staging-checks) cover two accounts, replay and the busy message.
+
+## December 2 check
 
 Account owner: Darsh Shani, Team 6. Main provider checks took place at approximately
 19:32 to 19:42 America/New_York on December 2 (December 3 UTC). Authentication
@@ -81,7 +85,7 @@ working message during approval was kept.
 | Test board Jd3fWeuY | Closed and recoverable. [Closed board](staging-check-20261202/trello-board-closed.jpg) |
 | Agenda and run record | Retained. Removing exactly these test paths, under Darsh's user prefix, is [future work F8](READINESS.md#future-work). |
 | Application records | Retained. Apply the project's audit-retention procedure; no broad deletion is requested. |
-| Provider connections | Still connected after application sign-out. The saved Trello destination is archived and must be changed before another creation test. |
+| Provider connections | Still connected after application sign-out. The archived destination was replaced with an active test list before the December 16 writes. |
 
 Only the uniquely named test Calendar event was edited/deleted by this test. The
 report did not inventory other events before and after, so it is not a general
@@ -89,8 +93,9 @@ audit of all Calendar changes.
 
 ## Live checks outside this run
 
-Each is listed with an owner, a due date and an issue under [future work](READINESS.md#future-work)
-in the readiness record.
+These were outside the December 2 run. The [December 16 checks](#december-16-staging-checks)
+add a replay and partial security results. [Readiness](READINESS.md#future-work)
+tracks the remaining work.
 
 - Context reading (F4): the request supplied dummy agenda text and asked to avoid
   existing personal content. No model/tool trace was inspected, so this run does
@@ -108,3 +113,82 @@ in the readiness record.
 Further context-reading tests need controlled accounts and dummy provider content.
 Preserve the earlier restriction on existing personal Calendar items. Credentials,
 session tokens and OAuth codes must stay out of the evidence.
+
+## December 16 staging checks
+
+Two internal accounts used separate browser profiles, real Google Calendar and
+Trello connections, and different active lists on private test boards. The user
+handled sign-in and consent. Browser automation used dummy content and checked
+the results. The evidence for A includes screenshots and rendered text. B's
+results come from timed browser reports. Account details and captures stay
+private. All times below are December 16, 2026, New York time.
+
+Staging `/health` reported [2445cf3](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/49690971123)
+at 13:17 and 13:54, then [d9235e1](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/49880905624)
+at 14:18. Both deployments passed the smoke check. The health route identifies
+the m1 service. The later interface also displayed the new wait message from
+[#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307).
+
+### Approval and replay
+
+On the first build, changing A's draft removed the previous approval button.
+Rejecting the replacement at 13:38 left no matching Calendar event. The two
+approved tests used separate proposals.
+
+| Account | Approval | Result |
+| --- | --- | --- |
+| A | Approved once, then at 13:47:26 approved the **same proposal** from an untouched second tab. | By 13:47:49 the repeated approval returned the same run and links. The matching card and event counts went from zero before approval to one each after replay. A opened the saved agenda. |
+| B | Approved once between 13:50 and 13:55. | One matching card, one event and a readable agenda. No replay on B. |
+
+The prompts supplied dummy agenda items. This check did not establish that the
+agent read live issues and upcoming events to prepare the meeting. Both accounts
+were internal, so the independent return visit in [F4](READINESS.md#future-work)
+remains open.
+
+### Account boundaries
+
+| Time | What the browser showed |
+| --- | --- |
+| 13:31 to 13:55 | A could open the December 2 agenda and its new agenda. B could open its own agenda and was refused both of A's. A was refused B's agenda at 13:54:56 and opened its own a second later. No refusal showed the other agenda's title or body. |
+| 13:55 to 13:58 | After sign-out, both accounts had to sign in to read their own agendas. Home, Chat, Jobs, Connections, Agendas and Usage withheld private content in A's signed-out session. |
+| 14:01 to 14:02 | A showed both providers disconnected while B still showed both connected. Each account could read its own stored agenda after disconnecting both providers. Both later showed their own connections and selected lists after consent. |
+| 14:17:54 to 14:17:55 | After reconnecting, A was refused B's agenda and opened its own. |
+| 14:22 to 14:26 | B showed both connections, then Agendas and Chat asked for sign-in without a deliberate logout. A fresh browser check also opened signed out. The cause is unknown. This interrupted B's repeat check. |
+
+These are visible results. HTTP statuses, other users' conversation and
+approval IDs, connection actions, and direct object access were not verified.
+A sign-in prompt cannot establish isolation between two signed-in accounts.
+[The security table](READINESS.md#d5-security-evidence) separates these results
+from automated tests.
+
+### Busy message before and after PR 307
+
+With dummy context set, A sent the request from
+[#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255),
+“Prepare Friday's sprint review at 3 pm from our open issues.” A then supplied a title.
+
+- At 13:42:37 on `2445cf3`, the title change showed a 39-second wait. After
+  118 seconds the draft was still waiting. A manual resend updated the proposal.
+- On `d9235e1`, one send at 14:20:38 produced the proposal by 14:21:23. One
+  title update at 14:21:39 replaced it by 14:22:30. Each message appeared once,
+  with one current approval button and no busy warning or manual resend.
+- A rejected the result at 14:23. No matching event, active test card or new
+  saved agenda appeared.
+
+The second attempt verifies the visible outcome for this conversation. There
+was no request trace to confirm a 429 or internal retry. A separate
+[local test](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) with a simulated
+clock recorded a 429, a 53-second wait and success with one pending proposal.
+The change keeps the existing quota.
+
+### December 16 cleanup
+
+Both test cards were archived and the matching Calendar events were deleted.
+Exact-title searches found no remaining events. Trash was left intact. Both
+private boards and lists remain active. The new agendas and application records
+were retained. A still showed both connections at 14:23. B last showed both connected
+before the sign-in prompt. No final disconnect was recorded.
+
+A could still read the December 2 agenda for `f4429ea476c0` at 13:31:41.
+Removal of that agenda and run record remains unconfirmed. The
+[load-test cleanup](LOAD_TEST.md#provider-writes-not-cleaned-up) covers a different run.

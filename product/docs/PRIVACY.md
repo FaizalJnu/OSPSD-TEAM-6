@@ -49,7 +49,7 @@ The retained logs show no requests for user files from outside the team during t
 windows they cover. Earlier logs are unavailable, so they cannot establish that no
 earlier access occurred. The public storage service stays off until the project ends.
 Meeting Prep's files still share that service's storage, and moving them to separate
-private storage is [not planned](READINESS.md#future-work) (F1).
+private storage is [not planned](READINESS.md#follow-up-work-and-decisions) (F1).
 Avoid sensitive content in meeting titles, agendas and issue
 titles, and contact us below if you want stored data removed.
 

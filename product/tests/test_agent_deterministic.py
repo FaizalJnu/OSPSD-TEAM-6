@@ -14,7 +14,13 @@ import pytest
 
 from meeting_prep.agent.api_client import ApiError, OpenIssue, UpcomingEvent
 from meeting_prep.agent.app import create_app
-from meeting_prep.agent.model import ScriptStep
+from meeting_prep.agent.model import (
+    ModelError,
+    ModelRateLimited,
+    ModelResponse,
+    ScriptedCall,
+    ScriptStep,
+)
 from meeting_prep.agent.service import AgentService
 from meeting_prep.db import upgrade
 from tests.fake_api import FakeApi
@@ -433,6 +439,100 @@ def test_a_later_message_about_the_same_proposal_does_not_check_again(db_url, ap
     agent.say(conversation, "Prepare it.")
 
     assert agent.say(conversation, "What is on it?")["reply"] == "It has one agenda item."
+
+
+# --- A run that stops after it proposed, before it wrote a reply (#275) ---
+
+READY = (
+    'The proposal is ready: "Sprint 12 review", Fri 20 Nov 2026, 15:00 to 15:30 (UTC-05:00). '
+    "Use the Approve or Reject buttons on the review card; nothing changes until you approve."
+)
+
+
+def out_of_room(db_url: str, api: FakeApi, meeting: dict[str, Any] = MEETING) -> Agent:
+    """The proposal is made, and what is left of 6,000 tokens cannot fit the closing reply."""
+    script: list[ScriptStep] = [
+        call("list_open_issues", "{}", id="issues", prompt=1_600, completion=300),
+        call("propose_review_meeting", json.dumps(meeting), prompt=2_300, completion=500),
+        answer("never sent"),
+    ]
+    return Agent(db_url, script, api)
+
+
+def test_out_of_room_after_proposing_the_reply_still_warns_of_a_conflict(db_url, api):
+    """Found on staging: a board with long titles showed an error, and no warning."""
+    api.events["user-a"] = busy(("2026-11-20T20:00:00Z", "2026-11-20T21:00:00Z"))
+    agent = out_of_room(db_url, api)
+    conversation = agent.conversation()
+
+    reply = agent.say(conversation, "Prepare the Sprint 12 review.")
+
+    assert len(agent.model.calls) == 2 and reply["stop_reason"] == "token_limit"
+    assert reply["proposal"]["status"] == "pending"
+    assert reply["reply"] == (
+        f"{READY}\n\nThis overlaps an event already in your calendar: "
+        "Fri 20 Nov 2026, 15:00 to 16:00 (UTC-05:00). "
+        "You can still approve it, or tell me another time."
+    )
+    # Reopening the chat shows the same reply, and the next turn's history has it.
+    saved = agent.client().get(f"/v1/conversations/{conversation}").json()["messages"]
+    assert [m["role"] for m in saved] == ["user", "assistant"]
+    assert saved[-1]["content"] == reply["reply"]
+
+
+def test_out_of_room_after_proposing_the_one_hour_default_is_still_said(db_url, api):
+    no_end = {key: value for key, value in MEETING.items() if key != "end"}
+    agent = out_of_room(db_url, api, no_end)
+
+    reply = agent.say(agent.conversation(), "Prepare it.")["reply"]
+
+    assert "No end time was given, so the meeting is 1 hour, until 16:00." in reply
+
+
+@pytest.mark.parametrize(
+    "stopped", [ModelError("the model request failed"), ModelRateLimited("busy", retry_after=30)]
+)
+def test_a_model_failure_after_proposing_still_reports_the_proposal(db_url, api, stopped):
+    script: list[ScriptStep] = [
+        call("propose_review_meeting", json.dumps(MEETING), id="call-1"),
+        stopped,
+    ]
+    agent = Agent(db_url, script, api)
+
+    reply = agent.say(agent.conversation(), "Prepare it.")
+
+    assert reply["reply"] == READY and reply["proposal"]["status"] == "pending"
+
+
+def test_a_run_cancelled_after_proposing_gets_no_reply(db_url, api):
+    async def cancelled(_call: ScriptedCall) -> ModelResponse:
+        raise asyncio.CancelledError
+
+    script: list[ScriptStep] = [
+        call("propose_review_meeting", json.dumps(MEETING), id="call-1"),
+        cancelled,
+    ]
+    agent = Agent(db_url, script, api)
+
+    reply = agent.say(agent.conversation(), "Prepare it.")
+
+    assert reply["reply"] is None and reply["stop_reason"] == "cancelled"
+    assert reply["proposal"]["status"] == "pending"
+
+
+def test_a_later_run_that_stops_does_not_present_the_old_proposal_as_its_own(db_url, api):
+    script: list[ScriptStep] = [
+        call("propose_review_meeting", json.dumps(MEETING), id="call-1"),
+        answer(PROPOSED),
+        ModelError("the model request failed"),
+    ]
+    agent = Agent(db_url, script, api)
+    conversation = agent.conversation()
+    agent.say(conversation, "Prepare it.")
+
+    reply = agent.say(conversation, "Make it 45 minutes instead.")
+
+    assert reply["reply"] is None and reply["stop_reason"] == "model_error"
 
 
 def test_system_v3_defaults_the_end_time():

@@ -724,7 +724,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 - Each turn checks the cancel token, the remaining time and the remaining token budget, then calls the model with the remaining budget as max_tokens.
 - Defaults per run: 8 steps, 60 seconds, 6,000 tokens.
 - An unknown tool or invalid arguments does not stop the run. The model gets a structured error as the tool's result, and the step counts.
-- Stop reasons: completed, max_steps, timeout, token_limit, cancelled, rate_limited, model_error. A run that stops early still returns 200, with reply null and its stop reason.
+- Stop reasons: completed, max_steps, timeout, token_limit, cancelled, rate_limited, model_error. A run that stops early still returns 200, with reply null and its stop reason. If it had already made a proposal and was not cancelled, the service writes the reply itself: the proposal is ready, with any calendar warning (#275).
 - The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400. system_v3 adds the 1-hour default when no end time is given (#210). system_v4 tells the model to propose as soon as it knows the title, start and agenda, without asking first, and to point to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). system_v5 takes a meeting phrase in the request as its title (#256). system_v6, the default, says that a date has passed before asking for anything else, never names a tool, and leaves calendar conflicts to the service (#275). Each run records its version, and the evaluation runs the versions it names.
 
 ## 8.5 Tools

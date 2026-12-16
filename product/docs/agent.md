@@ -74,7 +74,7 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
 |---|---|---|
 | `POST /v1/conversations` `{"time_zone"}` (an IANA name, such as `America/New_York`) | 201 `{id, time_zone, created_at, messages: [], pending_proposal: null}` | 400 `invalid_request` for a name `zoneinfo` does not know, 401 |
 | `GET /v1/conversations/{id}` | 200 `{id, time_zone, created_at, messages: [{role, content}], pending_proposal}`. Messages are the user's and the agent's text; tool traffic is not shown. | 401, 404 |
-| `POST /v1/conversations/{id}/messages` `{"text"}` (1 to 4,000 characters) | 200 `{reply, stop_reason, run_id, proposal, retry_after}`. A run that stops on a limit, a rate limit or a model error is still 200, with `reply: null` and its `stop_reason`. | 400 `invalid_request`, 401, 404, 413 `payload_too_large`, 429 `rate_limited` or `busy` with `Retry-After` |
+| `POST /v1/conversations/{id}/messages` `{"text"}` (1 to 4,000 characters) | 200 `{reply, stop_reason, run_id, proposal, retry_after}`. A run that stops on a limit, a rate limit or a model error is still 200, with `reply: null` and its `stop_reason`. If it had already made a proposal, `reply` says that the proposal is ready. | 400 `invalid_request`, 401, 404, 413 `payload_too_large`, 429 `rate_limited` or `busy` with `Retry-After` |
 | `GET /v1/proposals/{id}` | 200 the proposal (`id, conversation_id, status, proposal_hash, actions, supersedes, created_at`) with its `outcomes` | 401, 404 |
 | `POST /v1/proposals/{id}/approve` `{"proposal_hash"}` | 200 the executed proposal with its outcomes | 400, 401, 404, 409 `stale_proposal`, `proposal_superseded`, `proposal_rejected`, 502 `execution_failed` |
 | `POST /v1/proposals/{id}/reject` | 200 the rejected proposal | 401, 404, 409 `proposal_not_pending` |
@@ -141,6 +141,10 @@ exactly like IDs that do not exist. Errors are `{"error": {"code", "message"}}`.
   If the calendar can't be read within 10 seconds, or the meeting is more than 60 days
   ahead (the most `GET /v1/calendar/upcoming` reads), the reply says it was not checked.
   Only the connected account's main calendar is read, without all-day events.
+* A run can make its proposal and then stop before it writes a reply, for example when long
+  tracker titles leave too few tokens for the last call. The service then writes the reply:
+  the proposal is ready, with its title and time, then the 1-hour note and the calendar
+  warning as usual (#275). A cancelled run gets no reply.
 * Every run writes one `agent_runs` row:
   * every step: the tool, its validated arguments (secret fields masked), its result
     or error, and its duration

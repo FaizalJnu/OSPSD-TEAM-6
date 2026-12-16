@@ -6,7 +6,9 @@ The December 9 release is [v0.4.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/rel
 released from `dev` to `main` through [#282](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/282).
 The [production deployment](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48442719685)
 passed at `9fd574053ceb4c0f5fce5e12ff0b5d7e77fbee53`.
-The December 16 staging checks below include later changes on `dev`.
+On December 16 the [OCI storage tests](READINESS.md#oci-storage-verification)
+passed on the same commit. All 26 generated test prefixes were empty after cleanup.
+The staging checks below also cover later changes on `dev`.
 
 ## Product and evidence
 
@@ -62,7 +64,7 @@ repository has no `launch-feedback` label, and we cannot add labels there.
 | [#257](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/257): agendas lost with their link | sulphemi | Fixed | [#268](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/268) | An API test got 404 before the fix and passes after, with two-account and signed-out tests. On staging (2e0b8f4, December 9) the Agendas page is served and asks to sign in. |
 | [#258](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/258): the Usage page showed an error | sulphemi | Fixed | [#266](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/266) | A routing test failed before the fix with the missing route `/v1/usage`. On staging (2e0b8f4, December 9), `/v1/usage` reaches the user API (401 JSON signed out) instead of the interface. |
 | [#255](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/255): "The agent is busy" | Dayana (Team 1) | Manual resends mitigated on staging. Quota checks remain open under [F10](READINESS.md#future-work). | [#242](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/242) made limits configurable. [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) added automatic retries for short waits. | On [December 16](STAGING_CHECK.md#busy-message-before-and-after-pr-307) a title update needed a resend before the fix. After deployment both messages worked on the first send. |
-| [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275): no meeting details on the card, calendar conflicts, the Calendar expiry date | Niriti (Team 5) | Planned: [future work F13](READINESS.md#future-work), due December 16 | — | Each change comes with a test, as F13 says. |
+| [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275): no meeting details on the card, calendar conflicts, the Calendar expiry date | Niriti (Team 5) | Partial on dev. Card details depend on [Team 4 #187](https://github.com/Tyler-Arciniaga/OSPSD-Team-4/issues/187). | [#310](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/310) and [follow-up #312](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/312) | A staging proposal lost the conflict warning when the agent stopped early. Recheck the warning and past-date handling after the follow-up deploys. |
 
 ## Extra-credit claims
 
@@ -88,7 +90,8 @@ Other optional work has separate evidence and verification limits:
 
 - The launch decision and its restrictions are in [READINESS.md](READINESS.md) (#278).
 - The shared-account form was removed in v0.4.0 (#259). Live production 404 checks
-  remain open under restriction 5. Storage isolation is still restriction 4 (F1).
+  remain open under restriction 5. The [bucket decision](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284#issuecomment-7784232156)
+  keeps public storage off under restriction 4 until teardown.
 - All five owners' reflections are in the [retrospective](RETROSPECTIVE.md) (#276).
 - The Brightspace submission takes the release URL, the full SHA and the postmortem
   claim with the #244 link, as in the release checklist in [READINESS.md](READINESS.md#release-checklist).

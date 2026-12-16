@@ -74,6 +74,17 @@ def test_a_run_that_stopped_early_says_why(client, fake_agent):
     assert str(escape(STOP_REASONS["token_limit"])) in page
 
 
+def test_a_proposal_whose_run_stopped_early_shows_the_reply_and_no_error(client, fake_agent):
+    fake_agent.next_reply = MessageReply(
+        "The proposal is ready.", "token_limit", "r-1", proposal("p-1"), None
+    )
+
+    page = client.post("/chat/messages", data=FIRST).text
+
+    assert "The proposal is ready." in page and 'hx-post="/proposals/p-1/approve"' in page
+    assert "stopped without an answer" not in page
+
+
 def test_busy_agent_says_how_long_to_wait(client, fake_agent):
     fake_agent.next_error = AgentError("busy", "busy", retry_after=42)
 

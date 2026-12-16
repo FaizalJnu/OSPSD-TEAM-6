@@ -19,7 +19,8 @@ jobs:
     services:
       # A disposable database for the migration tests marked postgres.
       postgres:
-        image: postgres:17
+        # Google's copy of Docker Hub's image: the runners' own Docker Hub login can fail.
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]

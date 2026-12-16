@@ -631,22 +631,22 @@ This is the limitation 12.3 and 12.8 predicted, here measured. A running job
 reserves 6,000 tokens of the shared budget, and a chat run needs 6,000 more, which
 does not fit in 7,000 per minute. The chat is refused for up to about 60 s.
 
-### Known limitations (from 12.8, not measured here)
+### Known limitations (from 12.8)
 
 - **One worker in one process.** A redeploy or crash pauses every job until the agent
   container is back. The leases make that safe, not fast.
 - **Throughput.** About one scenario-1 job per minute on Groq's free tier, shared with
   the chat: measured above as one every 62.4 to 63.4 s.
-- **A restarted job** may spend the tokens of its lost attempt again. Not exercised:
-  every job here ran in 1 attempt.
+- **A restarted job** may spend the tokens of its lost attempt again. Every job
+  here ran in 1 attempt.
 - **A job that needs an answer ends.** The user continues in the chat, not in the
   background. Seen above in 2 next-review jobs, 3 scenario-2 jobs and 3 ambiguous
   jobs.
 - **A job read grant** is valid for up to the 120-second lease of each attempt. The
   HMAC key is one shared secret for the api and agent containers.
 - **Google Calendar connections in testing mode** expire after 7 days. A job that
-  finds the connection expired fails with the reconnect message. Not exercised: the
-  calendar was a fake.
+  finds the connection expired fails with the reconnect message. The calendar here
+  was a fake.
 - **This run's own limits:**
   - fakes, not real providers;
   - 3 jobs per case, so 1 of 3 or 3 of 3 shows a behaviour exists, not how often;

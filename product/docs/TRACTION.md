@@ -61,7 +61,7 @@ The primary comparison uses the **team/TA-excluded staging cohort**.
 | Scenario-1 conversations ending in an approved, successful proposal | At least 60% | 1 of 2, 50% | Below target for the reported cohort. |
 | Median first-message-to-approval time | At most 3 minutes | 6 minutes 33 seconds, n=1 | Above the target time; only one approval was measured. |
 | Users preparing a second review in the same week | At least 3 | 0 | Below target. |
-| Scenario-2 questions answered with a complete reply and no tool error | At least 80% | Unmeasured. The published totals do not identify these questions. | [F7](READINESS.md#future-work) still needs the filtered staging result. |
+| Scenario-2 questions answered with a complete reply and no tool error | At least 80% | No launch-week figure: the published totals do not identify these questions | In our [evaluation](EVALUATION.md#running-in-the-background-207) with test data, all 3 runs named the right review and date. |
 
 The 20% request approval share uses five agent runs. The 50% completion rate uses
 two proposed conversations. The all-account completion rate is 7/9, or 77.8%, but
@@ -80,7 +80,8 @@ a completed turn, a nonblank final reply, no run or tool error and no proposal.
 This measures reply delivery. It cannot tell whether the reply was accurate.
 
 Report only the two counts and extraction time when the status is `ready`.
-Zero questions gives no percentage. The live counts are still unknown.
+Zero questions gives no percentage. This report gives no scenario 2 figure, because the
+runs were not labelled.
 
 ## Comparison with evaluation and tester feedback
 
@@ -113,9 +114,9 @@ repeat adoption among outside project leads. Production has no measured activity
 in the filtered launch-window extract; its counts are not added to staging.
 
 The post-week extraction and unbounded approval/outcome timestamps remain limits
-of the query. Scenario-2 usage and time-at-cutoff results are not available.
+of the query. The report has no scenario-2 or time-at-cutoff figure.
 Completion counts also do not establish the brief's safety guardrails: the storage
-exposure and remaining access checks are recorded in [POSTMORTEM.md](POSTMORTEM.md)
+exposure and the access checks are recorded in [POSTMORTEM.md](POSTMORTEM.md)
 and [READINESS.md](READINESS.md).
 
 The merged usage page (#238) counts days in UTC; this report counts days in New

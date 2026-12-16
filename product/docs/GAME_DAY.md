@@ -82,10 +82,10 @@ were set to that commit and the stack was updated with **Re-pull image** on.
 
 The responder was never blocked for 15 minutes.
 
-## Not done
+## Not part of this drill
 
 - Rollback step 4's `/health/providers` check. It needs the stack's `PRODUCT_API_KEY`.
-  It runs on staging as part of [future work F5](READINESS.md#future-work).
+  A staging drill with that check was declined ([F5](READINESS.md#follow-up-work-and-decisions)).
 - Rollback step 5 (`git revert`). It does not apply to the sandbox.
 
 ## Runbook gaps and what changed
@@ -96,16 +96,15 @@ The responder was never blocked for 15 minutes.
 | 2. `/health` is served by `m1`, so it stayed ok while `api` was down. The symptom table had no row for that. | [First checks](RUNBOOK.md#first-checks) says `/health` can be ok while `api`, `web` or `agent` is down, and that the Portainer container check is required every time. New symptom row: `/health` ok, but a container is restarting or unhealthy, which goes to [Container crashing](RUNBOOK.md#container-crashing). |
 | 3. Container crashing step 2 only said to add the variable. It did not cover a variable that is set in the stack but never reaches the container because the stack file key is wrong. | Step 2 of [Container crashing](RUNBOOK.md#container-crashing) now says what to do when the variable is already set: compare the keys in the stack Editor with `deploy/product-stack.yml`, fix a misspelled key, and update the stack without re-pull. |
 | 4. Rollback step 1 assumed GitHub Actions deploys the environment. The sandbox is set up by hand, so the previous release had to be found from the `dev` runs. | [Rollback](RUNBOOK.md#rollback) has a section on finding the previous release for an environment that GitHub Actions does not deploy. |
-| 5. Rollback step 4's `/health/providers` check needs the `PRODUCT_API_KEY` and was not run. | No runbook change. [First checks](RUNBOOK.md#first-checks) already says `/health/providers` needs the environment's `PRODUCT_API_KEY`. Listed under follow-ups. |
+| 5. Rollback step 4's `/health/providers` check needs the `PRODUCT_API_KEY`, so the drill left it out. | No runbook change. [First checks](RUNBOOK.md#first-checks) already says `/health/providers` needs the environment's `PRODUCT_API_KEY`. Listed under follow-ups. |
 | 6. Rollback step 5 (`git revert`) does not apply to the sandbox. | Step 5 of [Rollback](RUNBOOK.md#rollback) now says it applies only to staging and production. |
 
 ## Follow-ups
 
 - The rollback drill ended on `7ee87c5ee55b0962a9201ed73f2bf718399c79a0`.
   The sandbox was deleted after the December 9 restore drill, as recorded below.
-- The `/health/providers` check after the rollback was not run. It needs the
-  sandbox stack's `PRODUCT_API_KEY`. The sandbox is deleted, so the check runs on
-  staging as part of [future work F5](READINESS.md#future-work).
+- The drill left out the `/health/providers` check after the rollback. The sandbox is
+  deleted, and a staging drill with that check was declined ([F5](READINESS.md#follow-up-work-and-decisions)).
 
 ## Database restore drill (Dec 9, 2026)
 

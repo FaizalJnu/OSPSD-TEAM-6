@@ -1,0 +1,35 @@
+name: Semgrep
+
+# Static security scan of the whole repository: Python, templates, Dockerfiles,
+# workflows and secrets. Any finding fails the job. TESTING.md lists the findings we
+# accepted and why; each has a nosemgrep comment on its line.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Scan the pull request's own head commit, as the other CI jobs do.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Show the commit under test
+        run: git log -1 --format='%H %s'
+
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+
+      # The tool is pinned; the rules come from Semgrep's registry and can change.
+      - name: Scan
+        run: >-
+          uvx semgrep@1.189.0 scan --error --metrics=off
+          --config p/python --config p/security-audit --config p/owasp-top-ten
+          --config p/secrets --config p/github-actions --config p/dockerfile

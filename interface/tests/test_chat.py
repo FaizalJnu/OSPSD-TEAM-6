@@ -74,6 +74,17 @@ def test_a_run_that_stopped_early_says_why(client, fake_agent):
     assert str(escape(STOP_REASONS["token_limit"])) in page
 
 
+def test_a_proposal_whose_run_stopped_early_shows_the_reply_and_no_error(client, fake_agent):
+    fake_agent.next_reply = MessageReply(
+        "The proposal is ready.", "token_limit", "r-1", proposal("p-1"), None
+    )
+
+    page = client.post("/chat/messages", data=FIRST).text
+
+    assert "The proposal is ready." in page and 'hx-post="/proposals/p-1/approve"' in page
+    assert "stopped without an answer" not in page
+
+
 def test_busy_agent_says_how_long_to_wait(client, fake_agent):
     fake_agent.next_error = AgentError("busy", "busy", retry_after=42)
 
@@ -165,6 +176,22 @@ def test_chat_page_loads_the_script_that_clears_the_box(client):
 
     assert "/static/chat.js?v=" in page
     assert client.get("/static/chat.js").status_code == 200
+
+
+def test_a_new_conversation_can_be_started_at_any_time(client):
+    """#275: after the first message the button was missing until the page was reloaded."""
+    page = client.get("/chat").text
+
+    assert 'action="/chat/new"' in page and ">New conversation</button>" in page
+
+
+@pytest.mark.parametrize("path", ["/", "/chat"])
+def test_enter_sends_from_both_message_boxes(client, path):
+    page = client.get(path).text
+
+    assert "/static/enter_sends.js?v=" in page
+    assert page.count("data-enter-sends") == 1
+    assert client.get("/static/enter_sends.js").status_code == 200
 
 
 def test_the_open_proposal_is_labelled_current(client):

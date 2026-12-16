@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block scripts %}<script src="{{ static_url('chat.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('chat.js') }}" defer></script>
+  <script src="{{ static_url('enter_sends.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1>Ask the meeting prep agent</h1>
 <p>Ask in your own words, for example "Prepare Friday's sprint review from our open issues".
@@ -7,7 +8,7 @@ The agent reads your issues, calendar and documents, then proposes the exact cha
 Nothing is created until you approve.</p>
 
 {% if not request.state.user %}
-<p class="error" role="alert">Sign in to ask the agent. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p class="error" role="alert">Sign in to ask the agent. <a href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% else %}
 <section id="messages" class="messages" aria-live="polite">
 {% if conversation %}
@@ -32,16 +33,14 @@ Nothing is created until you approve.</p>
       {% endfor %}
     </select>
   </label>
-  <label>Message <textarea name="text" rows="3" maxlength="4000" required></textarea></label>
+  <label>Message <textarea name="text" rows="3" maxlength="4000" required data-enter-sends enterkeyhint="send"></textarea></label>
   <button type="submit">Send</button>
 </form>
 
-{% if conversation %}
 <form method="post" action="/chat/new"><button type="submit" class="ghost">New conversation</button></form>
-{% endif %}
 
 <p id="thinking" class="htmx-indicator" role="status">
-  Working: the agent is reading your issues, calendar and documents. This can take up to a minute.
+  Working on your request. If the agent is busy, we’ll wait up to a minute for a turn.
 </p>
 {% endif %}
 {% endblock %}

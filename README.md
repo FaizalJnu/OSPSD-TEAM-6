@@ -10,6 +10,7 @@ macOS and Linux. There is nothing to download or install.
 
 [Getting started guide](interface/GETTING_STARTED.md) ·
 [What's new](CHANGELOG.md) ·
+[Status](https://faizaljnu.github.io/OSPSD-TEAM-6/) ·
 [Releases](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases) ·
 [Report a problem](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/new/choose)
 
@@ -47,8 +48,10 @@ covers every step and what to do when something goes wrong.
 | `src/`, `tests/`, `docs/` | The storage service | [Storage service](#storage-service) below |
 | `deploy/` | How staging and production are deployed | [deploy/PRODUCT.md](deploy/PRODUCT.md), [deploy/README.md](deploy/README.md) |
 
-Meeting Prep's [design](product/docs/DESIGN.md) and
-[launch readiness record](product/docs/READINESS.md) are in `product/docs/`.
+Meeting Prep's [design](product/docs/DESIGN.md),
+[launch readiness record](product/docs/READINESS.md) and
+[controls](product/docs/CONTROLS.md) (who can access what, how changes ship, what is
+logged, and which vendors receive user data) are in `product/docs/`.
 
 ## Team Members
 
@@ -283,7 +286,8 @@ uv run mypy                                          # type check (strict on src
 
 CI runs the lint, format, type, and fast test checks on every pull request,
 every push to `main`, and every release tag, and repeats the type and fast test
-checks on Python 3.12, the oldest supported version. All of them must pass before a
+checks on Python 3.12, the oldest supported version. It also runs a
+[security scan](TESTING.md#security-scan-semgrep). All of them must pass before a
 merge or a release. CI has no provider credentials, so the `provider` tests
 never run there. Run them yourself before a release.
 

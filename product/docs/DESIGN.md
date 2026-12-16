@@ -14,7 +14,7 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 - Dayana (Team 1, integration and contract-facing parts): reviewed, comments answered in 6.2.
 - Team 6 teammates (the move into the repository and the Milestone 2 changes): Debasmith Mandal and Vikram Markali approved PR #139 (6.3).
 
-**Status:** Final for Milestone 3, release v0.4.0. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4). The live trace that was to replace section 1.3's example was dropped, since work on the Milestone 1 demo stopped on December 2 (1.3). Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
+**Status:** Final for Milestone 3, release v0.5.0. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4). The live trace that was to replace section 1.3's example was dropped, since work on the Milestone 1 demo stopped on December 2 (1.3). Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
 
 **Last updated:** 2026-12-09
 
@@ -290,8 +290,8 @@ Staging uses dsm-staging.packapunch.xyz. Course staff receive the API key privat
 
 | Gap | Owner | Effect on this design | Workaround in Milestone 1 | Reported |
 |---|---|---|---|---|
-| Calendar has no list or search, no client-chosen ID and no idempotency key | Calendar contract (Teams 2, 5, 7) | A lost create response cannot be found again | Calendar is the last risky write; an unknown outcome stops for an operator (2.3) | To file, owner Faizal |
-| Calendar has no health operation | Calendar contract | Readiness cannot check the calendar | Reported as unchecked; the smoke check makes a real create (2.4, 4.3) | To file, owner Faizal |
+| Calendar has no list or search, no client-chosen ID and no idempotency key | Calendar contract (Teams 2, 5, 7) | A lost create response cannot be found again | Calendar is the last risky write; an unknown outcome stops for an operator (2.3) | Accepted with the handling in this row, owner Faizal |
+| Calendar has no health operation | Calendar contract | Readiness cannot check the calendar | Reported as unchecked; the smoke check makes a real create (2.4, 4.3) | Accepted with the handling in this row, owner Faizal |
 | IssueProvider has no idempotent create. Team 4's package adds create_tagged_issue and find_tagged_issue outside the interface | Tracker contract (Team 4) | An implementation without the tagged pair can only be searched by title | The adapter uses the tagged pair when present; otherwise the title marker and list_issues (2.3) | To raise in the per-user credentials issue to Team 4, owner Faizal |
 | Team 4's Trello provider read one key, token and list from the environment, so it could not act for more than one user | Team 4 | Milestone 2 needs each user's own Trello account and list | None needed: Team 4 added key, token and list constructor arguments in their PR #92 (merged November 25) and tagged team-4-issue-tracker-trello-v1.1.0. Our PR #136 moved the pin to it | Fixed by Team 4 (PR #92) |
 | Team 5's package builds a client only from a token file | Team 5 | Milestone 2 needs each user's own Google token | Our PR #65 to Team 5 adds a credentials argument and list_upcoming. No tag included it, so we pin its merge commit cd9d509 | Fixed by Team 5: PR #65 merged November 29 (merge commit cd9d509), issue #64 closed |
@@ -543,7 +543,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 | Provider | Account | Settings |
 |---|---|---|
-| OCI Object Storage | **Deviation:** for launch week we reuse the storage service's bucket, ospsd-testing-bucket (us-ashburn-1, Free Tier), for both the Milestone 1 workflow and per-user documents. The plan was a separate bucket per environment | S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY |
+| OCI Object Storage | **Deviation:** for launch week we reuse the storage service's bucket, ospsd-testing-bucket (us-ashburn-1, Free Tier), for both the Milestone 1 workflow and per-user documents. The plan was a separate bucket per environment, closed as not planned on December 16 ([F1](READINESS.md#follow-up-work-and-decisions)) | S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY |
 | Trello (Milestone 1) | The team test board | TRELLO_API_KEY, TRELLO_TOKEN, TRELLO_LIST_ID |
 | Trello (users) | Our Trello app, for each user's own connection | TRELLO_APP_KEY, TRELLO_APP_SECRET |
 | Google Calendar (Milestone 1) | A test-user Google account, authorized once with python -m team5_calendar.authorize against the project's Desktop OAuth client | Token file on the host at /opt/meeting-prep/\<env\>/calendar-token.json (owner uid 10001, mode 0600), mounted into m1 at /run/meeting-prep; CALENDAR_TOKEN_FILE points to it |
@@ -559,7 +559,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 ## 4.5 Observability
 
-Uptime monitoring, Observed since December 9 ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281), [runbook](RUNBOOK.md#monitoring)): Prometheus and blackbox_exporter on a second host (amster) check production and staging GET /health and production GET /health/providers every 30 to 60 seconds. A Grafana dashboard at https://dsm-status.packapunch.xyz needs no login. A production failure alerts Debasmith on Discord with the runbook link and clears on its own; the alert test on December 9 fired at 5:36 pm and cleared at 5:41 pm ET. Because the monitor runs on another host, it also alerts when nyc is down. Application telemetry (per-step spans, metrics and one JSON log line per request) and log retention are future work F14, and a database alert is F6, in [READINESS.md](READINESS.md#future-work).
+Uptime monitoring, Observed since December 9 ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281), [runbook](RUNBOOK.md#monitoring)): Prometheus and blackbox_exporter on a second host (amster) check production and staging GET /health and production GET /health/providers every 30 to 60 seconds. A Grafana dashboard at https://dsm-status.packapunch.xyz needs no login. A production failure alerts Debasmith on Discord with the runbook link and clears on its own; the alert test on December 9 fired at 5:36 pm and cleared at 5:41 pm ET. Because the monitor runs on another host, it also alerts when nyc is down. A GitHub workflow reads the same checks and publishes a [status page](https://faizaljnu.github.io/OSPSD-TEAM-6/) on GitHub Pages, which stays up when both of our hosts are down. It shows the share of production /health checks that succeeded over 30 days against a 99% target, set on December 16. The target covers only whether the app answers, not sign-in, the database or the agent. Application telemetry (per-step spans, metrics and one JSON log line per request) and log retention were declined (F14), as was a database alert (F6), in [READINESS.md](READINESS.md#follow-up-work-and-decisions).
 
 ## 4.6 Risks and limits
 
@@ -704,7 +704,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 | agent/loop.py | The loop, its limits, stop reasons and cancellation | #114 |
 | agent/tools_meeting.py | The four tools (8.5) | #116 |
 | agent/proposals.py | Proposals, approvals and their hash | #116 |
-| agent/prompts/system_v1.md to system_v4.md | The versioned system prompts. The service uses system_v4 (8.4) | #116, #210, #215 |
+| agent/prompts/system_v1.md to system_v6.md | The versioned system prompts. The service uses system_v6 (8.4) | #116, #210, #215, #256, #275 |
 | agent/service.py, agent/app.py | Conversations, runs, execution and the endpoints. FastAPI is imported only in app.py. Since #124, app.py takes the acting user from the verified session (SessionAuth) | #116, #124 |
 | agent/api_client.py | ApiClient: what the agent needs from the user API (three reads and one execute call), with ApiError and the outcome types | #116 |
 | agent/http_api.py | HttpApiClient: the ApiClient over HTTP. It forwards the current user's session token as a Bearer token and never follows redirects | #124 |
@@ -724,8 +724,8 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 - Each turn checks the cancel token, the remaining time and the remaining token budget, then calls the model with the remaining budget as max_tokens.
 - Defaults per run: 8 steps, 60 seconds, 6,000 tokens.
 - An unknown tool or invalid arguments does not stop the run. The model gets a structured error as the tool's result, and the step counts.
-- Stop reasons: completed, max_steps, timeout, token_limit, cancelled, rate_limited, model_error. A run that stops early still returns 200, with reply null and its stop reason.
-- The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400. system_v3 adds the 1-hour default when no end time is given (#210). system_v4, the default, tells the model to propose as soon as it knows the title, start and agenda, without asking first, and to point to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). Each run records its version, and the evaluation runs the versions it names.
+- Stop reasons: completed, max_steps, timeout, token_limit, cancelled, rate_limited, model_error. A run that stops early still returns 200, with reply null and its stop reason. If it had already made a proposal and was not cancelled, the service writes the reply itself: the proposal is ready, with any calendar warning (#275).
+- The system prompt is versioned. system_v2 gives the model the current date, weekday and time in the conversation's time zone. Creating a conversation requires an IANA time_zone; an unknown name is 400. system_v3 adds the 1-hour default when no end time is given (#210). system_v4 tells the model to propose as soon as it knows the title, start and agenda, without asking first, and to point to the review card's Approve and Reject buttons instead of asking for confirmation in chat (#215). system_v5 takes a meeting phrase in the request as its title (#256). system_v6, the default, says that a date has passed before asking for anything else, never names a tool, and leaves calendar conflicts to the service (#275). Each run records its version, and the evaluation runs the versions it names.
 
 ## 8.5 Tools
 
@@ -734,7 +734,7 @@ This keeps the rule in 1.7: a later agent can propose a run but cannot skip its 
 | list_open_issues | Read, through the API | None |
 | list_upcoming_events | Read, through the API | None. It needs the API to provide upcoming events, and the calendar contract has only create and get |
 | read_document | Read, through the API | None |
-| propose_review_meeting(title, start, end, agenda) | Proposal, all three verticals | Creates a proposal for POST /v1/review-meetings. Executes nothing |
+| propose_review_meeting(title, start, end, agenda) | Proposal, all three verticals | Creates a proposal for POST /v1/review-meetings. Executes nothing. The service then checks the calendar and adds the times of any overlapping events to the reply, as a warning only (#275) |
 
 Each tool's preconditions, effects and failures are in product/docs/agent.md.
 
@@ -896,7 +896,7 @@ Before execution, the API reloads the stored proposal and approval and checks th
 | Expired or revoked provider grant | Refresh persists replacement tokens; invalid grants require reconnecting | Tests cover rotation, rejected refresh, disconnect retries, and reconnect. |
 | Instructions planted in retrieved content | The agent treats tool output as untrusted and the API requires stored approval | The planted instruction causes zero writes; a legitimate approved request executes. |
 
-Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging checks are future work F2 to F4 in [READINESS.md](READINESS.md#future-work).
+Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. The staging checks with two accounts are in [STAGING_CHECK.md](STAGING_CHECK.md#december-16-staging-checks), and outside testers' reports in [READINESS.md](READINESS.md#d3-usability-and-discovery).
 
 # 12. Running the agent in the background (Built, extra credit, issue #207)
 

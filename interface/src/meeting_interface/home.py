@@ -15,10 +15,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from meeting_interface.agent_client import AgentClient, AgentError
 from meeting_interface.agent_models import Job
-from meeting_interface.chat import conversation_for, remember_conversation
+from meeting_interface.chat import conversation_for, remember_conversation, send_chat_message
 from meeting_interface.connections import LABELS
 from meeting_interface.connections_client import Connection, ConnectionsClient, ConnectionsError
 from meeting_interface.jobs import (
@@ -188,7 +189,7 @@ def add_home_routes(
         return page(request, "partials/today.html", **today(token, watching=ids, refreshed=True))
 
     @app.post("/ask", response_model=None)
-    def ask(
+    async def ask(
         request: Request,
         text: Annotated[str, Form()] = "",
         time_zone: Annotated[str, Form()] = DEFAULT_TIME_ZONE,
@@ -208,7 +209,9 @@ def add_home_routes(
         agent_as_user = agent.as_user(token)
         if background:
             try:
-                job = submit_job(agent_as_user, text, time_zone, idempotency_key)
+                job = await run_in_threadpool(
+                    submit_job, agent_as_user, text, time_zone, idempotency_key
+                )
             except AgentError as error:
                 return page(
                     request,
@@ -224,12 +227,14 @@ def add_home_routes(
                 "partials/ask_result.html",
                 job=job,
                 **context,
-                **today(token, new_id=job.id, refreshed=True),
+                **await run_in_threadpool(today, token, new_id=job.id, refreshed=True),
             )
         conversation_id = ""
         try:
-            conversation_id = conversation_for(agent_as_user, "", time_zone)
-            agent_as_user.send_message(conversation_id, text)
+            conversation_id = await run_in_threadpool(
+                conversation_for, agent_as_user, "", time_zone
+            )
+            await send_chat_message(request, agent_as_user, conversation_id, text)
         except AgentError as error:
             failed = page(
                 request,

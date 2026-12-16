@@ -141,7 +141,7 @@ audience stays at launch week's users: our team, the other teams in the course a
 the course staff. Every write still needs the user's approval, and on Groq's free
 tier the agent takes about one run a minute and 30 full runs a day. The audience
 widens only when product storage has its own bucket, apart from the public storage
-service ([postmortem](POSTMORTEM.md)), and production runs v0.4.0 without the form.
+service ([postmortem](POSTMORTEM.md)), and production has run without the form since v0.4.0.
 Each restriction's owner, and what lifts it, are in [READINESS.md](READINESS.md).
 
 ## Success metrics
@@ -180,7 +180,7 @@ Ranked by the damage if the assumption is wrong.
 |---|---|---|---|
 | 1 | Leads want to approve a proposal rather than have the agent act directly | The approval step is friction, and users drop off at the proposal card | Product assumption test below |
 | 2 | Each user can connect their own Trello and Google Calendar through our partner teams' packages | We cannot serve anyone beyond our own test account | Team 4's Trello package takes a key and token as arguments since its v1.1.0 tag. Team 5's calendar package needs a credentials argument: our pull request adds it; until it is released we install from our pull request's commit |
-| 3 | Our users use Trello and Google Calendar | The product does not fit their tools | Not confirmed so far: none of the three teams we spoke to tracks work in Trello. Team 4 (Conversation 4) uses GitHub and WhatsApp and sends Google Calendar invites; Team 1 (Conversation 1) uses GitHub and WhatsApp and agrees meetings in the group chat, without calendar invites; Team 2 (Conversation 2) uses GitHub and Discord and schedules with Google Calendar; Dayana (Conversation 3, Team 1) said her team had no dedicated workspace for tasks or meeting invites |
+| 3 | Our users use Trello and Google Calendar | The product does not fit their tools | Not confirmed: none of the three teams we spoke to tracks work in Trello. Team 4 (Conversation 4) uses GitHub and WhatsApp and sends Google Calendar invites; Team 1 (Conversation 1) uses GitHub and WhatsApp and agrees meetings in the group chat, without calendar invites; Team 2 (Conversation 2) uses GitHub and Discord and schedules with Google Calendar; Dayana (Conversation 3, Team 1) said her team had no dedicated workspace for tasks or meeting invites |
 | 4 | A retried run never creates a duplicate card or event | Users find two cards or events after a failure | Passes on fakes for every failure point; the live resume test runs once the test accounts are configured |
 | 5 | Groq's free tier is enough for launch week | Users wait or are refused | Technical assumption test below: partly holds |
 | 6 | The model reads dates and times correctly | Meetings land on the wrong day | Measured: correct dates went from 1 of 4 proposals to 5 of 5 after we gave the model today's date and the user's time zone |

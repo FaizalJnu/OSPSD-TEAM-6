@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% block scripts %}<script src="{{ static_url('home.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ static_url('home.js') }}" defer></script>
+  <script src="{{ static_url('enter_sends.js') }}" defer></script>{% endblock %}
 {% block content %}
 <h1 class="greeting">{{ greeting }}</h1>
 <p class="lead">What should we prepare today? Nothing is created until you approve.</p>
 
 {% if not request.state.user %}
-<p><a class="btn" href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p><a class="btn" href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% else %}
 <ul class="conns" aria-label="Connections">
   {% for chip in chips %}
-  <li>{% if chip.href %}<a class="pill conn-{{ chip.state }}" href="{{ chip.href }}">{% else %}<span class="pill conn-{{ chip.state }}">{% endif %}<span class="dot" aria-hidden="true"></span>{{ chip.label }}{% if chip.note %} <span class="pill-note">{{ chip.note }}</span>{% endif %}{% if chip.href %}</a>{% else %}</span>{% endif %}</li>
+  <li>{% if chip.href %}<a class="pill conn-{{ chip.state }}" href="{{ chip.href }}">{% else %}<span class="pill conn-{{ chip.state }}">{% endif %}<span class="dot" aria-hidden="true"></span>{{ chip.label }}{% if chip.note %} <span class="pill-note">{{ chip.note }}</span>{% endif %}{% if chip.href %}</a>{% else %}</span>{% endif %}</li>{# nosemgrep: var-in-href #}
   {% endfor %}
 </ul>
 
@@ -20,6 +21,7 @@
   <input type="hidden" id="idempotency-key" name="idempotency_key" value="{{ idempotency_key }}">
   <label for="ask-text" class="visually-hidden">Your request</label>
   <textarea id="ask-text" name="text" rows="3" maxlength="4000" required
+            data-enter-sends enterkeyhint="send"
             placeholder="Prepare Friday's sprint review from our open issues"></textarea>
   <div class="row">
     <div class="opts">
@@ -45,7 +47,7 @@
 </div>
 
 <p id="working" class="htmx-indicator" role="status">
-  Working: the agent is reading your issues, calendar and documents. This can take up to a minute.
+  Working on your request. If the agent is busy, we’ll wait up to a minute for a turn.
 </p>
 <div id="ask-result" aria-live="polite"></div>
 

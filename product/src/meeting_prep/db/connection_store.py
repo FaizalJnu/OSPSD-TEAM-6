@@ -42,7 +42,11 @@ class Tokens:
 
 @dataclass(frozen=True)
 class ConnectionSummary:
-    """What the user may see about a connection. Holds no token."""
+    """What the user may see about a connection. Holds no token.
+
+    ``expires_at`` is when the user has to connect again. It is None when a refresh token
+    renews the access, whose own expiry is about an hour away and no concern of the user's.
+    """
 
     provider: Provider
     account: str
@@ -293,7 +297,7 @@ class ConnectionStore:
             summary.status,
             summary.settings,
             summary.connected_at,
-            summary.expires_at,
+            None if row.expires_at is None else _utc(row.expires_at),
             access_token=self._open(row.user_id, row.provider, "access_token", row.access_token),
             refresh_token=(
                 None
@@ -311,7 +315,7 @@ def _summary(row: ProviderConnectionRow) -> ConnectionSummary:
         status=cast(Status, row.status),
         settings={str(key): str(value) for key, value in row.settings.items()},
         connected_at=_utc(row.connected_at),
-        expires_at=None if row.expires_at is None else _utc(row.expires_at),
+        expires_at=(None if row.expires_at is None or row.refresh_token else _utc(row.expires_at)),
     )
 
 

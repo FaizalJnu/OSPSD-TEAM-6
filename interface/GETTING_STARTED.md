@@ -42,8 +42,9 @@ New to Trello? Make the board and list first, then come back to step 3:
 To send cards somewhere else later, select **Choose a list** again.
 
 If Google says **Google hasn't verified this app** when you connect Calendar, select
-**Advanced**, then the **Go to** link, as when you signed in. Trello access lasts
-30 days. When a connection expires, its card says **Needs attention**: select **Reconnect**.
+**Advanced**, then the **Go to** link, as when you signed in. Calendar access renews
+itself. Trello access lasts 30 days, and its card shows the date. When a connection
+expires, its card says **Needs attention**: select **Reconnect**.
 
 ## 3. Ask the agent
 
@@ -61,11 +62,14 @@ You can also use the chat directly:
 
 1. Select **Ask the agent**.
 2. Check the **Time zone** box. Times you mention are read in that zone.
-3. Type what you need and select **Send**. For example:
+3. Type what you need and press Enter, or select **Send**. Shift+Enter adds a line. For
+   example:
    * "Prepare Friday's sprint review at 3 pm from our open issues."
    * "Set up the review meeting for next Tuesday, 30 minutes, with the release on the agenda."
 
-While it works, the page says **Working**. This can take up to a minute.
+While the page says **Working**, leave it open. If the shared agent is busy,
+the page waits up to a minute for your turn and retries automatically. The agent
+can then take up to a minute to answer.
 
 If the agent needs something, such as which day you mean, it asks. Answer in the same box.
 
@@ -81,6 +85,10 @@ When the agent is ready, it shows a **Current proposal** card with:
 * the day and time, with its time offset,
 * the agenda items,
 * the operation it will run.
+
+If the meeting overlaps events in your calendar, the reply above the card gives their
+times. It checks the main calendar of the Google account you connected, up to 60 days
+ahead, and not all-day events. An overlap is only a warning: you can still approve.
 
 Read it. Then:
 
@@ -130,7 +138,7 @@ The page always says what happened and what to do next. The common cases:
 | This proposal changed since you saw it | Review the newest card in the chat and approve that one. |
 | A newer proposal replaced this one | Approve the newer card instead. |
 | The approved changes could not be made | Select **Approve again**. Nothing that already exists is created twice. If it says part of it may have happened, check your tracker and calendar first. |
-| The agent is busy, or you sent several messages quickly | Wait the time it shows, then send again. |
+| The agent is still busy, or you sent several messages quickly | Your draft stays in the box. Wait the time shown, then send again. |
 | The agent stopped without an answer | Send the request again, or ask for less at once. |
 | Your session has ended | Sign in with Google and send it again. |
 | New requests are paused by the team | The team paused changes for now. Your conversations and proposals are still there; try again later. |

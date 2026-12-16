@@ -142,7 +142,14 @@ def meeting_tools(
 
     async def propose_review_meeting(args: ProposeReviewMeeting) -> dict[str, object]:
         start, current = _instant(args.start), now()
-        if not current <= start <= current + timedelta(days=365):
+        if start < current:
+            raise ToolError(
+                "invalid_time",
+                f"{local_time(args.start)} has already passed. It is now "
+                f"{local_time(current.isoformat(), time_zone)}. "
+                "Ask the user for a new date or time.",
+            )
+        if start > current + timedelta(days=365):
             raise ToolError("invalid_time", "start must be within the next 365 days")
         # In the start's own offset, as the user gave it.
         local_start = datetime.fromisoformat(args.start.replace("Z", "+00:00"))

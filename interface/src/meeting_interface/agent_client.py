@@ -20,12 +20,14 @@ class AgentError(Exception):
         code: str,
         message: str,
         *,
+        status_code: int | None = None,
         retry_after: int | None = None,
         may_have_applied: bool = False,
     ) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
+        self.status_code = status_code
         self.retry_after = retry_after
         self.may_have_applied = may_have_applied
 
@@ -144,6 +146,7 @@ def _error_from(payload: dict[str, Any], response: httpx.Response) -> AgentError
     return AgentError(
         str(error["code"]),
         str(error.get("message", "")),
+        status_code=response.status_code,
         retry_after=int(retry) if retry is not None and retry.isdigit() else None,
         may_have_applied=error.get("may_have_applied") is True,
     )

@@ -128,6 +128,13 @@ one agenda file in the staging bucket. They went to the staging test accounts, a
 script did not clean them up. It sends at most 5 review-meeting bodies across all runs
 (1 used), and every title starts with "Load test".
 
+On December 16, Debasmith reported that the card had been deleted. At 14:31 ET
+he [confirmed](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/291#issuecomment-7783217726)
+that the agenda and run JSON for this load test were gone from the staging
+bucket. At 15:06 ET Faizal confirmed in the team chat that the Calendar event
+was deleted. The [December 2 browser
+test](STAGING_CHECK.md#cleanup) used a different run.
+
 ## Limits
 
 - One client on one laptop over the public internet, so latency includes that network
@@ -137,8 +144,8 @@ script did not clean them up. It sends at most 5 review-meeting bodies across al
 - The signed-in routes used one session and one user with no provider connections.
   Routes that call Calendar or Trello for a user return 503 until the connection
   screens are merged, so they were not loaded.
-- Review-meetings was loaded only in the burst, with one body. Its provider path was
-  not tested under sustained load, to keep real writes to a minimum.
+- Review-meetings was loaded only in the burst, with one body. That kept
+  real writes to a minimum.
 - The pause window was marked by hand, and the marks lagged by about 9 to 10 s (see
   above). Only one container (`api`) was paused, once. The database and providers
   were not made to fail.

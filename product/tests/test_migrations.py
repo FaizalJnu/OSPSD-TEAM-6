@@ -6,10 +6,6 @@ container. Each Postgres case works in a schema of its own and drops it
 afterwards, so any database you can create schemas in will do.
 """
 
-import os
-import uuid
-from collections.abc import Iterator
-
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
@@ -31,25 +27,6 @@ from meeting_prep.db.__main__ import main as db_cli
 @pytest.fixture
 def sqlite_url(tmp_path) -> str:
     return f"sqlite:///{tmp_path / 'meetings.sqlite3'}"
-
-
-@pytest.fixture
-def postgres_url() -> Iterator[str]:
-    base = os.environ.get("TEST_DATABASE_URL", "")
-    if not base:
-        pytest.fail("set TEST_DATABASE_URL to a Postgres database to run the postgres tests")
-    schema = f"test_{uuid.uuid4().hex[:12]}"
-    admin = create_engine_for(base)
-    with admin.begin() as connection:
-        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-    # Every connection made from this URL works in the new schema.
-    url = database_url(base).update_query_dict({"options": f"-csearch_path={schema}"})
-    try:
-        yield url.render_as_string(hide_password=False)
-    finally:
-        with admin.begin() as connection:
-            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-        admin.dispose()
 
 
 @pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)])

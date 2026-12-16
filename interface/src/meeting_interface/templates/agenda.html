@@ -2,7 +2,7 @@
 {% block content %}
 <h1>Meeting agenda</h1>
 {% if signed_out %}
-<p class="error" role="alert">Sign in to read the agenda. <a href="{{ sign_in_url }}">Sign in with Google</a></p>
+<p class="error" role="alert">Sign in to read the agenda. <a href="{{ sign_in_url }}">Sign in with Google</a></p>{# nosemgrep: var-in-href #}
 {% elif problem %}
 <div class="error" role="alert">
   <h2>The agenda could not be read.</h2>
@@ -15,8 +15,8 @@
   <dl class="ids">
     <dt>When</dt><dd>{{ local_meeting_time(agenda.start, agenda.end, offset) }}</dd>
     {% set day_url = calendar_day_url(agenda.start, offset, calendar_account) %}
-    <dt>Calendar event</dt><dd>{% if day_url %}<a href="{{ day_url }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% if calendar_account %}<span class="detail">Opens as {{ calendar_account }}, the Google account you connected.</span>{% endif %}{% else %}{{ agenda.event_id }}{% endif %}</dd>
-    <dt>Trello card</dt><dd>{% if card_url(agenda.issue_id) %}<a href="{{ card_url(agenda.issue_id) }}" target="_blank" rel="noopener">Open the card</a>{% else %}{{ agenda.issue_id }}{% endif %}</dd>
+    <dt>Calendar event</dt><dd>{% if day_url %}<a href="{{ day_url }}" target="_blank" rel="noopener">Open that day in Google Calendar</a>{% if calendar_account %}<span class="detail">Opens as {{ calendar_account }}, the Google account you connected.</span>{% endif %}{% else %}{{ agenda.event_id }}{% endif %}</dd>{# nosemgrep: var-in-href #}
+    <dt>Trello card</dt><dd>{% if card_url(agenda.issue_id) %}<a href="{{ card_url(agenda.issue_id) }}" target="_blank" rel="noopener">Open the card</a>{% else %}{{ agenda.issue_id }}{% endif %}</dd>{# nosemgrep: var-in-href #}
     <dt>Run</dt><dd>{{ agenda.run_id }}<span class="detail">{{ run_reference }}</span></dd>
   </dl>
   <h3>Agenda</h3>

@@ -30,7 +30,7 @@ from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from meeting_prep.agent.api_client import ActionOutcome, ApiClient, ApiError
+from meeting_prep.agent.api_client import ActionOutcome, ApiClient, ApiError, UpcomingEvent
 from meeting_prep.agent.budget import (
     DAY,
     BudgetLimits,
@@ -59,10 +59,17 @@ from meeting_prep.db.agent_store import AgentStore, ConversationRecord, new_id
 from meeting_prep.db.job_store import JobStore
 
 DEFAULT_LIMITS = Limits(max_steps=8, max_seconds=60, max_total_tokens=6_000)
-PROMPT_VERSION = "system_v5"
+PROMPT_VERSION = "system_v6"
 # The prompts the service can run. system_v1 predates the date line, so it runs
 # without it; that pairing is what the measured date change compares (EVALUATION.md).
-PROMPT_VERSIONS = ("system_v1", "system_v2", "system_v3", "system_v4", "system_v5")
+PROMPT_VERSIONS = (
+    "system_v1",
+    "system_v2",
+    "system_v3",
+    "system_v4",
+    "system_v5",
+    "system_v6",
+)
 _WITHOUT_DATE_LINE = frozenset({"system_v1"})
 # system_v1 and system_v2 run without the proposal state (#212), so their measured
 # evaluation results stay reproducible.
@@ -103,7 +110,16 @@ _LATER = re.compile(
     r"\b(?:once|after|when|before|if|I'll|I will|will (?:prepare|propose|create|make|draft))\b",
     re.IGNORECASE,
 )
-_ONE_HOUR = re.compile(r"\b(?:1|one)[ -]hour\b", re.IGNORECASE)
+# Models write non-breaking hyphens and spaces, as in "1\u2011hour" (weekdays.py).
+_JOIN = "[ \u00a0\u202f\u2010\u2011-]"
+_ONE_HOUR = re.compile(rf"\b(?:(?:1|one){_JOIN}hour|60{_JOIN}?min(?:ute)?s?)\b", re.IGNORECASE)
+_END_TIME = re.compile(rf"\bend{_JOIN}time\b", re.IGNORECASE)
+# The calendar check on a new proposal (#275). GET /v1/calendar/upcoming reads at most 60
+# days ahead. The check is only a warning, so a slow calendar may not hold up the reply.
+CALENDAR_DAYS_MAX = 60
+CALENDAR_CHECK_SECONDS = 10.0
+CONFLICTS_LISTED = 3
+NOT_CHECKED = "I could not check your calendar for conflicts."
 _TRELLO_CARD = re.compile(r"[0-9a-f]{24}")
 # Sent to the model, once, when its reply asks for approval and nothing is pending (#212).
 CORRECTION = (
@@ -326,7 +342,19 @@ class AgentService:
             reply_text = self._checked_text(
                 user, result.final_text, pending, repeated, proposed_now=proposed_now
             )
+            if (
+                reply_text is None
+                and pending is not None
+                and proposed_now
+                and result.stop_reason != "cancelled"
+            ):
+                # The card is complete; only the closing reply is missing (#275).
+                reply_text = _proposal_ready(pending)
+                added.append(Message("assistant", reply_text))
             reply_text = _say_default_end(reply_text, pending, result.steps)
+            if reply_text is not None and pending is not None and proposed_now:
+                note = await self._calendar_note(user, pending)
+                reply_text = reply_text if note is None else f"{reply_text}\n\n{note}"
             if reply_text is not None:
                 # The model writes weekdays itself and gets them wrong (#228).
                 reply_text = correct_weekdays(reply_text)
@@ -354,6 +382,38 @@ class AgentService:
                 ),
             )
             return Reply(reply_text, result.stop_reason, run_id, pending, result.retry_after)
+
+    async def _calendar_note(self, user: str, proposal: Proposal) -> str | None:
+        """When the user is already busy during the proposed meeting, or None (#275).
+
+        Found here, not by the model, so it is never forgotten or made up. It gives times
+        and no titles: anyone can send an invitation, and its title would enter the
+        conversation as the agent's own words. It never stops a proposal.
+        """
+        arguments = proposal.actions[0].arguments
+        start = datetime.fromisoformat(str(arguments["start"]))
+        end = datetime.fromisoformat(str(arguments["end"]))
+        days = max(1, ceil((end - self.now()) / DAY))
+        if days > CALENDAR_DAYS_MAX:
+            return (
+                f"I can only check your calendar {CALENDAR_DAYS_MAX} days ahead, so check "
+                "that day for conflicts yourself."
+            )
+        try:
+            async with asyncio.timeout(CALENDAR_CHECK_SECONDS):
+                events = await self.api.list_upcoming_events(user, days)
+        except ApiError, TimeoutError:
+            return NOT_CHECKED
+        busy = _overlapping(events, start, end)
+        if not busy:
+            return None
+        what = "an event" if len(busy) == 1 else f"{len(busy)} events"
+        more = len(busy) - CONFLICTS_LISTED
+        listed = "; ".join(busy[:CONFLICTS_LISTED]) + (f"; and {more} more" if more > 0 else "")
+        return (
+            f"This overlaps {what} already in your calendar: {listed}. "
+            "You can still approve it, or tell me another time."
+        )
 
     def _proposal_state(self, user: str, conversation_id: str) -> Message:
         """What the model is told each turn: the conversation's real proposals (#212)."""
@@ -739,6 +799,17 @@ def _point_to_the_buttons(text: str) -> str:
     return "".join(parts)
 
 
+def _proposal_ready(proposal: Proposal) -> str:
+    """The reply when a run stopped after it proposed and before it wrote one (#275).
+
+    A board with long titles can leave too few tokens for the closing reply. Without one,
+    the page shows an error above a good card, and no calendar warning.
+    """
+    arguments = proposal.actions[0].arguments if proposal.actions else {}
+    when = _meeting_time(arguments.get("start"), arguments.get("end"))
+    return f'The proposal is ready: "{arguments.get("title")}", {when}. {USE_THE_BUTTONS}'
+
+
 def _already_done(proposal: Proposal, outcomes: Sequence[ActionOutcome]) -> str:
     """The reply for a repeat of an executed meeting, in plain words (#210).
 
@@ -768,7 +839,10 @@ def _already_done(proposal: Proposal, outcomes: Sequence[ActionOutcome]) -> str:
 def _say_default_end(
     text: str | None, pending: Proposal | None, steps: Sequence[StepRecord]
 ) -> str | None:
-    """If this run's pending proposal got the 1-hour default, make sure the reply says so."""
+    """If this run's pending proposal got the 1-hour default, make sure the reply says so.
+
+    A reply that already offers another end time is not given the offer twice (#275).
+    """
     if text is None or pending is None or _ONE_HOUR.search(text):
         return text
     defaulted = any(
@@ -785,10 +859,24 @@ def _say_default_end(
         until = f", until {datetime.fromisoformat(str(end)):%H:%M}"
     except ValueError:
         until = ""
-    return (
-        f"{text} No end time was given, so the meeting is 1 hour{until}. "
-        "Tell me if you want a different end time."
-    )
+    said = f"{text} No end time was given, so the meeting is 1 hour{until}."
+    return said if _END_TIME.search(text) else f"{said} Tell me if you want a different end time."
+
+
+def _overlapping(events: Sequence[UpcomingEvent], start: datetime, end: datetime) -> list[str]:
+    """The times of the events that overlap start to end, in the meeting's own offset."""
+    times: list[str] = []
+    for event in events:
+        try:
+            begins, ends = (datetime.fromisoformat(text) for text in (event.start, event.end))
+        except ValueError:
+            continue
+        if begins.tzinfo is None or ends.tzinfo is None:
+            continue  # a day or a time with no offset: not comparable
+        if begins < end and ends > start:
+            local = (moment.astimezone(start.tzinfo).isoformat() for moment in (begins, ends))
+            times.append(_meeting_time(*local))
+    return times
 
 
 def _described(proposal: Proposal) -> dict[str, object]:

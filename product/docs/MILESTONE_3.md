@@ -2,6 +2,8 @@
 
 Team 6. Editor: Darsh Shani. Updated December 16, 2026.
 
+The final release is [v0.5.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.5.0), December 16. Its notes name the commit and what changed.
+
 The December 9 release is [v0.4.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.4.0) ([#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249)),
 released from `dev` to `main` through [#282](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/282).
 The [production deployment](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48442719685)

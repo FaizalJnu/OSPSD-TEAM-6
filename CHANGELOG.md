@@ -16,15 +16,36 @@ follow [semantic versioning](https://semver.org/) as described in
 and author.
 
 ## [Unreleased]
-- **Short waits in Meeting Prep.** Home and Chat automatically retry your message
-  for up to a minute if the agent is busy before it starts. You can still approve
-  or reject a proposal yourself.
-  [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) (@noobui-omen)
+
+## [0.5.0] - 2026-12-16
+
+The final release for HW3: calendar conflict warnings and shorter waits in Meeting
+Prep, more fixes from launch feedback, a public status page, and a security
+scan on every pull request. The storage service is unchanged since 0.3.0.
+
+### Meeting Prep
+
+#### Added
+
 - **Calendar conflicts in Meeting Prep.** When a proposed meeting overlaps events
   already in your calendar, the reply gives their times. You can still approve it.
   If the agent runs out of room right after it makes a proposal, the reply now says
   the proposal is ready, with the same warning, instead of showing an error.
   [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) (@FaizalJnu)
+- **A public status page.** [It](https://faizaljnu.github.io/OSPSD-TEAM-6/) shows whether
+  production is up, the share of checks that succeeded against our 99% target, and
+  what went wrong during launch week.
+  [#304](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/304) (@FaizalJnu)
+
+#### Changed
+
+- **Short waits in Meeting Prep.** Home and Chat automatically retry your message
+  for up to a minute if the agent is busy before it starts. You can still approve
+  or reject a proposal yourself.
+  [#307](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/307) (@noobui-omen)
+
+#### Fixed
+
 - **Fixes from launch feedback.** Connections no longer says that Calendar access ends
   the day you connect it. For a date that has passed, the agent is told to say so
   before it asks anything else. The note about the 1-hour default is no longer
@@ -32,8 +53,23 @@ and author.
   conversation** is always on the chat page.
   [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275) (@FaizalJnu)
 
+### Project
+
+- **Security scan.** Semgrep checks every pull request, and a finding blocks a merge
+  into `main`. The first scan's 44 findings are fixed or accepted with a reason in
+  [TESTING.md](TESTING.md#security-scan-semgrep).
+  [#301](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/301) (@FaizalJnu)
+- **Build downloads.** CI and deployments download their base images from a public
+  mirror, so Docker Hub refusing our runners no longer stops them.
+  [#313](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/313) (@FaizalJnu)
+
 ### Documentation
 
+- A [controls page](product/docs/CONTROLS.md) lists who can access production data, how
+  changes ship, what is logged and which vendors receive user data.
+  [#303](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/303) (@FaizalJnu)
+- The runbook covers deletion requests and stopping a container on purpose.
+  [#306](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/306) (@specsnerd007)
 - The load-test notes record that the load test's Calendar event was deleted, so
   all three of its test records are gone. [#291] (@Vikram739)
 - The launch readiness record now has the live kill-switch drill on staging, with
@@ -41,15 +77,8 @@ and author.
   worked again once it was off. It also records two rows declined before teardown,
   with reasons: a strict token cap (F9) and a measured mitigation for planted issue
   text (F11). Restrictions 2 and 3 stay. [#288] (@Vikram739)
-
-### Meeting Prep
-
-#### Added
-
-- **A public status page.** [It](https://faizaljnu.github.io/OSPSD-TEAM-6/) shows whether
-  production is up, the share of checks that succeeded against our 99% target, and
-  what went wrong during launch week.
-  [#304](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/304) (@FaizalJnu)
+- Every follow-up in the readiness record has its final result, with the December 16
+  staging checks behind it. [#316](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/316) (@FaizalJnu)
 
 ## [0.4.0] - 2026-12-09
 
@@ -507,7 +536,8 @@ list the known gaps that 0.1.0 fixed.
 - Test foundation [#3] and team workflow docs [#6] (@FaizalJnu). A controllable
   storage fake for tests [#18] and the architecture document [#20] (@Vikram739).
 
-[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.4.0...dev
+[Unreleased]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.5.0...dev
+[0.5.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/FaizalJnu/OSPSD-TEAM-6/compare/v0.1.0...v0.2.0

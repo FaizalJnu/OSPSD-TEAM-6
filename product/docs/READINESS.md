@@ -10,7 +10,8 @@ is listed once, with its owner, in [Follow-up work and decisions](#follow-up-wor
 **Team launch decision, December 9: ready with restrictions.** Faizal recorded it for
 the team. It applies to release v0.4.0 ([#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249))
 on production. The [main deployment](https://github.com/FaizalJnu/OSPSD-TEAM-6/actions/runs/48442719685) passed at `9fd5740`.
-Restriction 5 was met on December 16.
+Restriction 5 was met on December 16. The other restrictions also apply to the final
+release, [v0.5.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.5.0).
 The audience stays limited to launch-week users while the restrictions apply.
 
 | # | Restriction | Why | Lifted when | Owner |
@@ -19,7 +20,7 @@ The audience stays limited to launch-week users while the restrictions apply.
 | 2 | Every provider write waits for the user's approval on the page | Planted issue text can still reach an agenda proposal ([EVALUATION.md](EVALUATION.md)); #262 kept approval for every write | Not before teardown. Approval stays on every write ([F11](#follow-up-work-and-decisions)) | Vikram |
 | 3 | About one agent run per minute and 30 full-budget runs a day, across all users. Beyond that, users get a busy refusal | One Groq free-tier account ([capacity estimate](#capacity-estimate)); #247 records a run over its reservation | Not before teardown ([F9 and F10](#follow-up-work-and-decisions)) | Vikram |
 | 4 | The public storage service and its deploy workflow stay off, and the audience does not widen, until product storage has its own bucket | The [postmortem](POSTMORTEM.md): the public storage service served the bucket that holds users' agendas and run records | Not before teardown: separate buckets are not planned ([F1](#follow-up-work-and-decisions)). If the storage service is needed again, it gets its own empty bucket first, and both the public and signed-in paths are checked | Debasmith |
-| 5 | Production runs v0.4.0, and `/prepare` and `POST /runs` return 404 there, signed in and signed out | The old form wrote to a team Trello board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)). The fix shipped in v0.4.0. Signed out, both routes returned 404 on production on December 16 at 15:25 ET. Signed in, the tests in [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) cover the same 404 | Met December 16: production runs code without these routes | Darsh |
+| 5 | Production runs v0.4.0 or later, and `/prepare` and `POST /runs` return 404 there, signed in and signed out | The old form wrote to a team Trello board ([#260](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/260)). The fix shipped in v0.4.0. Signed out, both routes returned 404 on production on December 16 at 15:25 ET. Signed in, the tests in [#259](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/259) cover the same 404 | Met December 16: production runs code without these routes | Darsh |
 
 Who acts, and when:
 

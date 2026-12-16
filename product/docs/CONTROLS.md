@@ -2,7 +2,8 @@
 
 The controls that protect Meeting Prep and its users' data, the evidence for each, and
 the ones we do not meet yet. It follows the style of a SOC 2 readiness review, but it is
-our own assessment from December 15, 2026. Nobody outside the team has audited it.
+our own assessment from December 15, 2026, with the gaps updated on December 16. Nobody
+outside the team has audited it.
 
 **Met** means the control is in place and the evidence shows it. **Partly** means it is in
 place with the gap named here or under [Controls we do not meet](#controls-we-do-not-meet).
@@ -59,11 +60,11 @@ Faizal Rahman owns these.
 
 | Gap | What could happen | Next step |
 |---|---|---|
-| Agendas share a bucket, and one storage key reaches every user's files | A leaked key exposes every agenda. Public access through this bucket already happened once | A private bucket with its own key: [#284](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284) |
-| Application logs are lost on each deploy | We could not rule out access before December 5 in the storage incident | [#296](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/296) |
-| Isolation and security checks have run in tests, not all on the deployed product | A deployment mistake could go unnoticed, as the bucket did | [#285](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/285), [#286](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/286) |
-| Deleting a user's data is manual, with no written procedure | A request could be missed or only partly done | [#297](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/297) |
+| Agendas share a bucket, and one storage key reaches every user's files | A leaked key exposes every agenda. Public access through this bucket already happened once | Accepted until teardown. The public storage service and its deployment have been off since December 8. A private bucket with its own key is not planned ([#284](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/284)) |
+| Application logs are lost on each deploy | We could not rule out access before December 5 in the storage incident | Declined on December 16: not planned before the project ends ([#296](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/296)) |
+| Isolation is checked mostly by automated tests. On the deployed product we checked agendas with two accounts, and that every protected route refuses a request without a valid session | A deployment mistake could go unnoticed, as the bucket did | Accepted until teardown. The [security table](READINESS.md#d5-security-evidence) shows which checks ran where |
+| Users cannot delete their own agendas or conversations. We do it by hand | A request could be missed or only partly done | [A written procedure](RUNBOOK.md#handle-a-deletion-request) since December 16. Deletion in the app is not planned before the project ends |
 | Write access to the repository is wider than the team. It includes course staff and other reviewers | They could change staging, or give the approval `main` needs | Accepted while the course runs. None of them has opened a pull request |
 | Dependencies are not scanned for known vulnerabilities | We could ship a library with a published flaw | None planned before the project ends |
 | We have not assessed our use of Groq against Google's rules on sharing Calendar data | We may need to change what the agent sends | None planned before the project ends |
-| We have not checked that every admin account uses two-factor sign-in | One stolen password could reach production | Faizal and Debasmith check their own accounts |
+| We have not checked that every admin account uses two-factor sign-in | One stolen password could reach production | Each admin is responsible for their own account |

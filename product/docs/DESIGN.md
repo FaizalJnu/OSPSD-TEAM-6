@@ -290,8 +290,8 @@ Staging uses dsm-staging.packapunch.xyz. Course staff receive the API key privat
 
 | Gap | Owner | Effect on this design | Workaround in Milestone 1 | Reported |
 |---|---|---|---|---|
-| Calendar has no list or search, no client-chosen ID and no idempotency key | Calendar contract (Teams 2, 5, 7) | A lost create response cannot be found again | Calendar is the last risky write; an unknown outcome stops for an operator (2.3) | Accepted with the handling in this row, owner Faizal |
-| Calendar has no health operation | Calendar contract | Readiness cannot check the calendar | Reported as unchecked; the smoke check makes a real create (2.4, 4.3) | Accepted with the handling in this row, owner Faizal |
+| Calendar has no list or search, no client-chosen ID and no idempotency key | Calendar contract (Teams 2, 5, 7) | A lost create response cannot be found again | Calendar is the last risky write; an unknown outcome stops for an operator (2.3) | To file, owner Faizal |
+| Calendar has no health operation | Calendar contract | Readiness cannot check the calendar | Reported as unchecked; the smoke check makes a real create (2.4, 4.3) | To file, owner Faizal |
 | IssueProvider has no idempotent create. Team 4's package adds create_tagged_issue and find_tagged_issue outside the interface | Tracker contract (Team 4) | An implementation without the tagged pair can only be searched by title | The adapter uses the tagged pair when present; otherwise the title marker and list_issues (2.3) | To raise in the per-user credentials issue to Team 4, owner Faizal |
 | Team 4's Trello provider read one key, token and list from the environment, so it could not act for more than one user | Team 4 | Milestone 2 needs each user's own Trello account and list | None needed: Team 4 added key, token and list constructor arguments in their PR #92 (merged November 25) and tagged team-4-issue-tracker-trello-v1.1.0. Our PR #136 moved the pin to it | Fixed by Team 4 (PR #92) |
 | Team 5's package builds a client only from a token file | Team 5 | Milestone 2 needs each user's own Google token | Our PR #65 to Team 5 adds a credentials argument and list_upcoming. No tag included it, so we pin its merge commit cd9d509 | Fixed by Team 5: PR #65 merged November 29 (merge commit cd9d509), issue #64 closed |
@@ -543,7 +543,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 | Provider | Account | Settings |
 |---|---|---|
-| OCI Object Storage | **Deviation:** for launch week we reuse the storage service's bucket, ospsd-testing-bucket (us-ashburn-1, Free Tier), for both the Milestone 1 workflow and per-user documents. The plan was a separate bucket per environment, closed as not planned on December 16 ([F1](READINESS.md#follow-up-work-and-decisions)) | S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY |
+| OCI Object Storage | **Deviation:** for launch week we reuse the storage service's bucket, ospsd-testing-bucket (us-ashburn-1, Free Tier), for both the Milestone 1 workflow and per-user documents. The plan was a separate bucket per environment | S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY |
 | Trello (Milestone 1) | The team test board | TRELLO_API_KEY, TRELLO_TOKEN, TRELLO_LIST_ID |
 | Trello (users) | Our Trello app, for each user's own connection | TRELLO_APP_KEY, TRELLO_APP_SECRET |
 | Google Calendar (Milestone 1) | A test-user Google account, authorized once with python -m team5_calendar.authorize against the project's Desktop OAuth client | Token file on the host at /opt/meeting-prep/\<env\>/calendar-token.json (owner uid 10001, mode 0600), mounted into m1 at /run/meeting-prep; CALENDAR_TOKEN_FILE points to it |
@@ -559,7 +559,7 @@ Unchanged from the plan: product/scripts/smoke_check.py checks the commit, runs 
 
 ## 4.5 Observability
 
-Uptime monitoring, Observed since December 9 ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281), [runbook](RUNBOOK.md#monitoring)): Prometheus and blackbox_exporter on a second host (amster) check production and staging GET /health and production GET /health/providers every 30 to 60 seconds. A Grafana dashboard at https://dsm-status.packapunch.xyz needs no login. A production failure alerts Debasmith on Discord with the runbook link and clears on its own; the alert test on December 9 fired at 5:36 pm and cleared at 5:41 pm ET. Because the monitor runs on another host, it also alerts when nyc is down. A GitHub workflow reads the same checks and publishes a [status page](https://faizaljnu.github.io/OSPSD-TEAM-6/) on GitHub Pages, which stays up when both of our hosts are down. It shows the share of production /health checks that succeeded over 30 days against a 99% target, set on December 16. The target covers only whether the app answers, not sign-in, the database or the agent. Application telemetry (per-step spans, metrics and one JSON log line per request) and log retention were declined (F14), as was a database alert (F6), in [READINESS.md](READINESS.md#follow-up-work-and-decisions).
+Uptime monitoring, Observed since December 9 ([#281](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/281), [runbook](RUNBOOK.md#monitoring)): Prometheus and blackbox_exporter on a second host (amster) check production and staging GET /health and production GET /health/providers every 30 to 60 seconds. A Grafana dashboard at https://dsm-status.packapunch.xyz needs no login. A production failure alerts Debasmith on Discord with the runbook link and clears on its own; the alert test on December 9 fired at 5:36 pm and cleared at 5:41 pm ET. Because the monitor runs on another host, it also alerts when nyc is down. A GitHub workflow reads the same checks and publishes a [status page](https://faizaljnu.github.io/OSPSD-TEAM-6/) on GitHub Pages, which stays up when both of our hosts are down. It shows the share of production /health checks that succeeded over 30 days against a 99% target, set on December 16. The target covers only whether the app answers, not sign-in, the database or the agent. Application telemetry (per-step spans, metrics and one JSON log line per request) and log retention are future work F14, and a database alert is F6, in [READINESS.md](READINESS.md#future-work).
 
 ## 4.6 Risks and limits
 
@@ -896,7 +896,7 @@ Before execution, the API reloads the stored proposal and approval and checks th
 | Expired or revoked provider grant | Refresh persists replacement tokens; invalid grants require reconnecting | Tests cover rotation, rejected refresh, disconnect retries, and reconnect. |
 | Instructions planted in retrieved content | The agent treats tool output as untrusted and the API requires stored approval | The planted instruction causes zero writes; a legitimate approved request executes. |
 
-Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. The staging checks with two accounts are in [STAGING_CHECK.md](STAGING_CHECK.md#december-16-staging-checks), and outside testers' reports in [READINESS.md](READINESS.md#d3-usability-and-discovery).
+Sign-in and isolation checks are merged and tested in CI. Calendar connection checks in PR #141 use simulated Google responses. Live two-account and outside-user staging checks are future work F2 to F4 in [READINESS.md](READINESS.md#future-work).
 
 # 12. Running the agent in the background (Built, extra credit, issue #207)
 

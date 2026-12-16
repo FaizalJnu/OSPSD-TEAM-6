@@ -11,8 +11,8 @@ handoff time was not measured. This interval is not a task-latency measurement.
 Darsh completed sign-in and Google/Trello consent. Browser automation inspected
 and approved the dummy proposal, checked the provider objects and read the agenda.
 The supplied report and screenshots were reviewed for this record. This establishes
-functional verification with one internal account. Outside testers' reports are in
-[READINESS.md](READINESS.md#d3-usability-and-discovery).
+functional verification with one internal account; a guide-only human usability run
+and an outside-user check are not established by these artifacts.
 
 ## Revision and records
 
@@ -45,9 +45,8 @@ must have access to the private Trello link; the screenshot preserves the result
 | Agenda read-back | The signed-in document route returned the two dummy items, matching times, card/event IDs and run ID. [Read-back](staging-check-20261202/agenda-read.jpg) |
 | Signed-out access | After sign-out, the earlier agenda read returned unauthorized with Sign in to continue. The report also records chat requiring sign-in. [Protected read](staging-check-20261202/signed-out-agenda.jpg) |
 
-Replaying a signed-out session, token refresh and revocation are covered by
-[test_security.py](../tests/test_security.py) and [test_connections.py](../tests/test_connections.py).
-Two accounts were checked on [December 16](#account-boundaries).
+This was not an independently retained old-token replay test. Consent scopes,
+refresh/revoke/reconnect and two-account isolation were not inspected in this run.
 
 ## Findings for Prateek and Vikram
 
@@ -84,7 +83,7 @@ working message during approval was kept.
 | Test Calendar event | Removed through Calendar UI; exact-title search returned no results. Trash was not emptied. [Search](staging-check-20261202/calendar-event-removed.jpg) |
 | Test Trello card/list | Reported archived, rather than permanently deleted. |
 | Test board Jd3fWeuY | Closed and recoverable. [Closed board](staging-check-20261202/trello-board-closed.jpg) |
-| Agenda and run record | Retained after the December 2 test. On December 16, Debasmith reported that S3 was empty when asked about this run. See the [December 16 cleanup](#december-16-cleanup). |
+| Agenda and run record | Retained after the December 2 test. On December 16, Debasmith reported that S3 was empty when asked about this run. See the [December 16 cleanup](#december-16-cleanup) for the remaining F8 check. |
 | Application records | Retained. Apply the project's audit-retention procedure; no broad deletion is requested. |
 | Provider connections | Still connected after application sign-out. The archived destination was replaced with an active test list before the December 16 writes. |
 
@@ -92,21 +91,28 @@ Only the uniquely named test Calendar event was edited/deleted by this test. The
 report did not inventory other events before and after, so it is not a general
 audit of all Calendar changes.
 
-## Where the other checks are
+## Live checks outside this run
 
-The December 2 run used one account and supplied its own agenda text.
+These were outside the December 2 run. The [December 16 checks](#december-16-staging-checks)
+add a replay and partial security results. [Readiness](READINESS.md#future-work)
+tracks the remaining work.
 
-- Two accounts, replay, disconnecting and reconnecting, calendar conflicts and busy
-  messages: the [December 16 checks](#december-16-staging-checks).
-- Preparing a meeting from open issues and upcoming events: the [evaluation](EVALUATION.md),
-  with the real model and fake providers.
-- Restart, expired and revoked access, and limits: the automated tests in the
-  [security table](READINESS.md#d5-security-evidence).
-- Outside testers' complete journeys: [F4](READINESS.md#follow-up-work-and-decisions).
-- Time to the first progress indication and to the reply:
-  [five timed requests](READINESS.md#progress-and-duration-on-staging-f12).
+- Context reading (F4): the request supplied dummy agenda text and asked to avoid
+  existing personal content. No model/tool trace was inspected, so this run does
+  not show the agenda being derived from open issues and Calendar context.
+- Replay (F4): repeat the approved backend operation and verify unchanged provider
+  counts; repeating chat text alone does not exercise that guarantee.
+- D5 (F2 and F3): two-account ID substitution, old-session replay after sign-out,
+  restart persistence, provider refresh/revoke/reconnect and live limits. Use
+  supported public interface routes and an authorized internal harness; a proxy 404
+  for the internal-only agent is not an isolation result.
+- D8 (F4): an outside user follows the guide, returns later and disconnects a provider.
+- Release: bucket isolation is restriction 4 (F1); the team's launch decision is
+  recorded in [READINESS.md](READINESS.md).
 
-Credentials, session tokens and OAuth codes stay out of the evidence.
+Further context-reading tests need controlled accounts and dummy provider content.
+Preserve the earlier restriction on existing personal Calendar items. Credentials,
+session tokens and OAuth codes must stay out of the evidence.
 
 ## December 16 staging checks
 
@@ -134,8 +140,10 @@ approved tests used separate proposals.
 | A | Approved once, then at 13:47:26 approved the **same proposal** from an untouched second tab. | By 13:47:49 the repeated approval returned the same run and links. The matching card and event counts went from zero before approval to one each after replay. A opened the saved agenda. |
 | B | Approved once between 13:50 and 13:55. | One matching card, one event and a readable agenda. No replay on B. |
 
-The prompts supplied dummy agenda items, so this check is about approval and replay.
-Both accounts were internal.
+The prompts supplied dummy agenda items. This check did not establish that the
+agent read live issues and upcoming events to prepare the meeting. Both accounts
+were internal, so the independent return visit in [F4](READINESS.md#future-work)
+remains open.
 
 ### Account boundaries
 
@@ -147,29 +155,11 @@ Both accounts were internal.
 | 14:17:54 to 14:17:55 | After reconnecting, A was refused B's agenda and opened its own. |
 | 14:22 to 14:26 | B showed both connections, then Agendas and Chat asked for sign-in without a deliberate logout. A fresh browser check also opened signed out. The cause is unknown. This interrupted B's repeat check. |
 
-These are visible results from the browser. The automated tests cover HTTP statuses
-and other users' conversations, proposals, jobs and connections.
-[The security table](READINESS.md#d5-security-evidence) separates the two.
-
-### API routes without a valid session
-
-At 17:30 ET, with staging at `7150d4a`, we sent a request to each of the user API's 17
-protected routes without a valid session.
-
-| Session sent | Result |
-| --- | --- |
-| None | 401 on all 17 |
-| Malformed | 401 on all 17 |
-| Well-formed, but never issued | 401 on all 17 |
-
-### Past dates and calendar conflicts
-
-Faizal repeated the two requests from [#275](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/275), signed in with a real calendar.
-
-| Request | Result |
-| --- | --- |
-| A review yesterday at 3 PM | The agent said first that the time had passed, then asked for another. |
-| A review at 3 PM, when the calendar already had an event | Before [#312](https://github.com/FaizalJnu/OSPSD-TEAM-6/pull/312): the proposal came without a warning, because the agent ran out of tokens before its reply. After it: the agent warned about the event already at that time. |
+These are visible results. HTTP statuses, other users' conversation and
+approval IDs, connection actions, and direct object access were not verified.
+A sign-in prompt cannot establish isolation between two signed-in accounts.
+[The security table](READINESS.md#d5-security-evidence) separates these results
+from automated tests.
 
 ### Busy message before and after PR 307
 
@@ -201,5 +191,6 @@ before the sign-in prompt. No final disconnect was recorded.
 
 At 13:31:41 ET, A opened the December 2 agenda for `f4429ea476c0`. At 14:51 ET,
 Debasmith reported that S3 was empty in response to a request about this run.
-His update did not list the paths he checked. Teardown deletes anything left. The [load-test cleanup](LOAD_TEST.md#provider-writes-not-cleaned-up)
+His update did not specify whether he checked both the agenda and the run JSON
+under this account's storage prefix. The [load-test cleanup](LOAD_TEST.md#provider-writes-not-cleaned-up)
 covers a different run.

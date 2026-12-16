@@ -144,8 +144,8 @@ test](STAGING_CHECK.md#cleanup) used a different run.
 - The signed-in routes used one session and one user with no provider connections.
   Routes that call Calendar or Trello for a user return 503 until the connection
   screens are merged, so they were not loaded.
-- Review-meetings was loaded only in the burst, with one body. That kept
-  real writes to a minimum.
+- Review-meetings was loaded only in the burst, with one body. Its provider path was
+  not tested under sustained load, to keep real writes to a minimum.
 - The pause window was marked by hand, and the marks lagged by about 9 to 10 s (see
   above). Only one container (`api`) was paused, once. The database and providers
   were not made to fail.

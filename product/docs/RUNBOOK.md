@@ -334,7 +334,7 @@ Earlier the same day the provider alert also fired for real: the probe had stagi
 
 ### Known gaps
 
-- No app-level metrics: run IDs in every log line, p50/p95/p99 latency, model tokens and queued work need OpenTelemetry in the product code.
+- No app-level metrics yet: run IDs in every log line, p50/p95/p99 latency, model tokens and queued work need OpenTelemetry in the product code.
 - Monitoring runs on one server with no backup. If amster is down, nothing alerts. Fallback: `curl https://dsm.packapunch.xyz/health` from a phone, and the Deploy product smoke check.
 
 ## Alerts

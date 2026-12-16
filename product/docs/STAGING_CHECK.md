@@ -83,7 +83,7 @@ working message during approval was kept.
 | Test Calendar event | Removed through Calendar UI; exact-title search returned no results. Trash was not emptied. [Search](staging-check-20261202/calendar-event-removed.jpg) |
 | Test Trello card/list | Reported archived, rather than permanently deleted. |
 | Test board Jd3fWeuY | Closed and recoverable. [Closed board](staging-check-20261202/trello-board-closed.jpg) |
-| Agenda and run record | Retained. Removing exactly these test paths, under Darsh's user prefix, is [future work F8](READINESS.md#future-work). |
+| Agenda and run record | Retained after the December 2 test. On December 16, Debasmith reported that S3 was empty when asked about this run. See the [December 16 cleanup](#december-16-cleanup) for the remaining F8 check. |
 | Application records | Retained. Apply the project's audit-retention procedure; no broad deletion is requested. |
 | Provider connections | Still connected after application sign-out. The archived destination was replaced with an active test list before the December 16 writes. |
 
@@ -189,6 +189,8 @@ private boards and lists remain active. The new agendas and application records
 were retained. A still showed both connections at 14:23. B last showed both connected
 before the sign-in prompt. No final disconnect was recorded.
 
-A could still read the December 2 agenda for `f4429ea476c0` at 13:31:41.
-Removal of that agenda and run record remains unconfirmed. The
-[load-test cleanup](LOAD_TEST.md#provider-writes-not-cleaned-up) covers a different run.
+At 13:31:41 ET, A opened the December 2 agenda for `f4429ea476c0`. At 14:51 ET,
+Debasmith reported that S3 was empty in response to a request about this run.
+His update did not specify whether he checked both the agenda and the run JSON
+under this account's storage prefix. The [load-test cleanup](LOAD_TEST.md#provider-writes-not-cleaned-up)
+covers a different run.

@@ -6,6 +6,7 @@ never covers changes they did not see; the agent service and the API check it.
 """
 
 import re
+from asyncio import sleep
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
@@ -14,6 +15,7 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from meeting_interface.agenda_view import parse_agenda
 from meeting_interface.agent_client import AgentClient, AgentError
@@ -213,6 +215,37 @@ def conversation_for(agent_as_user: AgentClient, conversation_id: str, time_zone
     return agent_as_user.start_conversation(zone).id
 
 
+async def send_chat_message(
+    request: Request, agent: AgentClient, conversation_id: str, text: str
+) -> MessageReply:
+    """Retry only a shared-budget refusal before the agent accepts a message (#255).
+
+    Keep the caller's original session and conversation. Each attempt goes
+    through the agent's session, ownership, pause and budget checks again.
+    """
+    remaining_wait = 60
+    retries_left = 4
+    while True:
+        try:
+            return await run_in_threadpool(agent.send_message, conversation_id, text)
+        except AgentError as error:
+            delay = error.retry_after
+            if (
+                error.status_code != 429
+                or error.code != "busy"
+                or error.may_have_applied
+                or delay is None
+                or not 0 < delay <= remaining_wait
+                or not retries_left
+            ):
+                raise
+            remaining_wait -= delay
+            retries_left -= 1
+            await sleep(delay)
+            if await request.is_disconnected():
+                raise
+
+
 def add_chat_routes(
     app: FastAPI,
     templates: Jinja2Templates,
@@ -287,7 +320,7 @@ def add_chat_routes(
         return response
 
     @app.post("/chat/messages", response_class=HTMLResponse)
-    def send(
+    async def send(
         request: Request,
         text: Annotated[str, Form()] = "",
         conversation_id: Annotated[str, Form()] = "",
@@ -300,8 +333,10 @@ def add_chat_routes(
             return fragment(request, "exchange", problem="Type a message first.")
         agent_as_user = agent.as_user(token)
         try:
-            conversation_id = conversation_for(agent_as_user, conversation_id, time_zone)
-            reply = agent_as_user.send_message(conversation_id, text)
+            conversation_id = await run_in_threadpool(
+                conversation_for, agent_as_user, conversation_id, time_zone
+            )
+            reply = await send_chat_message(request, agent_as_user, conversation_id, text)
         except AgentError as error:
             return fragment(
                 request,
@@ -317,7 +352,7 @@ def add_chat_routes(
             text=text,
             conversation_id=conversation_id,
             reply=reply,
-            replaced=replaced_proposal(agent_as_user, reply),
+            replaced=await run_in_threadpool(replaced_proposal, agent_as_user, reply),
         )
         remember_conversation(response, conversation_id, secure=secure)
         # The agent has the message, so chat.js clears the box. After an error it stays,

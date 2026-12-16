@@ -14,7 +14,7 @@ Sections 1 to 7 describe the fixed review-meeting workflow from Milestone 1. Sec
 - Dayana (Team 1, integration and contract-facing parts): reviewed, comments answered in 6.2.
 - Team 6 teammates (the move into the repository and the Milestone 2 changes): Debasmith Mandal and Vikram Markali approved PR #139 (6.3).
 
-**Status:** Final for Milestone 3, release v0.4.0. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4). The live trace that was to replace section 1.3's example was dropped, since work on the Milestone 1 demo stopped on December 2 (1.3). Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
+**Status:** Final for Milestone 3, release v0.5.0. The Milestone 1 workflow (sections 1 to 7), the agent service (section 8), the signed-in user API and the interface (section 9) are merged into dev. They pass their tests on fakes, and the workflow passed a real-provider run on November 25 ([TESTING.md](../../TESTING.md), "Review meetings: real-provider run"). The meeting service is deployed to staging, and to production since release v0.3.0 on December 4 (Observed, 4). The live trace that was to replace section 1.3's example was dropped, since work on the Milestone 1 demo stopped on December 2 (1.3). Launch decision (December 9): ready with restrictions, for release v0.4.0 (4.6).
 
 **Last updated:** 2026-12-09
 

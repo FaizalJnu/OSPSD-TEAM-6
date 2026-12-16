@@ -141,7 +141,7 @@ audience stays at launch week's users: our team, the other teams in the course a
 the course staff. Every write still needs the user's approval, and on Groq's free
 tier the agent takes about one run a minute and 30 full runs a day. The audience
 widens only when product storage has its own bucket, apart from the public storage
-service ([postmortem](POSTMORTEM.md)), and production runs v0.4.0 without the form.
+service ([postmortem](POSTMORTEM.md)), and production has run without the form since v0.4.0.
 Each restriction's owner, and what lifts it, are in [READINESS.md](READINESS.md).
 
 ## Success metrics

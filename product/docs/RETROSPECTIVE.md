@@ -1,6 +1,6 @@
 # Meeting Prep retrospective
 
-Editor: Darsh Shani. Updated December 9, 2026, for Milestone 3 and release v0.4.0.
+Editor: Darsh Shani. Updated December 16, 2026, for Milestone 3 and release v0.5.0.
 The team's launch decision, ready with restrictions, is in [READINESS.md](READINESS.md).
 
 ## What we delivered
@@ -211,5 +211,5 @@ Background-job evidence and its limits
 are in evaluation.
 We do not claim the deployment-gates extra credit: there is no signed-in deployment
 gate, and no deliberately broken release was shown being blocked.
-[#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249) tracks the final release,
-v0.4.0. The dev-to-main release uses Create a merge commit.
+Version 0.4.0 was released on December 9 ([#249](https://github.com/FaizalJnu/OSPSD-TEAM-6/issues/249)), and the final
+release, [v0.5.0](https://github.com/FaizalJnu/OSPSD-TEAM-6/releases/tag/v0.5.0), on December 16.
